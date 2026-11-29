@@ -297,7 +297,7 @@ class MinimaxH3SolVideoToVideoTaskAction(MinimaxH3VideoToVideoTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[VideoStreamResource]:
-        prompts, negatives, videos, reference_images, reference_audios = inputs
+        prompts, negative_prompts, videos, reference_images, reference_audios = inputs
 
         videos           = videos[0]
         reference_images = reference_images[0]
@@ -322,7 +322,7 @@ class MinimaxH3SolVideoToVideoTaskAction(MinimaxH3VideoToVideoTaskAction):
 
                 return callback_kwargs
 
-            for prompt, negative in zip(prompts, negatives):
+            for prompt, negative_prompt in zip(prompts, negative_prompts):
                 if params["seed"] is not None:
                     generator = torch.Generator(device=self.pipeline.device).manual_seed(params["seed"])
                 else:
@@ -342,8 +342,8 @@ class MinimaxH3SolVideoToVideoTaskAction(MinimaxH3VideoToVideoTaskAction):
                     "callback_on_step_end": _on_step_end,
                 }
 
-                if negative is not None:
-                    pipeline_params["negative_prompt"] = negative
+                if negative_prompt is not None:
+                    pipeline_params["negative_prompt"] = negative_prompt
 
                 output = self.pipeline(**pipeline_params)
 

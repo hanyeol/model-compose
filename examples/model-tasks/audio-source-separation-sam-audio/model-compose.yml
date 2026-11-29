@@ -10,37 +10,38 @@ controller:
 workflow:
   title: Audio Source Separation with SAM-Audio
   description: Isolate any sound from an audio mixture using a natural-language description.
-  jobs:
-    - id: convert
-      component: audio-converter
-      input: ${input}
-      output: ${output as audio/wav}
-
-    - id: separate
-      component: separator
-      input:
-        audio: ${jobs.convert.output}
-        prompt: ${input.prompt | thunder}
-      output: ${output.target as audio/wav}
-      depends_on: [ convert ]
+  job:
+    component: separator
+    input:
+      audio: ${input.audio as audio}
+      prompt: ${input.prompt | thunder}
+    output: ${output.target as audio/wav}
 
 components:
-  - id: audio-converter
-    type: audio-converter
-    action:
-      audio: ${input.audio as audio}
-      format: wav
-
   - id: separator
     type: model
     task: audio-source-separation
     driver: custom
     family: sam-audio
-    # Request access on HuggingFace first: https://huggingface.co/facebook/sam-audio-large
-    model: facebook/sam-audio-large
+    # Request access on HuggingFace first: https://huggingface.co/facebook/sam-audio-small
+    # The -large variant does not fit on a single 24 GB GPU; -small needs
+    # `precision: float16` on a 24 GB card and still leaves little headroom.
+    model: facebook/sam-audio-small
     device: cuda   # SAM-Audio requires a CUDA GPU in practice
-    preload: false  # load on first request; set true for warm-start
+    precision: float16  # fp16 weights are required to fit SAM-Audio on a single 24 GB GPU
+    preload: true  # load at startup for warm-start; set false for lazy load
     max_concurrent_count: 1
+    runtime:
+      # SAM-Audio pins `huggingface_hub<2`, `transformers<5`, `torch<=2.11`
+      # against the current ecosystem; the deps conflict with the global
+      # site-packages on most hosts. Keep it isolated in its own venv.
+      type: virtualenv
+      driver: python
+      path: .venv/sam-audio
+      env:
+        # Expandable CUDA allocator noticeably reduces peak memory during
+        # separation; without it SAM-Audio OOMs on a 24 GB card.
+        PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
     action:
       audio: ${input.audio as audio}
       prompt: ${input.prompt}

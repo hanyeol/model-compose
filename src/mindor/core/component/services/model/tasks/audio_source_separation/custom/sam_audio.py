@@ -231,9 +231,14 @@ class SamAudioAudioSourceSeparationTaskAction(AudioSourceSeparationTaskAction):
 
         return tensor
 
-    def _split_batched_tensor(self, tensor: torch.Tensor) -> List[torch.Tensor]:
-        # SAM-Audio returns stacked (batch, channels, samples) tensors; peel
-        # the batch dim so each result is (channels, samples).
+    def _split_batched_tensor(self, tensor: Any) -> List[torch.Tensor]:
+        # SAM-Audio's SeparationResult.target/residual is annotated as
+        # torch.Tensor but `separate()` actually returns a Python list of
+        # per-audio waveforms (one tensor each) so the per-audio lengths can
+        # differ. Keep the legacy stacked-tensor path for safety.
+        if isinstance(tensor, list):
+            return [ item.detach().float().cpu() for item in tensor ]
+
         tensor = tensor.detach().float().cpu()
 
         if tensor.dim() == 2:
@@ -289,6 +294,7 @@ class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         device = self._resolve_device(self.config.device)
+        dtype  = self._resolve_torch_dtype(self.config.precision) if self.config.precision else None
 
         def _load() -> Tuple[Any, Any, int]:
             from sam_audio import SAMAudio, SAMAudioProcessor
@@ -297,6 +303,9 @@ class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
             processor = SAMAudioProcessor.from_pretrained(model_path)
 
             model = model.eval().to(device)
+
+            if dtype is not None:
+                model = model.to(dtype=dtype)
 
             sample_rate = int(getattr(processor, "audio_sampling_rate", getattr(model, "sample_rate", 16000)))
 

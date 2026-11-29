@@ -5,6 +5,7 @@ from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
 from mindor.dsl.schema.action import ModelActionConfig, YoloFaceDetectionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
+from mindor.core.foundation.variable.image import convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from ..common import FaceDetectionTaskAction
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -55,7 +56,7 @@ class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
             max_detection_count = params["max_detection_count"] or 300
 
             predictions = self.model.predict(
-                source=[ image.convert("RGB") for image in images ],
+                source=convert_images(images, "RGB"),
                 imgsz=params["detection_size"],
                 conf=params["min_confidence"],
                 iou=params["iou_threshold"],

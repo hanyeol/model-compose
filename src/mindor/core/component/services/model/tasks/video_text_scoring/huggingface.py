@@ -5,7 +5,7 @@ from typing import Type, Optional, Union, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, VideoTextScoringModelActionConfig
 from mindor.dsl.schema.component import HuggingfaceVideoTextScoringModelArchitecture
 from mindor.core.foundation.variable.image import ImageArrayValue
-from mindor.core.foundation.variable.text import TextArrayValue
+from mindor.core.foundation.variable.text import TextArrayValue, collect_texts
 from mindor.core.foundation.variable.array import ArrayValue
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
@@ -42,28 +42,33 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
-        # Collect lazy containers; each job's `frames` is either an ArrayValue
-        # (collect-mode: N videos packed into one job) or a single
-        # ImageArrayValue (stream-mode: one video per tick).
-        videos: List[List[List[PILImage.Image]]] = []
+        # Unpack each job into a list of videos; ArrayValue means N videos
+        # packed into one job (collect-mode), bare ImageArrayValue means one
+        # video per tick (stream-mode).
+        videos: List[List[ImageArrayValue]] = [
+            await frames_.collect() if isinstance(frames_, ArrayValue) else [ frames_ ]
+            for frames_ in frames
+        ]
+        texts: List[List[str]] = await collect_texts(texts)
 
-        for frames in frames:
-            videos.append(await frames.collect() if isinstance(frames, ArrayValue) else [ frames ])
-
-        videos = [ [ await video.collect() for video in videos ] for videos in videos ]
-        texts  = [ await texts.collect() for texts in texts ]
-        modes  = [ self._resolve_scoring_mode(len(videos), len(texts)) for videos, texts in zip(videos, texts) ]
+        modes = [
+            self._resolve_scoring_mode(len(videos_), len(texts_))
+            for videos_, texts_ in zip(videos, texts)
+        ]
 
         # X-CLIP scores one (videos, texts) matrix per forward pass; jobs are
         # independent scoring contexts and cannot be concatenated into one call.
-        videos = [ [ self._sample_frames(frames, frame_count) for frames in videos ] for videos in videos ]
         frame_count = self._get_expected_frame_count()
+        videos: List[List[List[PILImage.Image]]] = [
+            [ await frames.sample(frame_count, as_image=True) for frames in videos_ ]
+            for videos_ in videos
+        ]
 
         def _score() -> List[Dict[str, Any]]:
             results: List[Dict[str, Any]] = []
 
-            for videos, texts, mode in zip(videos, texts, modes):
-                cosines, logits = self._forward(videos, texts)
+            for videos_, texts_, mode in zip(videos, texts, modes):
+                cosines, logits = self._forward(videos_, texts_)
 
                 if mode == "pairwise":
                     results.append(self._build_pairwise_result(cosines, logits, params))
@@ -168,20 +173,6 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
 
         return int(num_frames) if num_frames else 8
 
-    def _sample_frames(self, frames: List[PILImage.Image], target: int) -> List[PILImage.Image]:
-        count = len(frames)
-
-        if count == 0:
-            raise ValueError("Cannot score an empty frame sequence.")
-
-        if count == target:
-            return frames
-
-        # Uniformly sample `target` frames, duplicating the last frame when the
-        # source is shorter than the model expects.
-        indices = [ min(int(round(i * (count - 1) / max(target - 1, 1))), count - 1) for i in range(target) ]
-
-        return [ frames[index] for index in indices ]
 
 @register_model_task_driver(ModelTaskType.VIDEO_TEXT_SCORING, ModelDriverType.HUGGINGFACE)
 class HuggingfaceVideoTextScoringTaskDriver(HuggingfaceMultimodalModelTaskDriver):

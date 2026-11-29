@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Type, Optional, Dict, List, Any
 from mindor.dsl.schema.action import HuggingfaceImageGenerationModelActionConfig, ImageGenerationActionMethod
 from mindor.dsl.schema.component import ModelSubmoduleConfig, DiffusionCpuOffload
+from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ....base import ComponentActionContext
@@ -88,14 +89,17 @@ class HuggingfaceImageGenerationTaskAction(ImageGenerationTaskAction):
 
         return params
 
-    async def _build_pipeline_control_images(self, control_images: List[Any]) -> Any:
+    async def _build_pipeline_control_images(
+        self,
+        control_images: List[ImageArrayValue]
+    ) -> Union[List[List[PILImage.Image]], List[PILImage.Image]]:
         """Collect per-input control images and transpose into pipeline's shape.
 
         diffusers wants ``List[PIL]`` for a single ControlNet and
         ``List[List[PIL]]`` for multi-ControlNet with outer=ControlNet,
         inner=per-input — the opposite nesting of our batch tuple.
         """
-        control_images = [ await images.collect() for images in control_images ]
+        control_images = await collect_images(control_images)
 
         if self.controlnet_count == 1:
             return [ images[0] for images in control_images ]

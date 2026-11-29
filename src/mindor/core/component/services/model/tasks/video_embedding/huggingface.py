@@ -37,15 +37,14 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
 
     async def _embed_batch(
         self,
-        videos: List[ImageArrayValue],
+        frames: List[ImageArrayValue],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[VideoEmbedding]:
-        sampled_videos: List[List[PILImage.Image]] = []
         frame_count = self._get_expected_frame_count()
-
-        for video in videos:
-            sampled_videos.append(self._sample_frames(await video.collect(), frame_count))
+        frames: List[List[PILImage.Image]] = [
+            await frames_.sample(frame_count, as_image=True) for frames_ in frames
+        ]
 
         def _embed() -> List[VideoEmbedding]:
             import torch, torch.nn.functional as F
@@ -57,8 +56,8 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
                 # the returned tuple. Route through forward() instead; dummy
                 # text is required but video_embeds is independent of it.
                 inputs: Dict[str, Tensor] = self.processor(
-                    images=sampled_videos,
-                    text=[ "" ] * len(sampled_videos),
+                    images=frames,
+                    text=[ "" ] * len(frames),
                     return_tensors="pt",
                     padding=True,
                 )
@@ -70,7 +69,7 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
                 embeddings = outputs.video_embeds
             else:
                 inputs: Dict[str, Tensor] = self.processor(
-                    images=sampled_videos,
+                    images=frames,
                     return_tensors="pt"
                 )
                 inputs = { key: value.to(self.device) for key, value in inputs.items() }
@@ -115,21 +114,6 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
             num_frames = getattr(self.model.config, "num_frames", None)
 
         return int(num_frames) if num_frames else 8
-
-    def _sample_frames(self, frames: List[PILImage.Image], target: int) -> List[PILImage.Image]:
-        count = len(frames)
-
-        if count == 0:
-            raise ValueError("Cannot embed an empty frame sequence.")
-
-        if count == target:
-            return frames
-
-        # Uniformly sample `target` frames, duplicating the last frame when the
-        # source is shorter than the model expects.
-        indices = [ min(int(round(i * (count - 1) / max(target - 1, 1))), count - 1) for i in range(target) ]
-
-        return [ frames[index] for index in indices ]
 
 @register_model_task_driver(ModelTaskType.VIDEO_EMBEDDING, ModelDriverType.HUGGINGFACE)
 class HuggingfaceVideoEmbeddingTaskDriver(HuggingfaceMultimodalModelTaskDriver):

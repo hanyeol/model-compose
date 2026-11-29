@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 from typing import Type, Optional, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, ImageTextScoringModelActionConfig
 from mindor.dsl.schema.component import HuggingfaceImageTextScoringModelArchitecture
-from mindor.core.foundation.variable.image import ImageArrayValue
-from mindor.core.foundation.variable.text import TextArrayValue
+from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
+from mindor.core.foundation.variable.text import TextArrayValue, collect_texts
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
@@ -41,15 +41,15 @@ class HuggingfaceImageTextScoringTaskAction(ImageTextScoringTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[ImageTextScore]:
-        images = [ await images.collect() for images in images ]
-        texts  = [ await texts.collect()  for texts  in texts  ]
-        modes  = [ self._resolve_scoring_mode(len(images), len(texts)) for images, texts in zip(images, texts) ]
+        images = await collect_images(images)
+        texts  = await collect_texts(texts)
+        modes  = [ self._resolve_scoring_mode(len(images_), len(texts_)) for images_, texts_ in zip(images, texts) ]
 
         def _score() -> List[ImageTextScore]:
             results: List[ImageTextScore] = []
 
-            for images, texts, mode in zip(images, texts, modes):
-                cosines, logits = self._forward(images, texts)
+            for images_, texts_, mode in zip(images, texts, modes):
+                cosines, logits = self._forward(images_, texts_)
 
                 if mode == "pairwise":
                     results.append(ImageTextScore(self._build_pairwise_result(cosines, logits, params)))

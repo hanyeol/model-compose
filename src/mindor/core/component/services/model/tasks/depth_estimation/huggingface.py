@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Type, Optional, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceDepthEstimationModelActionConfig
 from mindor.dsl.schema.component import HuggingfaceDepthEstimationModelArchitecture
+from mindor.core.foundation.variable.image import convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
@@ -47,7 +48,7 @@ class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[PILImage.Image]:
-        images = self._preprocess_images(images)
+        images = convert_images(images, "RGB")
 
         def _predict_depths() -> List[PILImage.Image]:
             import torch
@@ -96,9 +97,6 @@ class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
             return depths
 
         return await self._run_in_executor(_predict_depths)
-
-    def _preprocess_images(self, images: List[PILImage.Image]) -> List[PILImage.Image]:
-        return [ image.convert("RGB") for image in images ]
 
 @register_model_task_driver(ModelTaskType.DEPTH_ESTIMATION, ModelDriverType.HUGGINGFACE)
 class HuggingfaceDepthEstimationTaskDriver(HuggingfaceMultimodalModelTaskDriver):

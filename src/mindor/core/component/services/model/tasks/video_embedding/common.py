@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any
 from collections.abc import AsyncIterator
@@ -20,18 +19,18 @@ class VideoEmbeddingTaskAction(ModelTaskComponentAction):
     config: VideoEmbeddingModelActionConfig
 
     async def run(self, context: ComponentActionContext) -> Any:
-        frames     = await context.render_image_array(self.config.frames, single_as_array=True)
+        frames     = await context.render_image_array(self.config.frames, single_as_array=True, as_stream=True)
         batch_size = await context.render_variable(self.config.batch_size)
 
         params = await self._resolve_params(context)
 
-        is_single_input  = isinstance(frames, ImageArrayValue) and frames.is_single
+        is_single_input  = isinstance(frames, ImageArrayValue)
         is_direct_output = not self.config.output or self.config.output == "${result}"
 
         if isinstance(frames, (StreamIterator, AsyncIterator)):
             async def _stream_output_generator():
-                async for batch_videos in BatchSourceIterator(frames, batch_size=batch_size or 1):
-                    batch_results = await self._embed_batch(batch_videos, params, context.cancellation_token)
+                async for batch_frames in BatchSourceIterator(frames, batch_size=batch_size or 1):
+                    batch_results = await self._embed_batch(batch_frames, params, context.cancellation_token)
                     for result in batch_results:
                         context.register_source("result", result)
                         yield (await context.render_variable(self.config.output)) if not is_direct_output else result
@@ -42,8 +41,8 @@ class VideoEmbeddingTaskAction(ModelTaskComponentAction):
             return _stream_output_generator()
         else:
             results: List[VideoEmbedding] = []
-            async for batch_videos in BatchSourceIterator(frames, batch_size=batch_size or 1):
-                batch_results = await self._embed_batch(batch_videos, params, context.cancellation_token)
+            async for batch_frames in BatchSourceIterator(frames, batch_size=batch_size or 1):
+                batch_results = await self._embed_batch(batch_frames, params, context.cancellation_token)
                 results.extend(batch_results)
 
             result = results[0] if is_single_input else results
@@ -61,7 +60,7 @@ class VideoEmbeddingTaskAction(ModelTaskComponentAction):
     @abstractmethod
     async def _embed_batch(
         self,
-        videos: List[ImageArrayValue],
+        frames: List[ImageArrayValue],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[VideoEmbedding]:

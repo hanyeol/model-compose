@@ -9,7 +9,7 @@ from mindor.dsl.schema.component import ModelSubmoduleConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from mindor.core.foundation.streaming.video import VideoStreamResource, encode_frames_to_mp4
-from mindor.core.foundation.variable.image import ImageArrayValue
+from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.logger import logging
 from .....base import ComponentActionContext
 from ..base import HuggingfaceVideoToVideoTaskAction, HuggingfaceVideoToVideoBaseDriver
@@ -160,7 +160,7 @@ class AnimateDiffHuggingfaceVideoToVideoTaskAction(HuggingfaceVideoToVideoTaskAc
         axis into the batch element's refs); the first adapter receives all
         refs.
         """
-        reference_images = [ await images.collect() for images in reference_images ]
+        reference_images = await collect_images(reference_images)
 
         return [
             images[0] if len(images) == 1 else images
@@ -181,7 +181,7 @@ class AnimateDiffHuggingfaceVideoToVideoTaskAction(HuggingfaceVideoToVideoTaskAc
         is not currently expressible (see ``_build_pipeline_reference_images``);
         all refs land on the first adapter.
         """
-        attention_masks = [ await images.collect() for images in attention_masks ]
+        attention_masks = await collect_images(attention_masks)
 
         return [
             [ self._preprocess_ip_adapter_mask(images[0] if len(images) == 1 else images, width, height) ]

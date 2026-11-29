@@ -25,7 +25,7 @@ class VideoTextScoringTaskAction(ModelTaskComponentAction):
     config: VideoTextScoringModelActionConfig
 
     async def run(self, context: ComponentActionContext) -> Any:
-        frames     = await context.render_image_array(self.config.frames, single_as_array=True)
+        frames     = await context.render_image_array(self.config.frames, single_as_array=True, as_stream=True)
         text       = await context.render_text_array(self.config.text, single_as_array=True)
         batch_size = await context.render_variable(self.config.batch_size)
 

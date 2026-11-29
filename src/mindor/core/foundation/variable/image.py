@@ -20,9 +20,10 @@ class ImageArrayValue:
 
     All elements share one type — either `PIL.Image` or `ImageStreamResource`
     — chosen by the renderer that produced this value (see the `as_stream`
-    argument to `ImageValueRenderer.render_array`). Elements are already
-    normalized before they reach this container; iteration and `collect()`
-    do not do any per-item conversion.
+    argument to `ImageValueRenderer.render_array`). Iteration and `collect()`
+    pass elements through without conversion by default; pass `as_image=True`
+    to collapse any `ImageStreamResource` entries to `PIL.Image` via their
+    lazy `as_image()` decode.
     """
     def __init__(
         self,
@@ -41,11 +42,33 @@ class ImageArrayValue:
 
         return self.source.__aiter__()
 
-    async def collect(self) -> List[ImageValue]:
-        if isinstance(self.source, AsyncIterable):
-            return [ item async for item in self.source ]
+    async def collect(self, as_image: bool = False) -> List[ImageValue]:
+        images = [ image async for image in self ]
 
-        return self.source
+        if as_image:
+            return await self._as_pil_images(images)
+
+        return images
+
+    async def sample(self, count: int, as_image: bool = False) -> List[ImageValue]:
+        images = await self.collect(as_image=False)  # defer decode until after sampling
+
+        if len(images) > 0 and len(images) != count:
+            # Uniformly pick `count` elements, duplicating the last one when
+            # the source is shorter than the target.
+            step = (len(images) - 1) / max(count - 1, 1)
+            images = [ images[min(int(round(index * step)), len(images) - 1)] for index in range(count) ]
+
+        if as_image:
+            return await self._as_pil_images(images)
+
+        return images
+
+    async def _as_pil_images(self, images: List[ImageValue]) -> List[PILImage.Image]:
+        return [
+            await image.as_image() if isinstance(image, ImageStreamResource) else image
+            for image in images
+        ]
 
 class ImageValueRenderer:
     async def render_array(
@@ -220,3 +243,9 @@ class ImageValueRenderer:
         logical image array delivered in pieces.
         """
         return isinstance(value, StreamChunkIterator) and value.is_fragmented
+
+async def collect_images(images: List[ImageArrayValue]) -> List[List[ImageValue]]:
+    return [ await images_.collect() for images_ in images ]
+
+def convert_images(images: List[PILImage.Image], mode: str) -> List[PILImage.Image]:
+    return [ image.convert(mode) for image in images ]

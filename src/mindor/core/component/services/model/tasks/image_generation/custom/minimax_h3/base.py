@@ -18,6 +18,7 @@ from mindor.dsl.schema.action import (
     AppliedPeftAdapterConfig,
 )
 from mindor.core.foundation.package.torch import torch_requirements, torchao_int4_requirements
+from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
 from mindor.core.logger import logging
@@ -159,15 +160,15 @@ class MinimaxH3ImageGenerationEditAction(MinimaxH3ImageGenerationTaskAction):
         # `render_image_array(single_as_array=True)` returns an `ImageArrayValue`
         # unit per batch item (each a PIL list after `collect()`); materialize
         # them out of the async loop so the executor closure stays sync.
-        images = [ await image.collect() for image in images ]
+        images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
             import torch
 
             results: List[PILImage.Image] = []
 
-            for prompt, images in zip(prompts, images):
-                images = [ image.convert("RGB") for image in images ]
+            for prompt, images_ in zip(prompts, images):
+                images_ = convert_images(images_, "RGB")
 
                 if params["seed"] is not None:
                     generator = torch.Generator(device=self.pipeline.device).manual_seed(params["seed"])
@@ -177,7 +178,7 @@ class MinimaxH3ImageGenerationEditAction(MinimaxH3ImageGenerationTaskAction):
                 # Passing `image` selects the `image_conditioned` workflow.
                 pipeline_params: Dict[str, Any] = {
                     "prompt":              prompt or "",
-                    "image":               images,
+                    "image":               images_,
                     "height":              params["height"],
                     "width":               params["width"],
                     "min_generation_area": params["min_generation_area"],

@@ -198,3 +198,6 @@ class TextValueRenderer:
         logical text array delivered in pieces.
         """
         return isinstance(value, StreamChunkIterator) and value.is_fragmented
+
+async def collect_texts(texts: List[TextArrayValue]) -> List[List[TextValue]]:
+    return [ await texts_.collect() for texts_ in texts ]

@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, ImageGenerationActionMethod
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.streaming.iterators import StreamIterator
+from mindor.core.foundation.variable.image import collect_images
 from mindor.core.foundation.cancellation import CancellationToken
 from .....base import ComponentActionContext
 from ..base import HuggingfaceImageGenerationTaskAction, HuggingfaceImageGenerationBaseDriver
@@ -51,7 +52,7 @@ class QwenImageEditHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGene
         if all(value is None for value in negative_prompts):
             negative_prompts = None
 
-        images = [ await image.collect() for image in images ]
+        images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
             # QwenImageEditPlusPipeline treats `image` as one flat condition set shared across

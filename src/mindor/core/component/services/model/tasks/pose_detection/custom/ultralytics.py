@@ -5,6 +5,7 @@ from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, ModelPrecision
 from mindor.dsl.schema.action import ModelActionConfig, YoloPoseDetectionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
+from mindor.core.foundation.variable.image import convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from ..common import PoseDetectionTaskAction
 from ..utils import openpose, coco
@@ -43,7 +44,7 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
             results: List[Dict[str, Any]] = []
 
             predictions = self.model.predict(
-                source=[ image.convert("RGB") for image in images ],
+                source=convert_images(images, "RGB"),
                 conf=params["min_confidence"],
                 max_det=params["max_detection_count"],
                 device=self.device,

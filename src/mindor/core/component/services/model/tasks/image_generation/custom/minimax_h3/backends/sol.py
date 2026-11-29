@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Union, Tuple, Any
 import math
 
 from mindor.dsl.schema.action import ModelActionConfig, ImageGenerationActionMethod
+from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ......base import ComponentActionContext
@@ -378,7 +379,7 @@ class MinimaxH3SolImageGenerationEditAction(MinimaxH3ImageGenerationEditAction):
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[PILImage.Image]:
         prompts, images = inputs
-        images = [ await image.collect() for image in images ]
+        images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
             import torch
@@ -391,8 +392,8 @@ class MinimaxH3SolImageGenerationEditAction(MinimaxH3ImageGenerationEditAction):
 
                 return callback_kwargs
 
-            for prompt, images in zip(prompts, images):
-                images = [ image.convert("RGB") for image in images ]
+            for prompt, images_ in zip(prompts, images):
+                images_ = convert_images(images_, "RGB")
 
                 if params["seed"] is not None:
                     generator = torch.Generator(device=self.pipeline.device).manual_seed(params["seed"])
@@ -405,7 +406,7 @@ class MinimaxH3SolImageGenerationEditAction(MinimaxH3ImageGenerationEditAction):
 
                 pipeline_params: Dict[str, Any] = {
                     "prompt":                prompt or "",
-                    "image":                 images,
+                    "image":                 images_,
                     "height":                params["height"],
                     "width":                 params["width"],
                     "min_generation_area":   params["min_generation_area"],

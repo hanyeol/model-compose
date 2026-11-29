@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, ImageGenerationActionMethod
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.streaming.iterators import StreamIterator
+from mindor.core.foundation.variable.image import collect_images
 from mindor.core.foundation.cancellation import CancellationToken
 from .....base import ComponentActionContext
 from ..base import HuggingfaceImageGenerationTaskAction, HuggingfaceImageGenerationBaseDriver
@@ -62,7 +63,7 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
             images = None
 
         if images is not None:
-            images = [ await image.collect() for image in images ]
+            images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
             if images is not None:

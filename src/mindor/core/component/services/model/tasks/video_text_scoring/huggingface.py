@@ -79,12 +79,22 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
 
         return await self._run_in_executor(_score)
 
-    def _forward(self, videos: List[List[PILImage.Image]], texts: List[str]) -> tuple[Tensor, Optional[Tensor]]:
+    def _forward(
+        self,
+        videos: List[List[PILImage.Image]],
+        texts: List[str]
+    ) -> tuple[Tensor, Optional[Tensor]]:
         """Return (cosines, logits) as N_video × N_text tensors. logits is None if the model has no logit_scale."""
         import torch
 
         # XCLIPProcessor expects `images` to be a list of per-video frame lists.
-        inputs = self.processor(images=videos, text=texts, return_tensors="pt", padding=True, truncation=True)
+        inputs = self.processor(
+            images=videos,
+            text=texts,
+            return_tensors="pt",
+            padding=True,
+            truncation=True
+        )
         inputs = { key: value.to(self.device) for key, value in inputs.items() }
 
         with torch.inference_mode():
@@ -94,6 +104,7 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
 
             if logits is not None and logit_scale is not None:
                 cosines = logits / logit_scale.exp()
+
                 return cosines.detach().cpu(), logits.detach().cpu()
 
             raise ValueError(f"Model does not expose logits_per_video: {type(self.model).__name__}")

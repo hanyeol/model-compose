@@ -49,7 +49,7 @@ def _agent_component(component_id: str, tools: List[str]) -> ComponentConfig:
     return _component_adapter.validate_python({
         "id": component_id,
         "type": "agent",
-        "model": { "component": "llm" },
+        "llm": { "component": "llm" },
         "tools": tools,
     })
 

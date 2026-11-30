@@ -15,9 +15,7 @@ from mindor.dsl.schema.component import (
 )
 from mindor.dsl.schema.action import (
     AgentSkillStoreActionMethod,
-    AgentSkillStoreListActionConfig,
     AgentSkillStoreGetActionConfig,
-    AgentSkillStoreFindActionConfig,
 )
 from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.context import ComponentActionContext
@@ -93,12 +91,6 @@ def make_repository(skills: Optional[Dict[str, str]] = None):
     repo = MagicMock()
 
     async def run(action_id: str, run_id: str, input: Dict[str, Any]) -> Dict[str, Any]:
-        if action_id == "list":
-            return {
-                "items": [ {"path": f"{name}/SKILL.md"} for name in sorted(corpus.keys()) ],
-                "count": len(corpus),
-                "next_token": None,
-            }
         if action_id == "get":
             path = input["path"]
             name = path.split("/", 1)[0]
@@ -136,7 +128,6 @@ class TestAgentSkillStoreSchema:
         })
         assert cfg.type.value == "agent-skill-store"
         assert cfg.repository.component == "local-fs"
-        assert cfg.repository.actions.list == "list"
         assert cfg.repository.actions.get == "get"
         assert cfg.actions == []
 
@@ -146,26 +137,23 @@ class TestAgentSkillStoreSchema:
             "type": "agent-skill-store",
             "repository": {
                 "component": "local-fs",
-                "actions": {"list": "scan", "get": "fetch"},
+                "actions": {"get": "fetch"},
             },
         })
         assert cfg.repository.component == "local-fs"
-        assert cfg.repository.actions.list == "scan"
         assert cfg.repository.actions.get == "fetch"
 
-    def test_all_three_actions(self):
+    def test_get_action(self):
         cfg = self.component_adapter.validate_python({
             "id": "skills",
             "type": "agent-skill-store",
             "repository": "local-fs",
             "actions": [
-                {"id": "list_all", "method": "list"},
                 {"id": "get_pdf", "method": "get", "name": "pdf"},
-                {"id": "find_doc", "method": "find", "query": "docs"},
             ],
         })
         methods = [a.method.value for a in cfg.actions]
-        assert methods == ["list", "get", "find"]
+        assert methods == ["get"]
 
     def test_repository_required(self):
         with pytest.raises(ValidationError, match="repository"):
@@ -182,24 +170,6 @@ class TestAgentSkillStoreSchema:
                 "type": "agent-skill-store",
                 "repository": "fs",
                 "actions": [{"method": "get"}],
-            })
-
-    def test_find_requires_query(self):
-        with pytest.raises(ValidationError, match="query"):
-            self.component_adapter.validate_python({
-                "id": "skills",
-                "type": "agent-skill-store",
-                "repository": "fs",
-                "actions": [{"method": "find"}],
-            })
-
-    def test_find_limit_positive(self):
-        with pytest.raises(ValidationError):
-            self.component_adapter.validate_python({
-                "id": "skills",
-                "type": "agent-skill-store",
-                "repository": "fs",
-                "actions": [{"method": "find", "query": "x", "limit": 0}],
             })
 
 
@@ -263,70 +233,6 @@ class TestAgentSkillParser:
 # ──────────────────────────────────────────────
 
 
-class TestListAction:
-    @pytest.mark.anyio
-    async def test_returns_all_skills_as_dicts(self, mock_context):
-        action = make_action(AgentSkillStoreListActionConfig(method="list"))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["docx", "pdf", "weather"]
-        assert set(result[0].keys()) == {"name", "description", "tags", "metadata", "body"}
-
-    @pytest.mark.anyio
-    async def test_filter_by_single_tag(self, mock_context):
-        action = make_action(AgentSkillStoreListActionConfig(method="list", tags=["api"]))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["weather"]
-
-    @pytest.mark.anyio
-    async def test_filter_by_multiple_tags_is_and(self, mock_context):
-        action = make_action(AgentSkillStoreListActionConfig(method="list", tags=["documents", "pdf"]))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["pdf"]
-
-    @pytest.mark.anyio
-    async def test_filter_no_match_returns_empty(self, mock_context):
-        action = make_action(AgentSkillStoreListActionConfig(method="list", tags=["nonexistent"]))
-        result = await action.run(mock_context)
-        assert result == []
-
-    @pytest.mark.anyio
-    async def test_registers_result_source(self, mock_context):
-        action = make_action(AgentSkillStoreListActionConfig(method="list"))
-        await action.run(mock_context)
-        mock_context.register_source.assert_called()
-        call = mock_context.register_source.call_args
-        assert call.args[0] == "result"
-
-    @pytest.mark.anyio
-    async def test_invokes_repository_list_then_get_per_skill(self, mock_context):
-        repo = make_repository()
-        action = make_action(AgentSkillStoreListActionConfig(method="list"), repository=repo)
-        await action.run(mock_context)
-
-        action_ids = [call.args[0] for call in repo.run.call_args_list]
-        assert action_ids[0] == "list"
-        assert action_ids.count("get") == 3
-
-    @pytest.mark.anyio
-    async def test_honors_custom_repository_action_ids(self, mock_context):
-        repo = make_repository()
-
-        async def run(action_id: str, run_id: str, input: Dict[str, Any]) -> Dict[str, Any]:
-            assert action_id in ("scan", "fetch")
-            if action_id == "scan":
-                return {"items": [{"path": "pdf/SKILL.md"}], "count": 1, "next_token": None}
-            return {"path": input["path"], "content": _SAMPLE_SKILLS["pdf"]}
-
-        repo.run = AsyncMock(side_effect=run)
-        action = make_action(
-            AgentSkillStoreListActionConfig(method="list"),
-            repository=repo,
-            repository_actions=AgentSkillRepositoryActions(list="scan", get="fetch"),
-        )
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["pdf"]
-
-
 class TestGetAction:
     @pytest.mark.anyio
     async def test_get_by_name(self, mock_context):
@@ -342,12 +248,6 @@ class TestGetAction:
             await action.run(mock_context)
 
     @pytest.mark.anyio
-    async def test_get_empty_name_raises(self, mock_context):
-        action = make_action(AgentSkillStoreGetActionConfig(method="get", name=""))
-        with pytest.raises(ValueError, match="'name' is required"):
-            await action.run(mock_context)
-
-    @pytest.mark.anyio
     async def test_get_fetches_only_one_skill_file(self, mock_context):
         repo = make_repository()
         action = make_action(AgentSkillStoreGetActionConfig(method="get", name="pdf"), repository=repo)
@@ -355,55 +255,22 @@ class TestGetAction:
         assert repo.run.call_count == 1
         assert repo.run.call_args.args[0] == "get"
 
-
-class TestFindAction:
     @pytest.mark.anyio
-    async def test_find_in_name(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="pdf"))
+    async def test_honors_custom_repository_get_action_id(self, mock_context):
+        repo = MagicMock()
+
+        async def run(action_id: str, run_id: str, input: Dict[str, Any]) -> Dict[str, Any]:
+            assert action_id == "fetch"
+            return {"path": input["path"], "content": _SAMPLE_SKILLS["pdf"]}
+
+        repo.run = AsyncMock(side_effect=run)
+        action = make_action(
+            AgentSkillStoreGetActionConfig(method="get", name="pdf"),
+            repository=repo,
+            repository_actions=AgentSkillRepositoryActions(get="fetch"),
+        )
         result = await action.run(mock_context)
-        assert {s["name"] for s in result} == {"pdf"}
-
-    @pytest.mark.anyio
-    async def test_find_in_description(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="weather"))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["weather"]
-
-    @pytest.mark.anyio
-    async def test_find_in_tag(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="office"))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["docx"]
-
-    @pytest.mark.anyio
-    async def test_find_case_insensitive(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="PDF"))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["pdf"]
-
-    @pytest.mark.anyio
-    async def test_find_limit(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="documents", limit=1))
-        result = await action.run(mock_context)
-        assert len(result) == 1
-
-    @pytest.mark.anyio
-    async def test_find_with_tag_filter(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="documents", tags=["pdf"]))
-        result = await action.run(mock_context)
-        assert [s["name"] for s in result] == ["pdf"]
-
-    @pytest.mark.anyio
-    async def test_find_no_match(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query="quantum"))
-        result = await action.run(mock_context)
-        assert result == []
-
-    @pytest.mark.anyio
-    async def test_find_empty_query_raises(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query=""))
-        with pytest.raises(ValueError, match="'query' is required"):
-            await action.run(mock_context)
+        assert result["name"] == "pdf"
 
 
 # ──────────────────────────────────────────────
@@ -424,17 +291,6 @@ class TestBatchedGet:
         action = make_action(AgentSkillStoreGetActionConfig(method="get", name=["pdf", "nope"]))
         with pytest.raises(LookupError, match="nope"):
             await action.run(mock_context)
-
-
-class TestBatchedFind:
-    @pytest.mark.anyio
-    async def test_find_multiple_queries_returns_list_of_lists(self, mock_context):
-        action = make_action(AgentSkillStoreFindActionConfig(method="find", query=["pdf", "weather"]))
-        result = await action.run(mock_context)
-        assert isinstance(result, list)
-        assert len(result) == 2
-        assert {s["name"] for s in result[0]} == {"pdf"}
-        assert {s["name"] for s in result[1]} == {"weather"}
 
 
 # ──────────────────────────────────────────────
@@ -477,7 +333,7 @@ class TestAgentSkillStoreComponentLifecycle:
             "id": "skills",
             "type": "agent-skill-store",
             "repository": "my-fs",
-            "actions": [{"id": "list_all", "method": "list"}],
+            "actions": [{"id": "get_pdf", "method": "get", "name": "pdf"}],
         })
         comp = AgentSkillStoreComponent("skills", cfg, make_lifecycle_global_configs(), daemon=False)
 
@@ -488,6 +344,6 @@ class TestAgentSkillStoreComponentLifecycle:
         try:
             action_cfg = cfg.actions[0]
             result = await comp._run(action_cfg, mock_context)
-            assert [s["name"] for s in result] == ["docx", "pdf", "weather"]
+            assert result["name"] == "pdf"
         finally:
             await comp._stop()

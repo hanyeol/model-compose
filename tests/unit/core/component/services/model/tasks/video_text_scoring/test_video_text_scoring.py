@@ -94,10 +94,13 @@ class _FakeScoringAction(VideoTextScoringTaskAction):
         # Mirror the Huggingface driver: collect lazy containers. Each job's
         # frames is either an ArrayValue (collect-mode: N videos packed into
         # one job) or a single ImageArrayValue (stream-mode: one video / tick).
+        # Decode to PIL (`as_image=True`) because the outer renderer wraps
+        # frames as ImageStreamResource (`as_stream=True`); callers inspect
+        # per-frame PIL attributes.
         videos_per_job: List[List[List[PILImage.Image]]] = []
         for job_frames in frames:
             videos = await job_frames.collect() if isinstance(job_frames, ArrayValue) else [ job_frames ]
-            videos_per_job.append([ await video.collect() for video in videos ])
+            videos_per_job.append([ await video.collect(as_image=True) for video in videos ])
 
         texts_per_job = [ await array.collect() for array in texts ]
 

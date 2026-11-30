@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Awaitable, Callable, Any
 from typing_extensions import Self
 from abc import ABC, abstractmethod
@@ -271,7 +273,7 @@ class ComponentService(AsyncService):
         logging.info(f"Installing required module: {package_spec}")
         await super()._install_package(package_spec, repository)
 
-    def _create_component(self, component_id: str) -> "ComponentService":
+    def _create_component(self, component_id: str) -> ComponentService:
         from .component import ComponentResolver, create_component
 
         resolved_id, resolved_config = ComponentResolver(self.global_configs.components).resolve(component_id)

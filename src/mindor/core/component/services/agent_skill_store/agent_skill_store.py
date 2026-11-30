@@ -74,14 +74,6 @@ class AgentSkillStoreAction(ComponentAction):
         method: AgentSkillStoreActionMethod,
         context: ComponentActionContext,
     ) -> Tuple[Any, Any, bool, bool]:
-        if method == AgentSkillStoreActionMethod.LIST:
-            tags = await context.render_text_array(self.config.tags, item_is_list=True, single_as_array=True)
-
-            is_single_input    = tags is None or (isinstance(tags, list) and len(tags) == 1)
-            is_streaming_input = isinstance(tags, (StreamIterator, AsyncIterator))
-
-            return (tags,), tags, is_single_input, is_streaming_input
-
         if method == AgentSkillStoreActionMethod.GET:
             name = await context.render_variable(self.config.name)
 
@@ -93,18 +85,6 @@ class AgentSkillStoreAction(ComponentAction):
 
             return (name,), name, is_single_input, is_streaming_input
 
-        if method == AgentSkillStoreActionMethod.FIND:
-            query = await context.render_variable(self.config.query)
-            tags  = await context.render_text_array(self.config.tags, item_is_list=True, single_as_array=True)
-
-            is_single_input    = not isinstance(query, (list, StreamIterator, AsyncIterator))
-            is_streaming_input = isinstance(query, (StreamIterator, AsyncIterator))
-
-            if is_single_input:
-                query = [ query ]
-
-            return (query, tags), query, is_single_input, is_streaming_input
-
         raise ValueError(f"Unsupported agent skill store action method: {method}")
 
     async def _resolve_params(
@@ -112,11 +92,6 @@ class AgentSkillStoreAction(ComponentAction):
         method: AgentSkillStoreActionMethod,
         context: ComponentActionContext,
     ) -> Dict[str, Any]:
-        if method == AgentSkillStoreActionMethod.FIND:
-            return {
-                "limit": self.config.limit,
-            }
-
         return {}
 
     async def _process_batch(
@@ -137,30 +112,10 @@ class AgentSkillStoreAction(ComponentAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Any:
-        if method == AgentSkillStoreActionMethod.LIST:
-            return await self._list(*input, params=params, cancellation_token=cancellation_token)
-
         if method == AgentSkillStoreActionMethod.GET:
             return await self._get(*input, params=params, cancellation_token=cancellation_token)
 
-        if method == AgentSkillStoreActionMethod.FIND:
-            return await self._find(*input, params=params, cancellation_token=cancellation_token)
-
         raise ValueError(f"Unsupported agent skill store action method: {method}")
-
-    async def _list(
-        self,
-        tags: Any,
-        *,
-        params: Dict[str, Any],
-        cancellation_token: Optional[CancellationToken],
-    ) -> List[Dict[str, Any]]:
-        skills = await self._load_all_skills()
-
-        if tags is not None:
-            skills = self._filter_by_tags(skills, await tags.collect())
-        
-        return [ skill.to_dict() for skill in skills ]
 
     async def _get(
         self,
@@ -169,51 +124,12 @@ class AgentSkillStoreAction(ComponentAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
     ) -> Dict[str, Any]:
-        if not name:
-            raise ValueError("'name' is required for 'get' method")
-
         skill = await self._load_skill(name)
 
         if skill is None:
             raise LookupError(f"Skill not found: {name}")
 
         return skill.to_dict()
-
-    async def _find(
-        self,
-        query: str,
-        tags: Any,
-        *,
-        params: Dict[str, Any],
-        cancellation_token: Optional[CancellationToken],
-    ) -> List[Dict[str, Any]]:
-        if not query:
-            raise ValueError("'query' is required for 'find' method")
-
-        skills = await self._load_all_skills()
-
-        if tags is not None:
-            skills = self._filter_by_tags(skills, await tags.collect())
-
-        skills = self._search(skills, query)
-
-        if params["limit"] is not None:
-            skills = skills[:params["limit"]]
-
-        return [ skill.to_dict() for skill in skills ]
-
-    async def _load_all_skills(self) -> List[AgentSkill]:
-        """Fetch every skill directory from the repository and parse each SKILL.md."""
-        response = await self.repository_component.run(
-            self.repository_actions.list,
-            ulid.ulid(),
-            { "path": "", "recursive": True, "pattern": f"*/{_SKILL_FILENAME}" },
-        )
-
-        names = sorted({ item["path"].split("/", 1)[0] for item in response.get("items", []) })
-        skills = await asyncio.gather(*[ self._load_skill(name) for name in names ])
-
-        return [ skill for skill in skills if skill is not None ]
 
     async def _load_skill(self, name: str) -> Optional[AgentSkill]:
         """Fetch a single SKILL.md from the repository and parse it."""
@@ -235,34 +151,6 @@ class AgentSkillStoreAction(ComponentAction):
             content = content.decode("utf-8")
 
         return self._parser.parse(name, content)
-
-    def _filter_by_tags(self, skills: List[AgentSkill], tags: Optional[List[str]]) -> List[AgentSkill]:
-        if not tags:
-            return skills
-        
-        tags = set(tags)
-
-        return [ skill for skill in skills if tags.issubset(skill.tags) ]
-
-    def _search(self, skills: List[AgentSkill], query: str) -> List[AgentSkill]:
-        needle = query.strip().lower()
-
-        if not needle:
-            return []
-
-        return [ skill for skill in skills if self._matches(skill, needle) ]
-
-    def _matches(self, skill: AgentSkill, needle: str) -> bool:
-        if needle in skill.name.lower():
-            return True
-
-        if needle in skill.description.lower():
-            return True
-
-        if any(needle in tag.lower() for tag in skill.tags):
-            return True
-
-        return False
 
 @register_component(ComponentType.AGENT_SKILL_STORE)
 class AgentSkillStoreComponent(ComponentService):

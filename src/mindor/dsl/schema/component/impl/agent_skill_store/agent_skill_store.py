@@ -4,15 +4,11 @@ from mindor.dsl.schema.action import AgentSkillStoreActionConfig
 from ..common import CommonComponentConfig, ComponentType
 
 class AgentSkillRepositoryActions(BaseModel):
-    list: str = Field(default="list", description="Action id on the repository component used to list entries.")
     get: str = Field(default="get", description="Action id on the repository component used to fetch a single entry.")
 
 class AgentSkillRepositoryConfig(BaseModel):
     component: str = Field(..., description="ID of the component acting as the skill repository.")
-    actions: AgentSkillRepositoryActions = Field(
-        default_factory=AgentSkillRepositoryActions,
-        description="Mapping from skill_store operation to the repository component's action id.",
-    )
+    actions: AgentSkillRepositoryActions = Field(default_factory=AgentSkillRepositoryActions, description="Mapping from skill_store operation to the repository component's action id.")
 
     @model_validator(mode="before")
     def inflate_component(cls, values: Any):

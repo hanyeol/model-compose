@@ -75,20 +75,6 @@ class ComponentDriver(AsyncService):
         self.id: str = id
         self.config: ComponentConfig = config
 
-    def _require_isolated_runtime(self) -> None:
-        # Some upstream packages carry version pins that can't coexist with the
-        # host mindor stack. Refuse runtimes that share the host interpreter or
-        # a plain subprocess of it, forcing the user onto virtualenv/docker.
-        # `EMBEDDED` is the sentinel the worker sets on itself after entering
-        # an already-isolated environment, so it's allowed through.
-        runtime_type = self.config.runtime.type
-
-        if runtime_type in (RuntimeType.NATIVE, RuntimeType.PROCESS):
-            raise RuntimeError(
-                f"Component '{self.id}' requires an isolated runtime; "
-                f"got runtime.type = '{runtime_type.value}'."
-            )
-
 class ComponentService(AsyncService):
     def __init__(
         self,

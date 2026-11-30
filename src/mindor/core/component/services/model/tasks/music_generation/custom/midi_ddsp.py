@@ -223,8 +223,6 @@ class MidiDdspMusicGenerationTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        self._require_isolated_runtime()
-
         self.synthesis_generator: Optional[SynthesisGenerator] = None
         self.expression_generator: Optional[ExpressionGenerator] = None
 

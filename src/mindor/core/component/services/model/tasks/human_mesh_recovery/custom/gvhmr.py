@@ -406,10 +406,6 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: GVHMRHumanMeshRecoveryModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        # GVHMR vendors its own pytorch3d + a frozen HMR2 ViT backbone; pin the
-        # worker to an isolated runtime so those don't leak into the controller.
-        self._require_isolated_runtime()
-
         self.pipeline: Optional[Dict[str, Any]] = None
         self.device: Optional[torch.device] = None
 

@@ -241,8 +241,6 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        self._require_isolated_runtime()
-
         self.pipeline: Optional[Dict[str, Any]] = None
         self.device: Optional[torch.device] = None
 

@@ -145,8 +145,6 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        self._require_isolated_runtime()
-
         self.inference_model: Optional[InferenceModel] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:

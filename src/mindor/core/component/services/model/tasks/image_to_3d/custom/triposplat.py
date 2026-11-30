@@ -113,13 +113,6 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: TripoSplatImageTo3DModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        # TripoSplat's upstream only pins torch / torchvision versions via the
-        # weight dtype choices (bf16 / fp16). Pin them conservatively, drop the
-        # inference code next to `mindor` as `triposplat_pipeline/`, and keep
-        # the model worker isolated so those pins can't drift the controller's
-        # stack.
-        self._require_isolated_runtime()
-
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None
 

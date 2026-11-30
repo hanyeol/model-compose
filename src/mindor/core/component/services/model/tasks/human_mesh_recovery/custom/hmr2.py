@@ -206,11 +206,6 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: HMR2HumanMeshRecoveryModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        # 4D-Humans pulls in Detectron2, which has to compile its CUDA extension
-        # against the installed torch. Isolate the model worker so the build
-        # products and torch pins do not leak into the controller's stack.
-        self._require_isolated_runtime()
-
         self.model: Optional[Any] = None
         self.model_cfg: Optional[Any] = None
         self.detector: Optional[Any] = None

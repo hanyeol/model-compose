@@ -248,11 +248,6 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: WorldMirrorImageTo3DModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        # WorldMirror pins its own transformer stack (gsplat, FlashAttention,
-        # navmesh extensions) and vendors CUDA extensions from source. Isolate
-        # the model worker so those pins don't leak into the controller.
-        self._require_isolated_runtime()
-
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None
 

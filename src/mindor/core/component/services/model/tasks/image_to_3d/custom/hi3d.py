@@ -121,11 +121,6 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: Hi3DImageTo3DModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        # Hi3D pins torch==2.5.0+cu124, flash-attn==2.7.4.post1, and
-        # spconv-cu120==2.3.6; isolate the model worker so those pins don't leak
-        # into the controller's stack.
-        self._require_isolated_runtime()
-
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None
 

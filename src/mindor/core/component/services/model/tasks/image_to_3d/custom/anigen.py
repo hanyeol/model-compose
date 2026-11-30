@@ -170,12 +170,6 @@ class AniGenImageTo3DTaskDriver(ModelTaskDriver):
     def __init__(self, id: str, config: AniGenImageTo3DModelComponentConfig, daemon: bool):
         super().__init__(id, config, daemon)
 
-        # AniGen pins torch 2.4/2.5 with CUDA-specific spconv/pytorch3d/nvdiffrast
-        # extensions, and installs the anigen package alongside `mindor` from a
-        # git tree. Isolate the model worker so those pins don't leak into the
-        # controller's stack.
-        self._require_isolated_runtime()
-
         self.pipeline: Optional[Any] = None
         self.model_path: Optional[str] = None
         self.device: Optional[torch.device] = None

@@ -229,6 +229,7 @@ class ComponentService(AsyncService):
                     self._active_counter.acquire()
             else:
                 self._active_counter.acquire()
+
                 try:
                     output = await self._run(action, context)
 
@@ -240,10 +241,12 @@ class ComponentService(AsyncService):
         except asyncio.CancelledError:
             await context.clear_sources()
             await context.event_notifier.notify("cancelled", elapsed=time_tracker.elapsed())
+
             raise
         except Exception as e:
             await context.clear_sources()
             await context.event_notifier.notify("failed", elapsed=time_tracker.elapsed(), error=str(e))
+
             raise
 
         if isinstance(output, (StreamIterator, AsyncIterator)):

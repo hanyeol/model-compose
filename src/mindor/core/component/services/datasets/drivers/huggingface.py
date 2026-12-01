@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import HuggingfaceDatasetsComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import DatasetsActionConfig, DatasetsActionMethod
 from mindor.core.foundation.cancellation import CancellationToken
 from ..base import DatasetsDriver, DatasetsDriverType, register_datasets_driver
@@ -114,8 +115,8 @@ class HuggingfaceDatasetsAction(DatasetsAction):
 
 @register_datasets_driver(DatasetsDriverType.HUGGINGFACE)
 class HuggingfaceDatasetsDriver(DatasetsDriver):
-    def __init__(self, id: str, config: HuggingfaceDatasetsComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "datasets" ]

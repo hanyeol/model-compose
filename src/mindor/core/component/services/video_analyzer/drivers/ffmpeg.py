@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, List, Dict, Any
 from mindor.dsl.schema.component import VideoAnalyzerComponentConfig, VideoAnalyzerDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoAnalyzerActionConfig
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.cancellation import CancellationToken
@@ -277,8 +278,8 @@ class FFmpegVideoAnalyzerAction(VideoAnalyzerAction):
 
 @register_video_analyzer_driver(VideoAnalyzerDriverType.FFMPEG)
 class FFmpegVideoAnalyzerDriver(VideoAnalyzerDriver):
-    def __init__(self, id: str, config: VideoAnalyzerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(
         self,

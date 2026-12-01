@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Union, Tuple, List, Any
 from mindor.dsl.schema.component import AudioFeatureExtractorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioFeatureExtractorActionConfig
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.utils.audio import AudioStream, decode_pcm_to_waveform
@@ -38,8 +39,8 @@ class FFmpegAudioFeatureExtractorAction(NativeAudioFeatureExtractorAction):
 
 @register_audio_feature_extractor_driver(AudioFeatureExtractorDriverType.FFMPEG)
 class FFmpegAudioFeatureExtractorDriver(AudioFeatureExtractorDriver):
-    def __init__(self, id: str, config: AudioFeatureExtractorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy" ]

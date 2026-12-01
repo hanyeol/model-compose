@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, Dict, List, Any, Union
 from mindor.dsl.schema.component import SubtitleLoaderComponentConfig, SubtitleLoaderDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import SubtitleLoaderActionConfig, LocalSubtitleLoaderActionConfig
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.resources import save_stream_to_temporary_file
@@ -85,8 +86,8 @@ class LocalSubtitleLoaderAction(SubtitleLoaderAction):
 
 @register_subtitle_loader_driver(SubtitleLoaderDriverType.LOCAL)
 class LocalSubtitleLoaderDriver(SubtitleLoaderDriver):
-    def __init__(self, id: str, config: SubtitleLoaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "pysubs2", "webvtt-py" ]

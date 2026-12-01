@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import List, Optional, Dict, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import AudioConverterComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioConverterActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.media.encoding import AudioEncoderParams
@@ -225,8 +226,8 @@ class FFmpegAudioConverterAction(AudioConverterAction):
 
 @register_audio_converter_driver(AudioConverterDriverType.FFMPEG)
 class FFmpegAudioConverterDriver(AudioConverterDriver):
-    def __init__(self, id: str, config: AudioConverterComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: AudioConverterActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegAudioConverterAction(action).run(context)

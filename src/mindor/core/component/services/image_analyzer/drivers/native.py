@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, List, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import ImageAnalyzerComponentConfig, ImageAnalyzerDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ImageAnalyzerActionConfig, NativeImageAnalyzerMetric
 from mindor.core.foundation.cancellation import CancellationToken
 from ..base import ImageAnalyzerDriver, register_image_analyzer_driver
@@ -560,8 +561,8 @@ class NativeImageAnalyzerAction(ImageAnalyzerAction):
 
 @register_image_analyzer_driver(ImageAnalyzerDriverType.NATIVE)
 class NativeImageAnalyzerDriver(ImageAnalyzerDriver):
-    def __init__(self, id: str, config: ImageAnalyzerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy" ]

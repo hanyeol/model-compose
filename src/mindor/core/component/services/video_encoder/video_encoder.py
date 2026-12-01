@@ -24,7 +24,7 @@ class VideoEncoderComponent(ComponentService):
         try:
             if driver not in VideoEncoderDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoEncoderDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoEncoderDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video encoder driver: {driver}")
 

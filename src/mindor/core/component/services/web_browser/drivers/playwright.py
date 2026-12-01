@@ -1,6 +1,7 @@
 from typing import Optional, Dict, List, Callable, Awaitable, Any, Tuple, Union
 from .common import VideoAudioEncodingParams
 from mindor.dsl.schema.component import PlaywrightWebBrowserComponentConfig, WebBrowserDriverType
+from mindor.core.component.base import ComponentService
 from mindor.core.foundation.streaming.resources import AsyncIterableStreamResource
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.foundation.streaming.image import load_image_from_bytes
@@ -228,8 +229,8 @@ class PlaywrightBrowserSession(WebBrowserSession):
 class PlaywrightWebBrowserDriver(WebBrowserDriver):
     config: PlaywrightWebBrowserComponentConfig
 
-    def __init__(self, id: str, config: PlaywrightWebBrowserComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self._playwright         = None
         self._browser            = None  # persistent-launch or CDP-attach browser wrapper

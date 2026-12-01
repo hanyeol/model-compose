@@ -24,7 +24,7 @@ class VideoFrameExtractorComponent(ComponentService):
         try:
             if driver not in VideoFrameExtractorDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoFrameExtractorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoFrameExtractorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video frame extractor driver: {driver}")
 

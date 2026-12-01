@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, DemucsMusicSourceSeparationModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, DemucsMusicSourceSeparationModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -150,8 +151,8 @@ class DemucsMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
 class DemucsMusicSourceSeparationTaskDriver(ModelTaskDriver):
     config: DemucsMusicSourceSeparationModelComponentConfig
 
-    def __init__(self, id: str, config: DemucsMusicSourceSeparationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.sample_rate: int = 44100

@@ -4,6 +4,7 @@ from typing import Optional, Union, Dict, List, Tuple, Callable, Any
 from dataclasses import dataclass
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoClipperComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoClipperActionConfig, VideoClipperPrecision
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.variable.array import ArrayValue
@@ -691,8 +692,8 @@ class FFmpegVideoClipperAction(VideoClipperAction):
 
 @register_video_clipper_driver(VideoClipperDriverType.FFMPEG)
 class FFmpegVideoClipperDriver(VideoClipperDriver):
-    def __init__(self, id: str, config: VideoClipperComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoClipperActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegVideoClipperAction(action).run(context)

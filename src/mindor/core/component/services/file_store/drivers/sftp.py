@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import SftpFileStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import FileStoreActionConfig, SftpFileStoreActionConfig
 from mindor.dsl.schema.transport.ssh import SshAuthType, SshConnectionConfig
 from mindor.core.foundation.streaming.resources import ReaderStreamResource, ChunkedStreamResource, save_stream_to_file
@@ -327,10 +328,10 @@ class SftpFileStoreAction(FileStoreAction):
 class SftpFileStoreDriver(FileStoreDriver):
     config: SftpFileStoreComponentConfig
 
-    def __init__(self, id: str, config: SftpFileStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
-        self.base_path: str = self._normalize_posix_base_path(config.base_path)
+        self.base_path: str = self._normalize_posix_base_path(self.config.base_path)
         self.client: Optional[SftpClient] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import RedisKeyValueStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import KeyValueStoreActionConfig, RedisKeyValueStoreActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from ..base import KeyValueStoreDriver, KeyValueStoreDriverType, register_kv_store_service
@@ -107,8 +108,8 @@ class RedisKeyValueStoreAction(KeyValueStoreAction):
 
 @register_kv_store_service(KeyValueStoreDriverType.REDIS)
 class RedisKeyValueStoreDriver(KeyValueStoreDriver):
-    def __init__(self, id: str, config: RedisKeyValueStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.client: Optional[AsyncRedis] = None
 

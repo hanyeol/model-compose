@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Union, Dict, List, Any, Tuple
 from mindor.dsl.schema.component import MusicPitchCorrectorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MusicPitchCorrectorActionConfig
 from mindor.core.foundation.variable.time import parse_time
 from ..base import MusicPitchCorrectorDriver, MusicPitchCorrectorDriverType, register_music_pitch_corrector_driver
@@ -141,8 +142,8 @@ class WorldMusicPitchCorrectorAction(MusicPitchCorrectorAction):
 
 @register_music_pitch_corrector_driver(MusicPitchCorrectorDriverType.WORLD)
 class WorldMusicPitchCorrectorDriver(MusicPitchCorrectorDriver):
-    def __init__(self, id: str, config: MusicPitchCorrectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.frame_period: float = parse_time(self.config.frame_period)
         self.f0_estimator: str = str(self.config.f0_estimator)

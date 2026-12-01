@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Type, Literal, Optional, Dict, List, Set, Annotated, Callable, Any
 from pydantic import BaseModel
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig, HuggingfaceModelConfig, ModelQuantizationType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component.impl.model.tasks.base.sglang import SglangEngineOptionsConfig
 from mindor.core.logger import logging
 from .common import ModelTaskDriver
@@ -20,8 +21,8 @@ _BITSANDBYTES_QUANT_TYPES = {
 }
 
 class SglangModelTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.engine: Optional[Engine] = None
         self.tokenizer: Optional[PreTrainedTokenizerBase] = None

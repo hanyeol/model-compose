@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoConverterComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoConverterActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.media.encoding import VideoAudioEncodingParams
@@ -297,8 +298,8 @@ class FFmpegVideoConverterAction(VideoConverterAction):
 
 @register_video_converter_driver(VideoConverterDriverType.FFMPEG)
 class FFmpegVideoConverterDriver(VideoConverterDriver):
-    def __init__(self, id: str, config: VideoConverterComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoConverterActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegVideoConverterAction(action).run(context)

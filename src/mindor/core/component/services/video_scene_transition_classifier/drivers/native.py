@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Any, Union, Tuple
 from collections.abc import AsyncIterator
 import asyncio
 from mindor.dsl.schema.component import VideoSceneTransitionClassifierComponentConfig, VideoSceneTransitionClassifierDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoSceneTransitionClassifierActionConfig
 from mindor.core.foundation.variable.array import ArrayValue
 from mindor.core.foundation.variable.image import ImageArrayValue
@@ -997,8 +998,8 @@ class NativeVideoSceneTransitionClassifierAction(VideoSceneTransitionClassifierA
 
 @register_video_scene_transition_classifier_driver(VideoSceneTransitionClassifierDriverType.NATIVE)
 class NativeVideoSceneTransitionClassifierDriver(VideoSceneTransitionClassifierDriver):
-    def __init__(self, id: str, config: VideoSceneTransitionClassifierComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy" ]

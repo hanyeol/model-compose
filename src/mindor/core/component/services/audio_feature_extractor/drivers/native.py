@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Tuple, Any, Union
 from mindor.dsl.schema.component import AudioFeatureExtractorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioFeatureExtractorActionConfig
 from mindor.dsl.schema.action.impl.audio_feature_extractor.impl.common import AudioFeature
 from mindor.core.foundation.cancellation import CancellationToken
@@ -206,8 +207,8 @@ class NativeAudioFeatureExtractorAction(AudioFeatureExtractorAction):
 
 @register_audio_feature_extractor_driver(AudioFeatureExtractorDriverType.NATIVE)
 class NativeAudioFeatureExtractorDriver(AudioFeatureExtractorDriver):
-    def __init__(self, id: str, config: AudioFeatureExtractorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy", "soundfile", "librosa" ]

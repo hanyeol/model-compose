@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Dict, Optional, List, Any
 from abc import abstractmethod
 from mindor.dsl.schema.component import CosyvoiceTextToSpeechModelComponentConfig, ModelPrecision
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
 from mindor.dsl.schema.action import CommonTextToSpeechModelActionConfig
 from mindor.dsl.schema.action import CosyvoiceTextToSpeechModelGenerateActionConfig
@@ -211,8 +212,8 @@ class CosyvoiceTextToSpeechDesignTaskAction(CosyvoiceTextToSpeechTaskAction):
 class CosyvoiceTextToSpeechTaskDriver(ModelTaskDriver):
     config: CosyvoiceTextToSpeechModelComponentConfig
 
-    def __init__(self, id: str, config: CosyvoiceTextToSpeechModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.sample_rate: int = 24000

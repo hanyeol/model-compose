@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import SqliteKeyValueStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import KeyValueStoreActionConfig, SqliteKeyValueStoreActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.sql import validate_identifier
@@ -157,8 +158,8 @@ class SqliteKeyValueStoreAction(KeyValueStoreAction):
 
 @register_kv_store_service(KeyValueStoreDriverType.SQLITE)
 class SqliteKeyValueStoreDriver(KeyValueStoreDriver):
-    def __init__(self, id: str, config: SqliteKeyValueStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         validate_identifier(self.config.table, kind="sqlite table")
 

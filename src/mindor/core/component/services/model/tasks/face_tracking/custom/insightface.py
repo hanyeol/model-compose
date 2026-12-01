@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any, Callable
 from collections.abc import AsyncIterable, AsyncIterator
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, InsightfaceFaceTrackingModelActionConfig
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
 from mindor.core.foundation.cancellation import CancellationToken
@@ -1221,8 +1222,8 @@ class InsightfaceFaceTrackingTaskAction(FaceTrackingTaskAction):
         return image_cv[my1:my2, mx1:mx2].copy(), (mx1, my1)
 
 class InsightfaceFaceTrackingTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[FaceAnalysis] = None
         self.ctx_id: int = -1

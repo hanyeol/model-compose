@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Tuple, Any, Union
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import ScreenCaptureComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     ScreenCaptureActionConfig,
     ScreenCaptureVideoSource,
@@ -517,8 +518,8 @@ class FFmpegScreenCaptureAction(ScreenCaptureAction):
 
 @register_screen_capture_driver(ScreenCaptureDriverType.FFMPEG)
 class FFmpegScreenCaptureDriver(ScreenCaptureDriver):
-    def __init__(self, id: str, config: ScreenCaptureComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Quartz is needed to resolve window titles → screen-space rects for

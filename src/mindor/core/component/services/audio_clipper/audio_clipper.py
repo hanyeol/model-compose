@@ -23,7 +23,7 @@ class AudioClipperComponent(ComponentService):
         try:
             if driver not in AudioClipperDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioClipperDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioClipperDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio clipper driver: {driver}")
 

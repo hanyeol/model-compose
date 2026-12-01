@@ -23,7 +23,7 @@ class AudioSynchronizerComponent(ComponentService):
         try:
             if driver not in AudioSynchronizerDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioSynchronizerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioSynchronizerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio synchronizer driver: {driver}")
 

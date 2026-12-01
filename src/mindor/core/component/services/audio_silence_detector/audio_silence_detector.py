@@ -23,7 +23,7 @@ class AudioSilenceDetectorComponent(ComponentService):
         try:
             if driver not in AudioSilenceDetectorDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioSilenceDetectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioSilenceDetectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio silence detector driver: {driver}")
 

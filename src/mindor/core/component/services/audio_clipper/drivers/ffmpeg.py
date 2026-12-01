@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Union, Dict, List, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import AudioClipperComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioClipperActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.variable.array import ArrayValue
@@ -343,8 +344,8 @@ class FFmpegAudioClipperAction(AudioClipperAction):
 
 @register_audio_clipper_driver(AudioClipperDriverType.FFMPEG)
 class FFmpegAudioClipperDriver(AudioClipperDriver):
-    def __init__(self, id: str, config: AudioClipperComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: AudioClipperActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegAudioClipperAction(action).run(context)

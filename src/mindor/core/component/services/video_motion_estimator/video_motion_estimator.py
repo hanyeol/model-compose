@@ -23,7 +23,7 @@ class VideoMotionEstimatorComponent(ComponentService):
         try:
             if driver not in VideoMotionEstimatorDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoMotionEstimatorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoMotionEstimatorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video motion estimator driver: {driver}")
 

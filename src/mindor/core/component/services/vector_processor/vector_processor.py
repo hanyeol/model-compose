@@ -23,7 +23,7 @@ class VectorProcessorComponent(ComponentService):
         try:
             if driver not in VectorProcessorDriverRegistry:
                 self._load_driver_module(driver)
-            return VectorProcessorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VectorProcessorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported vector processor driver: {driver}")
 

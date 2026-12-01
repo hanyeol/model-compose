@@ -24,7 +24,7 @@ class VideoConverterComponent(ComponentService):
         try:
             if driver not in VideoConverterDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoConverterDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoConverterDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video converter driver: {driver}")
 

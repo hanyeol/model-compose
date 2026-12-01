@@ -23,7 +23,7 @@ class SearchEngineComponent(ComponentService):
         try:
             if driver not in SearchEngineDriverRegistry:
                 self._load_driver_module(driver)
-            return SearchEngineDriverRegistry[driver](self.id, self.config, self.daemon)
+            return SearchEngineDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported search engine driver: {driver}")
 

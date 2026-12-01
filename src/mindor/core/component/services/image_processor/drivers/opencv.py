@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Union, Tuple, Dict, List, Any
 from mindor.dsl.schema.component import ImageProcessorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     ImageProcessorActionConfig,
     OpenCvImageProcessorActionMethod,
@@ -56,8 +57,8 @@ class OpenCvImageProcessorAction(ImageProcessorAction):
 
 @register_image_processor_driver(ImageProcessorDriverType.OPENCV)
 class OpenCvImageProcessorDriver(ImageProcessorDriver):
-    def __init__(self, id: str, config: ImageProcessorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "opencv-python", "numpy" ]

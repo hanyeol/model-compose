@@ -23,7 +23,7 @@ class DatasetsComponent(ComponentService):
         try:
             if driver not in DatasetsDriverRegistry:
                 self._load_driver_module(driver)
-            return DatasetsDriverRegistry[driver](self.id, self.config, self.daemon)
+            return DatasetsDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported datasets driver: {driver}")
 

@@ -1,6 +1,7 @@
 from typing import Union, Optional, Dict, List, Tuple, Callable, Awaitable, Any
 from .common import VideoAudioEncodingParams
 from mindor.dsl.schema.component import ChromeWebBrowserComponentConfig, WebBrowserDriverType
+from mindor.core.component.base import ComponentService
 from mindor.core.foundation.streaming.resources import AsyncIterableStreamResource
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.foundation.streaming.image import load_image_from_bytes
@@ -469,10 +470,10 @@ class ChromeBrowserSession(WebBrowserSession):
 class ChromeWebBrowserDriver(WebBrowserDriver):
     config: ChromeWebBrowserComponentConfig
 
-    def __init__(self, id: str, config: ChromeWebBrowserComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
-        debugger = config.debugger
+        debugger = self.config.debugger
         self._url: str = debugger.url or f"{debugger.protocol}://{debugger.host}:{debugger.port}"
         self._target_ids: List[str] = []
 

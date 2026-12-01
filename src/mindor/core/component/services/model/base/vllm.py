@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Type, Literal, Optional, Dict, List, Set, Annotated, Callable, Any
 from pydantic import BaseModel
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig, HuggingfaceModelConfig, ModelQuantizationType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component.impl.model.tasks.base.vllm import VllmEngineOptionsConfig
 from mindor.core.foundation.package.cuda import is_cuda_installed
 from mindor.core.logger import logging
@@ -21,8 +22,8 @@ _BITSANDBYTES_QUANT_TYPES = {
 }
 
 class VllmModelTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.engine: Optional[AsyncLLMEngine] = None
         self.engine_args: Optional[AsyncEngineArgs] = None

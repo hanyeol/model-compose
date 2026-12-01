@@ -23,7 +23,7 @@ class DataQueueComponent(ComponentService):
         try:
             if driver not in DataQueueDriverRegistry:
                 self._load_backend_module(driver)
-            return DataQueueDriverRegistry[driver](self.id, self.config, self.daemon)
+            return DataQueueDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported data queue driver: {driver}")
 

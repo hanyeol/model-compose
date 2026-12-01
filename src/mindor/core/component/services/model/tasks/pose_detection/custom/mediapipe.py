@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, BlazePosePoseDetectionModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from ..common import PoseDetectionTaskAction
@@ -140,8 +141,8 @@ class BlazePosePoseDetectionTaskAction(PoseDetectionTaskAction):
         return PILImage.fromarray((array * 255).astype(np.uint8), mode="L")
 
 class BlazePosePoseDetectionTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model_path: Optional[str] = None
 

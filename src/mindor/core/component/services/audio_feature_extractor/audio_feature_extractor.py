@@ -23,7 +23,7 @@ class AudioFeatureExtractorComponent(ComponentService):
         try:
             if driver not in AudioFeatureExtractorDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioFeatureExtractorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioFeatureExtractorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio feature extractor driver: {driver}")
 

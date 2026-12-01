@@ -15,6 +15,7 @@ from mindor.dsl.schema.component import (
     PeftAdapterType,
     HuggingfaceModelConfig,
 )
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AppliedPeftAdapterConfig
 from mindor.core.logger import logging
 from .base import HuggingfaceModelTaskDriver
@@ -54,8 +55,8 @@ if TYPE_CHECKING:
 TMethod = TypeVar("TMethod")
 
 class HuggingfaceDiffusionPipelineTaskDriver(HuggingfaceModelTaskDriver, Generic[TMethod]):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipelines: Optional[Dict[Optional[TMethod], DiffusionPipeline]] = None
         self.device: Optional[torch.device] = None

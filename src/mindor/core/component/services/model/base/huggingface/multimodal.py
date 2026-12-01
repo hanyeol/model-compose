@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Type, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig
+from mindor.core.component.base import ComponentService
 from .base import HuggingfaceModelTaskDriver
 
 if TYPE_CHECKING:
@@ -10,8 +11,8 @@ if TYPE_CHECKING:
     import torch
 
 class HuggingfaceMultimodalModelTaskDriver(HuggingfaceModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[PreTrainedModel] = None
         self.processor: Optional[ProcessorMixin] = None

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import AniGenImageTo3DModelComponentConfig, AniGenSSVariant, AniGenSLATVariant
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, AniGenImageTo3DModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.flash_attn import flash_attn_requirements
@@ -167,8 +168,8 @@ class AniGenImageTo3DTaskAction(ImageTo3DTaskAction):
 class AniGenImageTo3DTaskDriver(ModelTaskDriver):
     config: AniGenImageTo3DModelComponentConfig
 
-    def __init__(self, id: str, config: AniGenImageTo3DModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.model_path: Optional[str] = None

@@ -23,7 +23,7 @@ class VideoGradualSceneDetectorComponent(ComponentService):
         try:
             if driver not in VideoGradualSceneDetectorDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoGradualSceneDetectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoGradualSceneDetectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video gradual scene detector driver: {driver}")
 

@@ -23,7 +23,7 @@ class MusicPitchCorrectorComponent(ComponentService):
         try:
             if driver not in MusicPitchCorrectorDriverRegistry:
                 self._load_driver_module(driver)
-            return MusicPitchCorrectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return MusicPitchCorrectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported music pitch corrector driver: {driver}")
 

@@ -24,7 +24,7 @@ class VectorStoreComponent(ComponentService):
         try:
             if driver not in VectorStoreDriverRegistry:
                 self._load_driver_module(driver)
-            return VectorStoreDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VectorStoreDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported vector store driver: {driver}")
 

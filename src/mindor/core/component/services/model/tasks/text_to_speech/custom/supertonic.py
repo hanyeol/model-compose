@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Callable, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
 from mindor.dsl.schema.action import SupertonicTextToSpeechModelGenerateActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
@@ -114,8 +115,8 @@ class SupertonicTextToSpeechGenerateTaskAction(TextToSpeechTaskAction):
         return _SUPERTONIC_DEFAULT_LANGUAGE
 
 class SupertonicTextToSpeechTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.voice_styles: Dict[str, Any] = {}

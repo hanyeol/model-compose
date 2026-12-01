@@ -23,7 +23,7 @@ class DocumentLoaderComponent(ComponentService):
         try:
             if driver not in DocumentLoaderDriverRegistry:
                 self._load_driver_module(driver)
-            return DocumentLoaderDriverRegistry[driver](self.id, self.config, self.daemon)
+            return DocumentLoaderDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported document loader driver: {driver}")
 

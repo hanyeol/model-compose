@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import Hi3DImageTo3DModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, Hi3DImageTo3DModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.flash_attn import flash_attn_requirements
@@ -118,8 +119,8 @@ class Hi3DImageTo3DTaskAction(ImageTo3DTaskAction):
 class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
     config: Hi3DImageTo3DModelComponentConfig
 
-    def __init__(self, id: str, config: Hi3DImageTo3DModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None

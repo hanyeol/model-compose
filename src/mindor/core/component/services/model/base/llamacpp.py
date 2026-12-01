@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Type, Literal, Optional, Dict, List, Set, Annotated, Callable, Any
 from pydantic import BaseModel
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component.impl.model.tasks.base.llamacpp import LlamaCppEngineOptionsConfig
 from mindor.core.logger import logging
 from .common import ModelTaskDriver
@@ -12,8 +13,8 @@ if TYPE_CHECKING:
     from llama_cpp import Llama
 
 class LlamaCppModelTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Llama] = None
 

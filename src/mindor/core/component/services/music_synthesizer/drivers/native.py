@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any, Union, Tuple
 from mindor.dsl.schema.component import MusicSynthesizerComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MusicSynthesizerActionConfig, MusicSynthesizerInstrument
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.audio import PcmStreamResource
@@ -595,8 +596,8 @@ class NativeMusicSynthesizerAction(MusicSynthesizerAction):
 
 @register_music_synthesizer_driver(MusicSynthesizerDriverType.NATIVE)
 class NativeMusicSynthesizerDriver(MusicSynthesizerDriver):
-    def __init__(self, id: str, config: MusicSynthesizerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy", "scipy" ]

@@ -23,7 +23,7 @@ class HtmlFrameRendererComponent(ComponentService):
         try:
             if driver not in HtmlFrameRendererDriverRegistry:
                 self._load_driver_module(driver)
-            return HtmlFrameRendererDriverRegistry[driver](self.id, self.config, self.daemon)
+            return HtmlFrameRendererDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported html_frame_renderer driver: {driver}")
 

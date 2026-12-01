@@ -23,7 +23,7 @@ class ImageCompressorComponent(ComponentService):
         try:
             if driver not in ImageCompressorDriverRegistry:
                 self._load_driver_module(driver)
-            return ImageCompressorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return ImageCompressorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported image compressor driver: {driver}")
 

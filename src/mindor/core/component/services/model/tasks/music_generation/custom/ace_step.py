@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import ModelComponentConfig, HuggingfaceModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     ModelActionConfig,
     MusicGenerationActionMethod,
@@ -546,8 +547,8 @@ class AceStepMusicGenerationModelAccompanyAction(AceStepMusicGenerationTaskActio
             self._cleanup_source_paths(source_paths)
 
 class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.handler: Optional[AceStepHandler] = None
         self.llm_handler: Optional[LLMHandler] = None

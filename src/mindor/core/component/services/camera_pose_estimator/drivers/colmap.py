@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import CameraPoseEstimatorComponentConfig, ColmapMatcherType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import CameraPoseEstimatorActionConfig, ColmapCameraPoseEstimatorActionConfig
 from mindor.core.foundation.variable.image import ImageArrayValue
 from mindor.core.foundation.streaming.model_3d import Model3DStreamResource
@@ -405,8 +406,8 @@ class ColmapCameraPoseEstimatorAction(CameraPoseEstimatorAction):
 
 @register_camera_pose_estimator_driver(CameraPoseEstimatorDriverType.COLMAP)
 class ColmapCameraPoseEstimatorDriver(CameraPoseEstimatorDriver):
-    def __init__(self, id: str, config: CameraPoseEstimatorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [

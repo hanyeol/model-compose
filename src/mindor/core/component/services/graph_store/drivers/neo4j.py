@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Optional, Dict, List, Tuple, Any
 from mindor.dsl.schema.component import GraphStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import GraphStoreActionConfig
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.foundation.cancellation import CancellationToken
@@ -299,8 +300,8 @@ class Neo4jGraphStoreAction(GraphStoreAction):
 
 @register_graph_store_driver(GraphStoreDriverType.NEO4J)
 class Neo4jGraphStoreDriver(GraphStoreDriver):
-    def __init__(self, id: str, config: GraphStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.client: Optional[AsyncDriver] = None
 

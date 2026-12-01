@@ -24,7 +24,7 @@ class GraphStoreComponent(ComponentService):
         try:
             if driver not in GraphStoreDriverRegistry:
                 self._load_driver_module(driver)
-            return GraphStoreDriverRegistry[driver](self.id, self.config, self.daemon)
+            return GraphStoreDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported graph store driver: {driver}")
 

@@ -24,7 +24,7 @@ class AudioMixerComponent(ComponentService):
         try:
             if driver not in AudioMixerDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioMixerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioMixerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio mixer driver: {driver}")
 

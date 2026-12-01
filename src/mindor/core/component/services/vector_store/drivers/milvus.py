@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import VectorStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VectorStoreActionConfig, VectorStoreActionMethod
 from mindor.dsl.schema.action import VectorStoreFilterCondition, VectorStoreFilterOperator
 from mindor.core.foundation.variable.time import parse_time
@@ -298,8 +299,8 @@ class MilvusVectorStoreAction(VectorStoreAction):
 
 @register_vector_store_driver(VectorStoreDriverType.MILVUS)
 class MilvusVectorStoreDriver(VectorStoreDriver):
-    def __init__(self, id: str, config: VectorStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.client: Optional[AsyncMilvusClient] = None
 

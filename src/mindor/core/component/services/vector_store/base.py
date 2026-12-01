@@ -2,7 +2,6 @@ from typing import Type, Literal, Optional, Dict, List, Set, Annotated, Callable
 from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import VectorStoreComponentConfig, VectorStoreDriverType
 from mindor.dsl.schema.action import VectorStoreActionConfig
-from mindor.core.foundation.async_service import AsyncService
 from mindor.core.component.base import ComponentDriver
 from ...context import ComponentActionContext
 

@@ -23,7 +23,7 @@ class SentenceSplitterComponent(ComponentService):
         try:
             if driver not in SentenceSplitterDriverRegistry:
                 self._load_driver_module(driver)
-            return SentenceSplitterDriverRegistry[driver](self.id, self.config, self.daemon)
+            return SentenceSplitterDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported sentence splitter driver: {driver}")
 

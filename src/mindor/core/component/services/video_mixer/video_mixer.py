@@ -24,7 +24,7 @@ class VideoMixerComponent(ComponentService):
         try:
             if driver not in VideoMixerDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoMixerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoMixerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video mixer driver: {driver}")
 

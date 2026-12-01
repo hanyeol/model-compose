@@ -23,7 +23,7 @@ class WebBrowserComponent(ComponentService):
         try:
             if driver not in WebBrowserDriverRegistry:
                 self._load_driver_module(driver)
-            return WebBrowserDriverRegistry[driver](self.id, self.config, self.daemon)
+            return WebBrowserDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported web browser driver: {driver}")
 

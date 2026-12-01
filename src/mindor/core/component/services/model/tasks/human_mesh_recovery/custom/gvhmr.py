@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import GVHMRHumanMeshRecoveryModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, GVHMRHumanMeshRecoveryModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.variable.image import ImageArrayValue
@@ -403,8 +404,8 @@ class GVHMRHumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
 class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
     config: GVHMRHumanMeshRecoveryModelComponentConfig
 
-    def __init__(self, id: str, config: GVHMRHumanMeshRecoveryModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Dict[str, Any]] = None
         self.device: Optional[torch.device] = None

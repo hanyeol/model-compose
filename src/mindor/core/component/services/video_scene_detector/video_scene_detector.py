@@ -24,7 +24,7 @@ class VideoSceneDetectorComponent(ComponentService):
         try:
             if driver not in VideoSceneDetectorDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoSceneDetectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoSceneDetectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video scene detector driver: {driver}")
 

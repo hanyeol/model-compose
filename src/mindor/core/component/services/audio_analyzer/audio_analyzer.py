@@ -23,7 +23,7 @@ class AudioAnalyzerComponent(ComponentService):
         try:
             if driver not in AudioAnalyzerDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioAnalyzerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioAnalyzerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio analyzer driver: {driver}")
 

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Optional, Dict, List, Tuple, Any
 from mindor.dsl.schema.component import ModelComponentConfig, RapidOcrImageToTextModelComponentConfig, RapidOcrModel
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, RapidOcrImageToTextModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
@@ -167,8 +168,8 @@ class RapidOcrImageToTextTaskAction(ImageToTextTaskAction):
 class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
     config: RapidOcrImageToTextModelComponentConfig
 
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.engine: Optional[RapidOCR] = None
 

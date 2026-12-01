@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Union, Tuple, Any
 import math
 
 from mindor.dsl.schema.action import ModelActionConfig, ImageGenerationActionMethod
+from mindor.core.component.base import ComponentService
 from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
@@ -182,8 +183,8 @@ class SolAttnMinimaxH3ImageProcessor:
 class MinimaxH3SolImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver):
     """MiniMax-H3-Image driver that routes main-block self-attention through Sol-Attn on SM120."""
 
-    def __init__(self, id: str, config: Any, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.sol_attn_processor: Optional[SolAttnMinimaxH3ImageProcessor] = None
 

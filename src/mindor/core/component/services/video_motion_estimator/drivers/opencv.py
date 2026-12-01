@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Optional, List, Dict, Any, Union, Tuple
 import math
 from mindor.dsl.schema.component import VideoMotionEstimatorComponentConfig, VideoMotionEstimatorDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoMotionEstimatorActionConfig, OpenCvVideoMotionEstimatorMode
 from mindor.core.foundation.variable.image import ImageArrayValue
 from mindor.core.foundation.cancellation import CancellationToken
@@ -441,8 +442,8 @@ class OpenCvVideoMotionEstimatorAction(VideoMotionEstimatorAction):
 
 @register_video_motion_estimator_driver(VideoMotionEstimatorDriverType.OPENCV)
 class OpenCvVideoMotionEstimatorDriver(VideoMotionEstimatorDriver):
-    def __init__(self, id: str, config: VideoMotionEstimatorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "opencv-python", "numpy" ]

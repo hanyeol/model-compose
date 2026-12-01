@@ -6,6 +6,7 @@ from mindor.dsl.schema.component import (
     ModelComponentConfig,
     ModelSubmoduleConfig,
 )
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, PiH3ImageToVideoModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import (
@@ -321,8 +322,8 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
     kwarg.
     """
 
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.color_encoder: Optional[Any] = None

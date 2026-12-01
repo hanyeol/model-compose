@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Tuple, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import AudioCaptureComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioCaptureActionConfig, AudioCaptureSource
 from mindor.core.foundation.streaming.resources import AsyncIterableStreamResource
 from mindor.core.foundation.streaming.audio import AudioStreamResource
@@ -303,8 +304,8 @@ class FFmpegAudioCaptureAction(AudioCaptureAction):
 
 @register_audio_capture_driver(AudioCaptureDriverType.FFMPEG)
 class FFmpegAudioCaptureDriver(AudioCaptureDriver):
-    def __init__(self, id: str, config: AudioCaptureComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: AudioCaptureActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegAudioCaptureAction(action).run(context)

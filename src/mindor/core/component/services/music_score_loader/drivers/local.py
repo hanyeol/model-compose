@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, Dict, List, Any, Union
 from mindor.dsl.schema.component import MusicScoreLoaderComponentConfig, MusicScoreLoaderDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MusicScoreLoaderActionConfig, LocalMusicScoreLoaderActionConfig
 from mindor.dsl.schema.action.impl.music_score_loader.impl.common import MusicScoreLoaderFormat
 from mindor.core.foundation.streaming.file import FileStreamResource
@@ -826,8 +827,8 @@ class LocalMusicScoreLoaderAction(MusicScoreLoaderAction):
 
 @register_music_score_loader_driver(MusicScoreLoaderDriverType.LOCAL)
 class LocalMusicScoreLoaderDriver(MusicScoreLoaderDriver):
-    def __init__(self, id: str, config: MusicScoreLoaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "mido" ]

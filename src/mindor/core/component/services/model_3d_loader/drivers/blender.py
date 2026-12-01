@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, Dict, List, Any
 from mindor.dsl.schema.component import Model3DLoaderComponentConfig, Model3DLoaderDriverType, BlenderModel3DLoaderComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import Model3DLoaderActionConfig, BlenderModel3DLoaderActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.file import FileStreamResource
@@ -225,11 +226,11 @@ class BlenderModel3DLoaderAction(Model3DLoaderAction):
 class BlenderModel3DLoaderDriver(Model3DLoaderDriver):
     config: BlenderModel3DLoaderComponentConfig
 
-    def __init__(self, id: str, config: BlenderModel3DLoaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
-        self.binary: str = self._find_blender(config.binary)
-        self.timeout: float = float(config.timeout)
+        self.binary: str = self._find_blender(self.config.binary)
+        self.timeout: float = float(self.config.timeout)
 
     def _find_blender(self, configured: Optional[str]) -> str:
         if configured:

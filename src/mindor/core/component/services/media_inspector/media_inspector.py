@@ -23,7 +23,7 @@ class MediaInspectorComponent(ComponentService):
         try:
             if driver not in MediaInspectorDriverRegistry:
                 self._load_driver_module(driver)
-            return MediaInspectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return MediaInspectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported media inspector driver: {driver}")
 

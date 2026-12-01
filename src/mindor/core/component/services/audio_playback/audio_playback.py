@@ -23,7 +23,7 @@ class AudioPlaybackComponent(ComponentService):
         try:
             if driver not in AudioPlaybackDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioPlaybackDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioPlaybackDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio playback driver: {driver}")
 

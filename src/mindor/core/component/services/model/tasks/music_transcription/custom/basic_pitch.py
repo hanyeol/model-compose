@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, BasicPitchMusicTranscriptionModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, BasicPitchMusicTranscriptionModelActionConfig
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
 from mindor.core.foundation.package.installer import install_package, is_package_installed
@@ -188,8 +189,8 @@ class BasicPitchMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
 class BasicPitchMusicTranscriptionTaskDriver(ModelTaskDriver):
     config: BasicPitchMusicTranscriptionModelComponentConfig
 
-    def __init__(self, id: str, config: BasicPitchMusicTranscriptionModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model_path: Optional[str] = None
         self.device: Optional[torch.device] = None

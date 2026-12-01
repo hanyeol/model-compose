@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import HMR2HumanMeshRecoveryModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, HMR2HumanMeshRecoveryModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import install_package, install_package_from_github, is_package_installed
@@ -203,8 +204,8 @@ class HMR2HumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
 class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
     config: HMR2HumanMeshRecoveryModelComponentConfig
 
-    def __init__(self, id: str, config: HMR2HumanMeshRecoveryModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.model_cfg: Optional[Any] = None

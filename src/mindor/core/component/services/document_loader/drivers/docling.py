@@ -9,6 +9,7 @@ from mindor.dsl.schema.component import (
     DoclingDocumentLoaderComponentConfig,
     DocumentLoaderDriverType,
 )
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import DocumentLoaderActionConfig, DoclingDocumentLoaderActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
@@ -347,8 +348,8 @@ class DoclingDocumentLoaderAction(DocumentLoaderAction):
 
 @register_document_loader_driver(DocumentLoaderDriverType.DOCLING)
 class DoclingDocumentLoaderDriver(DocumentLoaderDriver):
-    def __init__(self, id: str, config: DoclingDocumentLoaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self._converter: Optional[Any] = None
         self._tokenizer: Optional[PreTrainedTokenizerBase] = None

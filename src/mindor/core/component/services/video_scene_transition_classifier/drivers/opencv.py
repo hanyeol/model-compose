@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, List, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import VideoSceneTransitionClassifierComponentConfig, VideoSceneTransitionClassifierDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoSceneTransitionClassifierActionConfig
 from ..base import VideoSceneTransitionClassifierDriver, register_video_scene_transition_classifier_driver
 from ..base import ComponentActionContext
@@ -343,8 +344,8 @@ class OpenCvVideoSceneTransitionClassifierAction(NativeVideoSceneTransitionClass
 
 @register_video_scene_transition_classifier_driver(VideoSceneTransitionClassifierDriverType.OPENCV)
 class OpenCvVideoSceneTransitionClassifierDriver(VideoSceneTransitionClassifierDriver):
-    def __init__(self, id: str, config: VideoSceneTransitionClassifierComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "opencv-python-headless", "numpy" ]

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Union, Callable, Any, Tuple
 from collections.abc import AsyncIterator, Iterator
 from mindor.dsl.schema.component import VideoFrameExtractorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoFrameExtractorActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -224,8 +225,8 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
 
 @register_video_frame_extractor_driver(VideoFrameExtractorDriverType.OPENCV)
 class OpenCVVideoFrameExtractorDriver(VideoFrameExtractorDriver):
-    def __init__(self, id: str, config: VideoFrameExtractorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "opencv-python" ]

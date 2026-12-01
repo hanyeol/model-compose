@@ -23,7 +23,7 @@ class MusicAnalyzerComponent(ComponentService):
         try:
             if driver not in MusicAnalyzerDriverRegistry:
                 self._load_driver_module(driver)
-            return MusicAnalyzerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return MusicAnalyzerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported music analyzer driver: {driver}")
 

@@ -23,7 +23,7 @@ class MusicSegmentDetectorComponent(ComponentService):
         try:
             if driver not in MusicSegmentDetectorDriverRegistry:
                 self._load_driver_module(driver)
-            return MusicSegmentDetectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return MusicSegmentDetectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio segment detector driver: {driver}")
 

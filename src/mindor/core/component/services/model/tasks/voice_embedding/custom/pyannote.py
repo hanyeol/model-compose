@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, PyannoteVoiceEmbeddingModelComponentConfig, HuggingfaceModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, VoiceEmbeddingModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -81,8 +82,8 @@ class PyannoteVoiceEmbeddingTaskAction(VoiceEmbeddingTaskAction):
 class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
     config: PyannoteVoiceEmbeddingModelComponentConfig
 
-    def __init__(self, id: str, config: PyannoteVoiceEmbeddingModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.inference: Optional[Any] = None
         self.device: Optional[torch.device] = None

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Iterator, Tuple, Any
 from mindor.dsl.schema.component import SentenceSplitterComponentConfig, SentenceSplitterDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import SentenceSplitterActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from ..base import SentenceSplitterDriver, register_sentence_splitter_driver
@@ -165,8 +166,8 @@ class NativeSentenceSplitterAction(SentenceSplitterAction):
 
 @register_sentence_splitter_driver(SentenceSplitterDriverType.NATIVE)
 class NativeSentenceSplitterDriver(SentenceSplitterDriver):
-    def __init__(self, id: str, config: SentenceSplitterComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: SentenceSplitterActionConfig, context: ComponentActionContext) -> Any:
         return await NativeSentenceSplitterAction(action).run(context)

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Optional, Union, Dict, List, Tuple, Any
 from mindor.dsl.schema.component import ImageProcessorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     ImageProcessorActionConfig,
     NativeImageProcessorActionMethod,
@@ -858,8 +859,8 @@ class NativeImageProcessorAction(ImageProcessorAction):
 
 @register_image_processor_driver(ImageProcessorDriverType.NATIVE)
 class NativeImageProcessorDriver(ImageProcessorDriver):
-    def __init__(self, id: str, config: ImageProcessorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: ImageProcessorActionConfig, context: ComponentActionContext) -> Any:
         return await NativeImageProcessorAction(action).run(context)

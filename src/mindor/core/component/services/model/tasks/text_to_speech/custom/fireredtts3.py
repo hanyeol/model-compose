@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Dict, Optional, List, Any
 from abc import abstractmethod
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component import FireRedTextToSpeechPreset
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
 from mindor.dsl.schema.action import FireRedTextToSpeechModelCloneActionConfig
@@ -277,8 +278,8 @@ class FireRedTextToSpeechEditTaskAction(FireRedTextToSpeechTaskAction):
         return waveform.detach().cpu().squeeze(0), int(sample_rate)
 
 class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.sample_rate: int = 24000

@@ -23,7 +23,7 @@ class ImageAnalyzerComponent(ComponentService):
         try:
             if driver not in ImageAnalyzerDriverRegistry:
                 self._load_driver_module(driver)
-            return ImageAnalyzerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return ImageAnalyzerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported image analyzer driver: {driver}")
 

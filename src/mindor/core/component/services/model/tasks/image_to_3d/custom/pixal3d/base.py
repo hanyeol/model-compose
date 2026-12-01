@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.natten import natten_requirements
 from mindor.core.foundation.package.flash_attn import flash_attn_requirements
@@ -61,8 +62,8 @@ class Pixal3DImageTo3DTaskBaseDriver(ModelTaskDriver):
     class, the feature-extractor class, and any extra state (SV loads MoGe for
     FOV estimation). Subclasses implement those as hooks.
     """
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.pipeline_type: Optional[str] = None

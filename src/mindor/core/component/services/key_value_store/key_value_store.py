@@ -23,7 +23,7 @@ class KeyValueStoreComponent(ComponentService):
         try:
             if driver not in KeyValueStoreDriverRegistry:
                 self._load_driver_module(driver)
-            return KeyValueStoreDriverRegistry[driver](self.id, self.config, self.daemon)
+            return KeyValueStoreDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported key-value store driver: {driver}")
 

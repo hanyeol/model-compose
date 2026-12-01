@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Callable, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
 from mindor.dsl.schema.action import KokoroTextToSpeechModelGenerateActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
@@ -112,8 +113,8 @@ class KokoroTextToSpeechGenerateTaskAction(TextToSpeechTaskAction):
         return _KOKORO_DEFAULT_LANG_CODE
 
 class KokoroTextToSpeechTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         # KPipeline loads a fresh KModel per instance unless one is injected;
         # share `self.model` across lang_code pipelines to avoid duplication.

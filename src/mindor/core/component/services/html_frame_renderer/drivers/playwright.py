@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import PlaywrightHtmlFrameRendererComponentConfig, HtmlFrameRendererDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import HtmlFrameRendererActionConfig
 from mindor.core.foundation.streaming.image import ImageStreamResource
 from mindor.core.utils.playwright import install_browser
@@ -191,8 +192,8 @@ class PlaywrightHtmlFrameRendererSession(HtmlFrameRendererSession):
 class PlaywrightHtmlFrameRendererDriver(HtmlFrameRendererDriver):
     config: PlaywrightHtmlFrameRendererComponentConfig
 
-    def __init__(self, id: str, config: PlaywrightHtmlFrameRendererComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self._playwright = None
         self._browser = None

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, Dict, List, Any, Union
 from mindor.dsl.schema.component import MusicScoreRendererComponentConfig, MusicScoreRendererDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MusicScoreRendererActionConfig, VerovioMusicScoreRendererActionConfig
 from mindor.dsl.schema.action.impl.music_score_renderer.impl.common import (
     MusicScoreRenderFormat,
@@ -201,8 +202,8 @@ class VerovioMusicScoreRendererAction(MusicScoreRendererAction):
 
 @register_music_score_renderer_driver(MusicScoreRendererDriverType.VEROVIO)
 class VerovioMusicScoreRendererDriver(MusicScoreRendererDriver):
-    def __init__(self, id: str, config: MusicScoreRendererComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "verovio", "svglib", "reportlab", "resvg-py" ]

@@ -1,6 +1,7 @@
 from typing import Optional, Dict, List, Any, Union, Tuple
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import SshShellComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import SshShellActionConfig
 from mindor.dsl.schema.transport.ssh import SshAuthType, SshConnectionConfig
 from mindor.core.foundation.variable.time import parse_time
@@ -90,8 +91,8 @@ class SshShellAction(ShellAction):
 class SshShellDriver(ShellDriver):
     config: SshShellComponentConfig
 
-    def __init__(self, id: str, config: SshShellComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.client: Optional[SshClient] = None
 

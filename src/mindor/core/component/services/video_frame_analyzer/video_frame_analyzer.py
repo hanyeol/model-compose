@@ -23,7 +23,7 @@ class VideoFrameAnalyzerComponent(ComponentService):
         try:
             if driver not in VideoFrameAnalyzerDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoFrameAnalyzerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoFrameAnalyzerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video frame analyzer driver: {driver}")
 

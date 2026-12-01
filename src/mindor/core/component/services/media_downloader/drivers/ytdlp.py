@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Union, Tuple, Dict, List, Any
 from mindor.dsl.schema.component import MediaDownloaderComponentConfig, MediaDownloaderDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MediaDownloaderActionConfig
 from mindor.core.foundation.streaming.audio import AudioStreamResource
 from mindor.core.foundation.streaming.video import VideoStreamResource
@@ -396,8 +397,8 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
 
 @register_media_downloader_driver(MediaDownloaderDriverType.YTDLP)
 class YtdlpMediaDownloaderDriver(MediaDownloaderDriver):
-    def __init__(self, id: str, config: MediaDownloaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "yt-dlp" ]

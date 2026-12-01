@@ -6,8 +6,7 @@ from abc import abstractmethod
 from mindor.dsl.schema.component import ModelTokenizerComponentConfig, ModelTokenizerTaskType, ModelTokenizerDriverType
 from mindor.dsl.schema.component.impl.model.tasks.common import ModelConfig
 from mindor.dsl.schema.action import ModelTokenizerActionConfig
-from mindor.core.foundation.async_service import AsyncService
-from mindor.core.component.base import ComponentDriver
+from mindor.core.component.base import ComponentDriver, ComponentService
 from mindor.core.logger import logging
 from ....context import ComponentActionContext
 from ...model.utils.provision import ModelProvisioner
@@ -15,8 +14,8 @@ from ...model.utils.provision import ModelProvisioner
 class ModelTokenizerTaskDriver(ComponentDriver):
     config: ModelTokenizerComponentConfig
 
-    def __init__(self, id: str, config: ModelTokenizerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.tokenizer = None
         self._model_provisioner: ModelProvisioner = ModelProvisioner()

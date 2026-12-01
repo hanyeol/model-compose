@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, List, Dict, Tuple, Any
 from collections.abc import AsyncIterable
 from mindor.dsl.schema.component import VideoPlaybackComponentConfig, VideoPlaybackDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoPlaybackActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -160,8 +161,8 @@ class FFplayVideoPlaybackAction(VideoPlaybackAction):
 
 @register_video_playback_driver(VideoPlaybackDriverType.FFPLAY)
 class FFplayVideoPlaybackDriver(VideoPlaybackDriver):
-    def __init__(self, id: str, config: VideoPlaybackComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoPlaybackActionConfig, context: ComponentActionContext) -> Any:
         return await FFplayVideoPlaybackAction(action).run(context)

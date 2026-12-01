@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any
 from mindor.dsl.schema.component import Pixal3DImageTo3DModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, Pixal3DImageTo3DModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.model_3d import Model3DStreamResource
@@ -253,8 +254,8 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
 class Pixal3DImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
     config: Pixal3DImageTo3DModelComponentConfig
 
-    def __init__(self, id: str, config: Pixal3DImageTo3DModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.moge_model: Optional[Any] = None
 

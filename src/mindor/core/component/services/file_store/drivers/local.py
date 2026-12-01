@@ -1,6 +1,7 @@
 from typing import Optional, Dict, List, Tuple, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import LocalFileStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import FileStoreActionConfig, LocalFileStoreActionConfig
 from mindor.core.foundation.streaming.resources import ChunkedStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
@@ -258,10 +259,10 @@ class LocalFileStoreAction(FileStoreAction):
 
 @register_file_store_driver(FileStoreDriverType.LOCAL)
 class LocalFileStoreDriver(FileStoreDriver):
-    def __init__(self, id: str, config: LocalFileStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
-        self.base_path: str = os.path.abspath(os.path.expanduser(config.base_path) if config.base_path else os.getcwd())
+        self.base_path: str = os.path.abspath(os.path.expanduser(self.config.base_path) if self.config.base_path else os.getcwd())
 
     async def _start(self) -> None:
         os.makedirs(self.base_path, exist_ok=True)

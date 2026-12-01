@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Any
 from fractions import Fraction
 from mindor.dsl.schema.component import MediaInspectorComponentConfig, MediaInspectorDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MediaInspectorActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -189,8 +190,8 @@ class FFmpegMediaInspectorAction(MediaInspectorAction):
 
 @register_media_inspector_driver(MediaInspectorDriverType.FFMPEG)
 class FFmpegMediaInspectorDriver(MediaInspectorDriver):
-    def __init__(self, id: str, config: MediaInspectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: MediaInspectorActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegMediaInspectorAction(action).run(context)

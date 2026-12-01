@@ -23,7 +23,7 @@ class ShellComponent(ComponentService):
         try:
             if driver not in ShellDriverRegistry:
                 self._load_driver_module(driver)
-            return ShellDriverRegistry[driver](self.id, self.config, self.daemon)
+            return ShellDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported shell driver: {driver}")
 

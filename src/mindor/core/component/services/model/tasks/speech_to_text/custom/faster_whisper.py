@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Dict, Optional, List, Iterator, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import ModelComponentConfig, FasterWhisperSpeechToTextModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, FasterWhisperSpeechToTextModelActionConfig
 from mindor.dsl.schema.action.impl.model.tasks.speech_to_text.impl.custom.faster_whisper import FasterWhisperVadParametersConfig
 from mindor.core.foundation.package.torch import torch_requirements
@@ -219,8 +220,8 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
 class FasterWhisperSpeechToTextTaskDriver(ModelTaskDriver):
     config: FasterWhisperSpeechToTextModelComponentConfig
 
-    def __init__(self, id: str, config: FasterWhisperSpeechToTextModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[WhisperModel] = None
         self.device: Optional[torch.device] = None

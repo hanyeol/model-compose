@@ -23,7 +23,7 @@ class VideoProcessorComponent(ComponentService):
         try:
             if driver not in VideoProcessorDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoProcessorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoProcessorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video processor driver: {driver}")
 

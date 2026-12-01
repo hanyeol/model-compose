@@ -1,6 +1,7 @@
 from typing import Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import LocalShellComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import LocalShellActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.shell import run_command_foreground, run_subprocess, stream_subprocess
@@ -100,8 +101,8 @@ class LocalShellAction(ShellAction):
 
 @register_shell_driver(ShellDriverType.LOCAL)
 class LocalShellDriver(ShellDriver):
-    def __init__(self, id: str, config: LocalShellComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _setup(self) -> None:
         if self.config.manage.scripts.install:

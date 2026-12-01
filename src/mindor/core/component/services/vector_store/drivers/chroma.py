@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VectorStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VectorStoreActionConfig, VectorStoreActionMethod
 from mindor.dsl.schema.action import VectorStoreFilterCondition, VectorStoreFilterOperator
 from mindor.core.foundation.streaming.iterators import StreamIterator
@@ -208,8 +209,8 @@ class ChromaVectorStoreAction(VectorStoreAction):
 
 @register_vector_store_driver(VectorStoreDriverType.CHROMA)
 class ChromaVectorStoreDriver(VectorStoreDriver):
-    def __init__(self, id: str, config: VectorStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.client: Optional[ChromaClient] = None
 

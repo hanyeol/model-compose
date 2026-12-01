@@ -23,7 +23,7 @@ class SubtitleLoaderComponent(ComponentService):
         try:
             if driver not in SubtitleLoaderDriverRegistry:
                 self._load_driver_module(driver)
-            return SubtitleLoaderDriverRegistry[driver](self.id, self.config, self.daemon)
+            return SubtitleLoaderDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported subtitle loader driver: {driver}")
 

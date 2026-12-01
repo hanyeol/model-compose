@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import ModelComponentConfig, KimodoCfgType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     ModelActionConfig,
     MotionGenerationActionMethod,
@@ -121,8 +122,8 @@ class KimodoMotionGenerationModelGenerateAction(KimodoMotionGenerationTaskAction
         return await self._run_in_executor(_generate)
 
 class KimodoMotionGenerationTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Kimodo] = None
 

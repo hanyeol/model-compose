@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import List, Optional, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoProcessorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     VideoProcessorActionConfig,
     VideoScaleMode,
@@ -783,8 +784,8 @@ class FFmpegVideoProcessorAction(VideoProcessorAction):
 
 @register_video_processor_driver(VideoProcessorDriverType.FFMPEG)
 class FFmpegVideoProcessorDriver(VideoProcessorDriver):
-    def __init__(self, id: str, config: VideoProcessorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoProcessorActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegVideoProcessorAction(action).run(context)

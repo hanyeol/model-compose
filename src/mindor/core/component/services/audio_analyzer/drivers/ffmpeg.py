@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, List, Dict, Any
 from mindor.dsl.schema.component import AudioAnalyzerComponentConfig, AudioAnalyzerDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioAnalyzerActionConfig
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.cancellation import CancellationToken
@@ -422,8 +423,8 @@ class FFmpegAudioAnalyzerAction(AudioAnalyzerAction):
 
 @register_audio_analyzer_driver(AudioAnalyzerDriverType.FFMPEG)
 class FFmpegAudioAnalyzerDriver(AudioAnalyzerDriver):
-    def __init__(self, id: str, config: AudioAnalyzerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(
         self,

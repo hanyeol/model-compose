@@ -5,6 +5,7 @@ from typing import Union, Tuple, Dict, Optional, List, Any
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from mindor.dsl.schema.component import ModelComponentConfig, SamAudioAudioSourceSeparationModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, SamAudioAudioSourceSeparationModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.streaming.iterators import StreamIterator
@@ -265,8 +266,8 @@ class SamAudioAudioSourceSeparationTaskAction(AudioSourceSeparationTaskAction):
 class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
     config: SamAudioAudioSourceSeparationModelComponentConfig
 
-    def __init__(self, id: str, config: SamAudioAudioSourceSeparationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[SAMAudio] = None
         self.processor: Optional[SAMAudioProcessor] = None

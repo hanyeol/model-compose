@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, InsightfaceFaceSwapModelActionConfig
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
 from mindor.core.foundation.cancellation import CancellationToken
@@ -119,8 +120,8 @@ class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
         return await self._run_in_executor(_swap)
 
 class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[INSwapper] = None
         self.detector: Optional[FaceAnalysis] = None

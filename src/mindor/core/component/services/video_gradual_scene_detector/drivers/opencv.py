@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, List, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import VideoGradualSceneDetectorComponentConfig, VideoGradualSceneDetectorDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoGradualSceneDetectorActionConfig
 from mindor.core.foundation.variable.array import ArrayValue
 from mindor.core.foundation.variable.image import ImageArrayValue
@@ -289,8 +290,8 @@ class OpenCvVideoGradualSceneDetectorAction(VideoGradualSceneDetectorAction):
 
 @register_video_gradual_scene_detector_driver(VideoGradualSceneDetectorDriverType.OPENCV)
 class OpenCvVideoGradualSceneDetectorDriver(VideoGradualSceneDetectorDriver):
-    def __init__(self, id: str, config: VideoGradualSceneDetectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy", "opencv-python" ]

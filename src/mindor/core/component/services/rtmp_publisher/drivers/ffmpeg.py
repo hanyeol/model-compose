@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Union, List, Dict, Tuple, Any
 from collections.abc import AsyncIterable
 from mindor.dsl.schema.component import RtmpPublisherComponentConfig, RtmpPublisherDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import RtmpPublisherActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.media.encoding import VideoAudioEncodingParams
@@ -329,8 +330,8 @@ class FFmpegRtmpPublisherAction(RtmpPublisherAction):
 
 @register_rtmp_publisher_driver(RtmpPublisherDriverType.FFMPEG)
 class FFmpegRtmpPublisherDriver(RtmpPublisherDriver):
-    def __init__(self, id: str, config: RtmpPublisherComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: RtmpPublisherActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegRtmpPublisherAction(action).run(context)

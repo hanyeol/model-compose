@@ -23,7 +23,7 @@ class MusicScoreRendererComponent(ComponentService):
         try:
             if driver not in MusicScoreRendererDriverRegistry:
                 self._load_driver_module(driver)
-            return MusicScoreRendererDriverRegistry[driver](self.id, self.config, self.daemon)
+            return MusicScoreRendererDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported music score renderer driver: {driver}")
 

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, List, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import VideoFrameAnalyzerComponentConfig, VideoFrameAnalyzerDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoFrameAnalyzerActionConfig, OpenCvVideoFrameAnalyzerMetric
 from mindor.core.foundation.variable.image import ImageArrayValue
 from mindor.core.foundation.cancellation import CancellationToken
@@ -737,8 +738,8 @@ class OpenCvVideoFrameAnalyzerAction(VideoFrameAnalyzerAction):
 
 @register_video_frame_analyzer_driver(VideoFrameAnalyzerDriverType.OPENCV)
 class OpenCvVideoFrameAnalyzerDriver(VideoFrameAnalyzerDriver):
-    def __init__(self, id: str, config: VideoFrameAnalyzerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "opencv-python", "numpy" ]

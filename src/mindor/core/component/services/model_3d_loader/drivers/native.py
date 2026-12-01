@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, Dict, List, Any
 from mindor.dsl.schema.component import Model3DLoaderComponentConfig, Model3DLoaderDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import Model3DLoaderActionConfig, NativeModel3DLoaderActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.file import FileStreamResource
@@ -86,8 +87,8 @@ class NativeModel3DLoaderAction(Model3DLoaderAction):
 
 @register_model_3d_loader_driver(Model3DLoaderDriverType.NATIVE)
 class NativeModel3DLoaderDriver(Model3DLoaderDriver):
-    def __init__(self, id: str, config: Model3DLoaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[str]]:
         return [ "trimesh" ]

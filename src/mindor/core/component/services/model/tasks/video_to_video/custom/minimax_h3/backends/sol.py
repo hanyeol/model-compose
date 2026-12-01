@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Union, Tuple, Any
 import math
 
 from mindor.dsl.schema.action import ModelActionConfig, MinimaxH3VideoToVideoModelActionConfig
+from mindor.core.component.base import ComponentService
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.logger import logging
@@ -175,8 +176,8 @@ class SolAttnMinimaxH3Processor:
 class MinimaxH3SolVideoToVideoTaskDriver(MinimaxH3VideoToVideoBaseDriver):
     """MiniMax-H3 ref2va driver that routes main-block self-attention through Sol-Attn on SM120."""
 
-    def __init__(self, id: str, config: Any, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.sol_attn_processor: Optional[SolAttnMinimaxH3Processor] = None
 

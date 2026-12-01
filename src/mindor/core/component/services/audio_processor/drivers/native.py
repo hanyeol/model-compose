@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Optional, Dict, List, Any, Union, Tuple
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import AudioProcessorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioProcessorActionConfig, AudioProcessorNormalizeMode, AudioProcessorPeakLimitMode
 from mindor.core.utils.audio import AudioBuffer
 from mindor.core.foundation.package.torch import torch_requirements
@@ -992,8 +993,8 @@ class NativeAudioProcessorAction(AudioProcessorAction):
 
 @register_audio_processor_driver(AudioProcessorDriverType.NATIVE)
 class NativeAudioProcessorDriver(AudioProcessorDriver):
-    def __init__(self, id: str, config: AudioProcessorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [

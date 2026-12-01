@@ -23,7 +23,7 @@ class AudioProcessorComponent(ComponentService):
         try:
             if driver not in AudioProcessorDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioProcessorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioProcessorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio processor driver: {driver}")
 

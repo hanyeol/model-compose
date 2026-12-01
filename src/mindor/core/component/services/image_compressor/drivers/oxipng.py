@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Dict, List, Any, Union, Tuple
 from mindor.dsl.schema.component import ImageCompressorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ImageCompressorActionConfig
 from ..base import ImageCompressorDriver, ImageCompressorDriverType, register_image_compressor_driver
 from ..base import ComponentActionContext
@@ -37,8 +38,8 @@ class OxipngImageCompressorAction(ImageCompressorAction):
 
 @register_image_compressor_driver(ImageCompressorDriverType.OXIPNG)
 class OxipngImageCompressorDriver(ImageCompressorDriver):
-    def __init__(self, id: str, config: ImageCompressorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "pyoxipng" ]

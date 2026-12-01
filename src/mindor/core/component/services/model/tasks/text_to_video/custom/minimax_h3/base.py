@@ -10,6 +10,7 @@ from mindor.dsl.schema.component import (
     PeftAdapterConfig,
     HuggingfaceModelConfig,
 )
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, MinimaxH3TextToVideoModelActionConfig, AppliedPeftAdapterConfig
 from mindor.core.foundation.package.torch import torch_requirements, torchao_int4_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -331,8 +332,8 @@ class MinimaxH3TextToVideoBaseDriver(ModelTaskDriver):
     blocks' attention processor after the pipeline is loaded.
     """
 
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None

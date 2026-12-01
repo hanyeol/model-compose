@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import TripoSplatImageTo3DModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TripoSplatImageTo3DModelActionConfig, TripoSplatOutputFormat
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import is_package_installed, install_package_from_github
@@ -110,8 +111,8 @@ class TripoSplatImageTo3DTaskAction(ImageTo3DTaskAction):
 class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
     config: TripoSplatImageTo3DModelComponentConfig
 
-    def __init__(self, id: str, config: TripoSplatImageTo3DModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None

@@ -35,7 +35,7 @@ class ModelTokenizerComponent(ComponentService):
         try:
             if task not in ModelTokenizerTaskDriverRegistry or driver not in ModelTokenizerTaskDriverRegistry[task]:
                 self._load_task_module(task, driver)
-            return ModelTokenizerTaskDriverRegistry[task][driver](self.id, self.config, self.daemon)
+            return ModelTokenizerTaskDriverRegistry[task][driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported tokenizer task type: {task} on {driver}")
 

@@ -1,6 +1,7 @@
 from typing import Any, Dict
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import MemoryDataQueueComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     DataQueueActionConfig,
     DataQueueActionMethod,
@@ -25,8 +26,8 @@ class MemoryDataQueueDequeueIterator(StreamIterator):
 
 @register_data_queue_driver(DataQueueDriverType.MEMORY)
 class MemoryDataQueueDriver(DataQueueDriver):
-    def __init__(self, id: str, config: MemoryDataQueueComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self._sessions: Dict[str, asyncio.Queue] = {}
 

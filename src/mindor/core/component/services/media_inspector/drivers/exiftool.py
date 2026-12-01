@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Dict, List, Tuple, Any
 from mindor.dsl.schema.component import MediaInspectorComponentConfig, MediaInspectorDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MediaInspectorActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -195,8 +196,8 @@ class ExiftoolMediaInspectorAction(MediaInspectorAction):
 
 @register_media_inspector_driver(MediaInspectorDriverType.EXIFTOOL)
 class ExiftoolMediaInspectorDriver(MediaInspectorDriver):
-    def __init__(self, id: str, config: MediaInspectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: MediaInspectorActionConfig, context: ComponentActionContext) -> Any:
         return await ExiftoolMediaInspectorAction(action).run(context)

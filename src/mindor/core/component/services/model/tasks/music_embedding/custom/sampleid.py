@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, SampleidMusicEmbeddingModelComponentConfig, ModelPrecision
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, MusicEmbeddingModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -93,8 +94,8 @@ class SampleidMusicEmbeddingTaskAction(MusicEmbeddingTaskAction):
 class SampleidMusicEmbeddingTaskDriver(ModelTaskDriver):
     config: SampleidMusicEmbeddingModelComponentConfig
 
-    def __init__(self, id: str, config: SampleidMusicEmbeddingModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[SampleID] = None
         self.device: Optional[torch.device] = None

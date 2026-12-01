@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, PianoTranscriptionMusicTranscriptionModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, PianoTranscriptionMusicTranscriptionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.platform_dirs import app_cache_dir
@@ -42,7 +43,6 @@ class PianoTranscriptionTaskActionImpl(MusicTranscriptionTaskAction):
     ):
         super().__init__(config, device)
 
-        self.config: PianoTranscriptionMusicTranscriptionModelActionConfig = config
         self.transcriptor: PianoTranscription = transcriptor
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
@@ -166,8 +166,8 @@ class PianoTranscriptionTaskActionImpl(MusicTranscriptionTaskAction):
 class PianoTranscriptionMusicTranscriptionTaskDriver(ModelTaskDriver):
     config: PianoTranscriptionMusicTranscriptionModelComponentConfig
 
-    def __init__(self, id: str, config: PianoTranscriptionMusicTranscriptionModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.transcriptor: Optional[PianoTranscription] = None
         self.device: Optional[torch.device] = None

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, BlazeHandHandDetectionModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from ..common import HandDetectionTaskAction
@@ -147,8 +148,8 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
         return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
 
 class BlazeHandHandDetectionTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model_path: Optional[str] = None
 

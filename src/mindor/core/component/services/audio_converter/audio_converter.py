@@ -23,7 +23,7 @@ class AudioConverterComponent(ComponentService):
         try:
             if driver not in AudioConverterDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioConverterDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioConverterDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio converter driver: {driver}")
 

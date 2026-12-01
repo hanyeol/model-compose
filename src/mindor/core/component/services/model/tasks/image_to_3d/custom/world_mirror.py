@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import WorldMirrorImageTo3DModelComponentConfig, ModelPrecision
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, WorldMirrorImageTo3DModelActionConfig, WorldMirrorSkyMaskSource
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.cupy import cupy_requirements
@@ -245,8 +246,8 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
 class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
     config: WorldMirrorImageTo3DModelComponentConfig
 
-    def __init__(self, id: str, config: WorldMirrorImageTo3DModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None

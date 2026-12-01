@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Tuple, List, Dict, Callable, Any
 from collections.abc import AsyncIterator, AsyncIterable
 from mindor.dsl.schema.component import VideoEncoderComponentConfig, VideoEncoderDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoEncoderActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.media.encoding import VideoAudioEncodingParams
@@ -706,8 +707,8 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
 
 @register_video_encoder_driver(VideoEncoderDriverType.FFMPEG)
 class FFmpegVideoEncoderDriver(VideoEncoderDriver):
-    def __init__(self, id: str, config: VideoEncoderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoEncoderActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegVideoEncoderAction(action).run(context)

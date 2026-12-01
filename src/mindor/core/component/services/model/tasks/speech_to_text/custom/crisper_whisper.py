@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Dict, Optional, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import ModelComponentConfig, CrisperWhisperSpeechToTextModelComponentConfig, HuggingfaceModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, CrisperWhisperSpeechToTextModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -239,8 +240,8 @@ class CrisperWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
 class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
     config: CrisperWhisperSpeechToTextModelComponentConfig
 
-    def __init__(self, id: str, config: CrisperWhisperSpeechToTextModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[CrisperWhisperModel] = None
         self.device: Optional[torch.device] = None

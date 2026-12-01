@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Tuple, Any, Union
 from mindor.dsl.schema.component import AudioSynchronizerComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioSynchronizerActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -143,8 +144,8 @@ class NativeAudioSynchronizerAction(AudioSynchronizerAction):
 
 @register_audio_synchronizer_driver(AudioSynchronizerDriverType.NATIVE)
 class NativeAudioSynchronizerDriver(AudioSynchronizerDriver):
-    def __init__(self, id: str, config: AudioSynchronizerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy", "soundfile", "librosa" ]

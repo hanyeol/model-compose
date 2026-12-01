@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Dict, List, Any
 from mindor.dsl.schema.component import AudioSilenceDetectorComponentConfig, AudioSilenceDetectorDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AudioSilenceDetectorActionConfig
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.cancellation import CancellationToken
@@ -129,8 +130,8 @@ class FFmpegAudioSilenceDetectorAction(AudioSilenceDetectorAction):
 
 @register_audio_silence_detector_driver(AudioSilenceDetectorDriverType.FFMPEG)
 class FFmpegAudioSilenceDetectorDriver(AudioSilenceDetectorDriver):
-    def __init__(self, id: str, config: AudioSilenceDetectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(
         self,

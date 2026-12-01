@@ -23,7 +23,7 @@ class VideoPlaybackComponent(ComponentService):
         try:
             if driver not in VideoPlaybackDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoPlaybackDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoPlaybackDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video playback driver: {driver}")
 

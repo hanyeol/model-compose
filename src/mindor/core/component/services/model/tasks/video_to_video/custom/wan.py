@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, ModelConfig, WanVideoToVideoPreset
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, WanVideoToVideoModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.flash_attn import flash_attn_requirements, flash_attn_torch_spec
@@ -259,8 +260,8 @@ class WanVideoToVideoTaskAction(VideoToVideoTaskAction):
         return VideoStreamResource(buffer.getvalue(), format="mp4", attrs={ "frame_rate": str(fps) })
 
 class WanVideoToVideoTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.animate_pipeline: Optional[Any] = None
         self.pose2d_model_path: Optional[str] = None

@@ -23,7 +23,7 @@ class VideoClipperComponent(ComponentService):
         try:
             if driver not in VideoClipperDriverRegistry:
                 self._load_driver_module(driver)
-            return VideoClipperDriverRegistry[driver](self.id, self.config, self.daemon)
+            return VideoClipperDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported video clipper driver: {driver}")
 

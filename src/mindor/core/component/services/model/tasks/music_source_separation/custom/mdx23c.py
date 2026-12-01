@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, Mdx23cMusicSourceSeparationModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, Mdx23cMusicSourceSeparationModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -186,8 +187,8 @@ class Mdx23cMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
 class Mdx23cMusicSourceSeparationTaskDriver(ModelTaskDriver):
     config: Mdx23cMusicSourceSeparationModelComponentConfig
 
-    def __init__(self, id: str, config: Mdx23cMusicSourceSeparationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.instruments: List[str] = []

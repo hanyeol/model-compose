@@ -5,9 +5,8 @@ from typing import Type, Union, Literal, Optional, Dict, List, Set, Annotated, M
 from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType, ModelConfig, ModelPrecision
 from mindor.dsl.schema.action import ModelActionConfig
-from mindor.core.foundation.async_service import AsyncService
 from mindor.core.foundation.package.torch import is_torch_installed, empty_torch_cache
-from mindor.core.component.base import ComponentDriver
+from mindor.core.component.base import ComponentDriver, ComponentService
 from mindor.core.logger import logging
 from ....action.base import ComponentAction
 from ....context import ComponentActionContext
@@ -48,8 +47,8 @@ class ModelTaskComponentAction(ComponentAction):
 class ModelTaskDriver(ComponentDriver):
     config: ModelComponentConfig
 
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self._model_provisioner: ModelProvisioner = ModelProvisioner()
         self._device_resolver: DeviceResolver = DeviceResolver()

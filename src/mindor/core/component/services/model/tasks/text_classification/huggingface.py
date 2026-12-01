@@ -7,6 +7,7 @@ from mindor.dsl.schema.component import (
     CommonModelComponentConfig,
     ModelSubmoduleConfig,
 )
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TextClassificationModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
@@ -96,10 +97,10 @@ class HuggingfaceTextClassificationTaskAction(TextClassificationTaskAction):
 
 @register_model_task_driver(ModelTaskType.TEXT_CLASSIFICATION, ModelDriverType.HUGGINGFACE)
 class HuggingfaceTextClassificationTaskDriver(HuggingfaceLanguageModelTaskDriver):
-    def __init__(self, id: str, config: HuggingfaceTextClassificationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
-        self.labels: Optional[List[str]] = config.labels
+        self.labels: Optional[List[str]] = self.config.labels
 
     def _get_model_class(self) -> Type[PreTrainedModel]:
         from transformers import AutoModelForSequenceClassification

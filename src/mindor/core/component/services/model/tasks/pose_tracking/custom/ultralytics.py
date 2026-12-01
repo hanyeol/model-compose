@@ -5,6 +5,7 @@ from typing import Callable, Union, Tuple, Optional, Dict, List, Any
 from collections.abc import AsyncIterable, AsyncIterator
 from functools import partial
 from mindor.dsl.schema.component import ModelComponentConfig, ModelPrecision
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, YoloPoseTrackingModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -1014,8 +1015,8 @@ class YoloPoseTrackingTaskAction(PoseTrackingTaskAction):
         return min(x2 - x1, y2 - y1) >= min_size
 
 class YoloPoseTrackingTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[YOLO] = None
         self.device: Optional[torch.device] = None

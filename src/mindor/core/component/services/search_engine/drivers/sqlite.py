@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import SQLiteSearchEngineComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import SearchEngineActionConfig, SearchEngineFieldType
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.sql import validate_identifier, quote_identifier, serialize_value
@@ -255,8 +256,8 @@ class SQLiteSearchEngineAction(SearchEngineAction):
 
 @register_search_engine_driver(SearchEngineDriverType.SQLITE)
 class SQLiteSearchEngineDriver(SearchEngineDriver):
-    def __init__(self, id: str, config: SQLiteSearchEngineComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.database: Optional[aiosqlite.Connection] = None
         self.meta_cache: Dict[str, Any] = {}

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Dict, List, Set, Iterator, Tuple, Any, Union
 from mindor.dsl.schema.component import TranscriptCorrectorComponentConfig, TranscriptCorrectorDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import TranscriptCorrectorActionConfig
 from mindor.dsl.schema.action.impl.transcript_corrector.impl.common import TranscriptGranularity
 from mindor.core.foundation.cancellation import CancellationToken
@@ -365,8 +366,8 @@ class NativeStreamingTranscriptCorrector(StreamingTranscriptCorrector):
 
 @register_transcript_corrector_driver(TranscriptCorrectorDriverType.NATIVE)
 class NativeTranscriptCorrectorDriver(TranscriptCorrectorDriver):
-    def __init__(self, id: str, config: TranscriptCorrectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "rapidfuzz", "regex" ]

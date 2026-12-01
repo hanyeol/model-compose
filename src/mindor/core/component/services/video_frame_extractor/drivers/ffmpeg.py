@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Tuple, Union, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoFrameExtractorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoFrameExtractorActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -419,8 +420,8 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
 @register_video_frame_extractor_driver(VideoFrameExtractorDriverType.FFMPEG)
 class FFmpegVideoFrameExtractorDriver(VideoFrameExtractorDriver):
-    def __init__(self, id: str, config: VideoFrameExtractorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoFrameExtractorActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegVideoFrameExtractorAction(action).run(context)

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Type
 from mindor.dsl.schema.component import MelBandRoFormerMusicSourceSeparationModelComponentConfig
+from mindor.core.component.base import ComponentService
 from .base import RoFormerMusicSourceSeparationTaskDriver
 
 if TYPE_CHECKING:
@@ -11,8 +12,8 @@ if TYPE_CHECKING:
 class MelBandRoFormerMusicSourceSeparationTaskDriver(RoFormerMusicSourceSeparationTaskDriver):
     config: MelBandRoFormerMusicSourceSeparationModelComponentConfig
 
-    def __init__(self, id: str, config: MelBandRoFormerMusicSourceSeparationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_model_class(self) -> Type[torch.nn.Module]:
         from bs_roformer import MelBandRoformer

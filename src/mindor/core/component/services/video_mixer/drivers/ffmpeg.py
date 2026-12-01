@@ -4,6 +4,7 @@ from typing import Optional, Tuple, List, Dict, Callable, Any
 from dataclasses import dataclass
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoMixerComponentConfig, VideoMixerDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     VideoMixerActionConfig,
     VideoConcatTransition,
@@ -906,8 +907,8 @@ class FFmpegVideoMixerAction(VideoMixerAction):
 
 @register_video_mixer_driver(VideoMixerDriverType.FFMPEG)
 class FFmpegVideoMixerDriver(VideoMixerDriver):
-    def __init__(self, id: str, config: VideoMixerComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     async def _run(self, action: VideoMixerActionConfig, context: ComponentActionContext) -> Any:
         return await FFmpegVideoMixerAction(action).run(context)

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import VectorProcessorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VectorProcessorActionConfig, SimilarityMetric, DistanceMetric, RankingMetric
 from mindor.core.foundation.variable.vector import VectorValue, VectorArrayValue
 from ..base import VectorProcessorDriver, VectorProcessorDriverType, register_vector_processor_driver
@@ -219,8 +220,8 @@ class NativeVectorProcessorAction(VectorProcessorAction):
 
 @register_vector_processor_driver(VectorProcessorDriverType.NATIVE)
 class NativeVectorProcessorDriver(VectorProcessorDriver):
-    def __init__(self, id: str, config: VectorProcessorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "numpy" ]

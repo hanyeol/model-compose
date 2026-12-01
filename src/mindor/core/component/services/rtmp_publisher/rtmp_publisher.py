@@ -23,7 +23,7 @@ class RtmpPublisherComponent(ComponentService):
         try:
             if driver not in RtmpPublisherDriverRegistry:
                 self._load_driver_module(driver)
-            return RtmpPublisherDriverRegistry[driver](self.id, self.config, self.daemon)
+            return RtmpPublisherDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported RTMP publisher driver: {driver}")
 

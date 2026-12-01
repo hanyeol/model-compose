@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
 from mindor.dsl.schema.action import TadaTextToSpeechModelCloneActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
@@ -101,8 +102,8 @@ class TadaTextToSpeechCloneTaskAction(TextToSpeechTaskAction):
         return await self._run_in_executor(_generate)
 
 class TadaTextToSpeechTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.encoder: Optional[Any] = None

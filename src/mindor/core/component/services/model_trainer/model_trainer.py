@@ -23,7 +23,7 @@ class ModelTrainerComponent(ComponentService):
         try:
             if task not in ModelTrainerTaskDriverRegistry or driver not in ModelTrainerTaskDriverRegistry[task]:
                 self._load_task_module(task, driver)
-            return ModelTrainerTaskDriverRegistry[task][driver](self.id, self.config, self.daemon)
+            return ModelTrainerTaskDriverRegistry[task][driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported model-trainer task type: {task} on {driver}")
 

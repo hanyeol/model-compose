@@ -23,7 +23,7 @@ class AudioCaptureComponent(ComponentService):
         try:
             if driver not in AudioCaptureDriverRegistry:
                 self._load_driver_module(driver)
-            return AudioCaptureDriverRegistry[driver](self.id, self.config, self.daemon)
+            return AudioCaptureDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported audio capture driver: {driver}")
 

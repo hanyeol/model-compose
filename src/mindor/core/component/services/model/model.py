@@ -49,7 +49,7 @@ class ModelComponent(ComponentService):
         try:
             if type not in ModelTaskDriverRegistry or driver not in ModelTaskDriverRegistry[type]:
                 self._load_task_module(type, driver)
-            return ModelTaskDriverRegistry[type][driver](self.id, self.config, self.daemon)
+            return ModelTaskDriverRegistry[type][driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported model task type: {type} on {driver}")
 

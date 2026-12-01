@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Union, Callable, Any, Tuple
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoSceneDetectorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoSceneDetectorActionConfig, VideoSceneDetectorType
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
@@ -168,8 +169,8 @@ class PySceneVideoSceneDetectorAction(VideoSceneDetectorAction):
 
 @register_video_scene_detector_driver(VideoSceneDetectorDriverType.PYSCENEDETECT)
 class PySceneVideoSceneDetectorDriver(VideoSceneDetectorDriver):
-    def __init__(self, id: str, config: VideoSceneDetectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "scenedetect[opencv]" ]

@@ -23,7 +23,7 @@ class ImageDrawingComponent(ComponentService):
         try:
             if driver not in ImageDrawingDriverRegistry:
                 self._load_driver_module(driver)
-            return ImageDrawingDriverRegistry[driver](self.id, self.config, self.daemon)
+            return ImageDrawingDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported image drawing driver: {driver}")
 

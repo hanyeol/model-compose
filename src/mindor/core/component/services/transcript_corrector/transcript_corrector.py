@@ -23,7 +23,7 @@ class TranscriptCorrectorComponent(ComponentService):
         try:
             if driver not in TranscriptCorrectorDriverRegistry:
                 self._load_driver_module(driver)
-            return TranscriptCorrectorDriverRegistry[driver](self.id, self.config, self.daemon)
+            return TranscriptCorrectorDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported transcript corrector driver: {driver}")
 

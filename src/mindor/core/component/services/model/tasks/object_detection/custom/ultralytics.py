@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig, ModelPrecision
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, YoloObjectDetectionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.variable.image import convert_images
@@ -127,8 +128,8 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
         return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
 
 class YoloObjectDetectionTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[YOLO] = None
         self.device: Optional[torch.device] = None

@@ -5,8 +5,7 @@ from typing import Type, Dict, Any
 from abc import abstractmethod
 from mindor.dsl.schema.component import WebBrowserComponentConfig, WebBrowserDriverType
 from mindor.dsl.schema.action import ActionConfig
-from mindor.core.foundation.async_service import AsyncService
-from mindor.core.component.base import ComponentDriver
+from mindor.core.component.base import ComponentDriver, ComponentService
 from mindor.core.logger import logging
 from ...context import ComponentActionContext
 from .drivers.common import WebBrowserAction
@@ -20,8 +19,8 @@ _DEFAULT_SESSION_KEY = "__default__"
 class WebBrowserDriver(ComponentDriver):
     config: WebBrowserComponentConfig
 
-    def __init__(self, id: str, config: WebBrowserComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self._sessions: Dict[str, WebBrowserSession] = {}
         self._sessions_lock: asyncio.Lock = asyncio.Lock()

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import KevTypedDecisionModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TypedDecisionModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.package.torch import torch_requirements
@@ -102,8 +103,8 @@ class KevTypedDecisionTaskAction(TypedDecisionTaskAction):
 class KevTypedDecisionTaskDriver(ModelTaskDriver):
     config: KevTypedDecisionModelComponentConfig
 
-    def __init__(self, id: str, config: KevTypedDecisionModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.tokenizer: Optional[Any] = None
         self.model: Optional[Any] = None

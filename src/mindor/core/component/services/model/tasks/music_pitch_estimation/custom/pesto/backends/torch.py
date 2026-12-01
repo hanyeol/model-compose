@@ -5,6 +5,7 @@ from typing import Union, Optional, Tuple, List, Dict, Any, Callable
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from mindor.dsl.schema.component import ModelComponentConfig, PestoMusicPitchEstimationModelComponentConfig, ModelPrecision, ModelProvider
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, PestoMusicPitchEstimationModelActionConfig, PitchUnit
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -327,8 +328,8 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
 class PestoTorchMusicPitchEstimationTaskDriver(ModelTaskDriver):
     config: PestoMusicPitchEstimationModelComponentConfig
 
-    def __init__(self, id: str, config: PestoMusicPitchEstimationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.offline_model: Optional[PESTO] = None
         self.streaming_pool: Optional[StreamingModelPool] = None

@@ -23,7 +23,7 @@ class FileStoreComponent(ComponentService):
         try:
             if driver not in FileStoreDriverRegistry:
                 self._load_driver_module(driver)
-            return FileStoreDriverRegistry[driver](self.id, self.config, self.daemon)
+            return FileStoreDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported file store driver: {driver}")
 

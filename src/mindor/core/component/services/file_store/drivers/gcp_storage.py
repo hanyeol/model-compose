@@ -6,6 +6,7 @@ from typing import Union, Tuple
 from dataclasses import dataclass
 from typing import Optional, Dict, List, Tuple, Any
 from mindor.dsl.schema.component import GcpStorageFileStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import FileStoreActionConfig, GcpStorageFileStoreActionConfig
 from mindor.core.foundation.streaming.resources import save_stream_to_file
 from mindor.core.foundation.streaming.resolver import resolve_stream_resource
@@ -269,15 +270,15 @@ class GcpStorageFileStoreAction(FileStoreAction):
 class GcpStorageFileStoreDriver(FileStoreDriver):
     config: GcpStorageFileStoreComponentConfig
 
-    def __init__(self, id: str, config: GcpStorageFileStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.location: GcsLocation = GcsLocation(
-            bucket=config.bucket,
-            project=config.project,
-            endpoint=config.endpoint.rstrip("/") if config.endpoint else None,
+            bucket=self.config.bucket,
+            project=self.config.project,
+            endpoint=self.config.endpoint.rstrip("/") if self.config.endpoint else None,
         )
-        self.base_path: Optional[str] = (config.base_path.rstrip("/") + "/") if config.base_path else None
+        self.base_path: Optional[str] = (self.config.base_path.rstrip("/") + "/") if self.config.base_path else None
         self.client: Optional[Storage] = None
         self.session: Optional[aiohttp.ClientSession] = None
 

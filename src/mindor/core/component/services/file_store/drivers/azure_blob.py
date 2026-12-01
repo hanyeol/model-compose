@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import AzureBlobFileStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import FileStoreActionConfig, AzureBlobFileStoreActionConfig
 from mindor.core.foundation.streaming.resources import save_stream_to_file
 from mindor.core.foundation.streaming.resolver import resolve_stream_resource
@@ -329,14 +330,14 @@ class AzureBlobFileStoreAction(FileStoreAction):
 class AzureBlobFileStoreDriver(FileStoreDriver):
     config: AzureBlobFileStoreComponentConfig
 
-    def __init__(self, id: str, config: AzureBlobFileStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.location: AzureBlobLocation = AzureBlobLocation(
-            container=config.container,
-            account_name=config.account_name,
+            container=self.config.container,
+            account_name=self.config.account_name,
         )
-        self.base_path: Optional[str] = (config.base_path.rstrip("/") + "/") if config.base_path else None
+        self.base_path: Optional[str] = (self.config.base_path.rstrip("/") + "/") if self.config.base_path else None
         self.client: Optional[ContainerClient] = None
 
         self._service_client: Optional[BlobServiceClient] = None

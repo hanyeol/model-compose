@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, Ben2ImageBackgroundRemovalModelActionConfig
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
 from mindor.core.foundation.cancellation import CancellationToken
@@ -99,8 +100,8 @@ class Ben2ImageBackgroundRemovalTaskAction(ImageBackgroundRemovalTaskAction):
         return np.float32
 
 class Ben2ImageBackgroundRemovalTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.session: Optional[ort.InferenceSession] = None
 

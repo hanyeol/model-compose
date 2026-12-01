@@ -66,14 +66,23 @@ class ComponentDriver(AsyncService):
     Every driver lives inside a wrapping ``ComponentService`` and is created
     from the DSL's ``<Name>DriverType`` enum. Splitting driver from service
     lets ``ComponentService`` consolidate lifecycle and requirement forwarding
-    for the common single-driver case.
+    for the common single-driver case. The driver reads ``id`` and ``config``
+    off its owner so both sides share one source of truth and the driver can
+    call back into the service (e.g. to resolve other components).
     """
 
-    def __init__(self, id: str, config: ComponentConfig, daemon: bool):
+    def __init__(self, owner: ComponentService, daemon: bool):
         super().__init__(daemon)
 
-        self.id: str = id
-        self.config: ComponentConfig = config
+        self.owner: ComponentService = owner
+
+    @property
+    def id(self) -> str:
+        return self.owner.id
+
+    @property
+    def config(self) -> ComponentConfig:
+        return self.owner.config
 
 class ComponentService(AsyncService):
     def __init__(

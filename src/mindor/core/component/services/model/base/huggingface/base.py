@@ -14,6 +14,7 @@ from mindor.dsl.schema.component import (
     ModelQuantizationType,
     DeviceMode,
 )
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AppliedPeftAdapterConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from ..common import ModelTaskDriver
@@ -25,8 +26,8 @@ if TYPE_CHECKING:
     import torch
 
 class HuggingfaceModelTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
         requirements = [

@@ -23,7 +23,7 @@ class MusicSynthesizerComponent(ComponentService):
         try:
             if driver not in MusicSynthesizerDriverRegistry:
                 self._load_driver_module(driver)
-            return MusicSynthesizerDriverRegistry[driver](self.id, self.config, self.daemon)
+            return MusicSynthesizerDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported music synthesizer driver: {driver}")
 

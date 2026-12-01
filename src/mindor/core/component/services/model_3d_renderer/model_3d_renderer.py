@@ -23,7 +23,7 @@ class Model3DRendererComponent(ComponentService):
         try:
             if driver not in Model3DRendererDriverRegistry:
                 self._load_driver_module(driver)
-            return Model3DRendererDriverRegistry[driver](self.id, self.config, self.daemon)
+            return Model3DRendererDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported 3D model renderer driver: {driver}")
 

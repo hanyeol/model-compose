@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import Model3DConverterComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import Model3DConverterActionConfig
 from mindor.dsl.schema.common.model_3d import Model3DFormat
 from mindor.core.foundation.cancellation import CancellationToken
@@ -75,8 +76,8 @@ class NativeModel3DConverterAction(Model3DConverterAction):
 
 @register_model_3d_converter_driver(Model3DConverterDriverType.NATIVE)
 class NativeModel3DConverterDriver(Model3DConverterDriver):
-    def __init__(self, id: str, config: Model3DConverterComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "trimesh" ]

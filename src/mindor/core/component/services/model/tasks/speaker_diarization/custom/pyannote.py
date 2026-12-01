@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Dict, Optional, List, Iterator, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import ModelComponentConfig, PyannoteSpeakerDiarizationModelComponentConfig, HuggingfaceModelConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, SpeakerDiarizationModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
@@ -162,8 +163,8 @@ class PyannoteSpeakerDiarizationTaskAction(SpeakerDiarizationTaskAction):
 class PyannoteSpeakerDiarizationTaskDriver(ModelTaskDriver):
     config: PyannoteSpeakerDiarizationModelComponentConfig
 
-    def __init__(self, id: str, config: PyannoteSpeakerDiarizationModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.pipeline: Optional[Any] = None
         self.device: Optional[torch.device] = None

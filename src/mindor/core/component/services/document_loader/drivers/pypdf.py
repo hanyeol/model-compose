@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Union, Optional, Dict, List, Any, Tuple
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import DocumentLoaderComponentConfig, DocumentLoaderDriverType
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import DocumentLoaderActionConfig, PypdfDocumentLoaderActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from ..base import DocumentLoaderDriver, register_document_loader_driver
@@ -158,8 +159,8 @@ class PypdfDocumentLoaderAction(DocumentLoaderAction):
 
 @register_document_loader_driver(DocumentLoaderDriverType.PYPDF)
 class PypdfDocumentLoaderDriver(DocumentLoaderDriver):
-    def __init__(self, id: str, config: DocumentLoaderComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "pypdf" ]

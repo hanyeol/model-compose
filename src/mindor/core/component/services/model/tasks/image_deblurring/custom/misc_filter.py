@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, MiscFilterImageDeblurringModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.cupy import cupy_requirements
@@ -98,8 +99,8 @@ class MiscFilterImageDeblurringTaskAction(ImageDeblurringTaskAction):
         return await self._run_in_executor(_deblur)
 
 class MiscFilterImageDeblurringTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional["torch.nn.Module"] = None
         self.device: Optional["torch.device"] = None

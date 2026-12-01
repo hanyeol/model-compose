@@ -6,6 +6,7 @@ from typing import Union, Tuple
 from dataclasses import dataclass
 from typing import Optional, Dict, List, Any
 from mindor.dsl.schema.component import AwsS3FileStoreComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import FileStoreActionConfig, AwsS3FileStoreActionConfig
 from mindor.core.foundation.streaming.resources import ReaderStreamResource, save_stream_to_file
 from mindor.core.foundation.streaming.resolver import resolve_stream_resource
@@ -284,15 +285,15 @@ class AwsS3FileStoreAction(FileStoreAction):
 class AwsS3FileStoreDriver(FileStoreDriver):
     config: AwsS3FileStoreComponentConfig
 
-    def __init__(self, id: str, config: AwsS3FileStoreComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.location: S3Location = S3Location(
-            bucket=config.bucket,
-            region=config.region,
-            endpoint=config.endpoint.rstrip("/") if config.endpoint else None,
+            bucket=self.config.bucket,
+            region=self.config.region,
+            endpoint=self.config.endpoint.rstrip("/") if self.config.endpoint else None,
         )
-        self.base_path: Optional[str] = (config.base_path.rstrip("/") + "/") if config.base_path else None
+        self.base_path: Optional[str] = (self.config.base_path.rstrip("/") + "/") if self.config.base_path else None
         self.client: Optional[S3Client] = None
 
         self._client_session: Optional[AsyncContextManager[S3Client]] = None

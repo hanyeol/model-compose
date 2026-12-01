@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Tuple, Any, Union
 from mindor.dsl.schema.component import MusicSegmentDetectorComponentConfig
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import MusicSegmentDetectorActionConfig
 from mindor.dsl.schema.action.impl.music_segment_detector.impl.native import NativeMusicSegmentDetectorStrategy
 from mindor.core.foundation.cancellation import CancellationToken
@@ -539,8 +540,8 @@ class NativeMusicSegmentDetectorAction(MusicSegmentDetectorAction):
 
 @register_music_segment_detector_driver(MusicSegmentDetectorDriverType.NATIVE)
 class NativeMusicSegmentDetectorDriver(MusicSegmentDetectorDriver):
-    def __init__(self, id: str, config: MusicSegmentDetectorComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "librosa", "numpy", "soundfile" ]

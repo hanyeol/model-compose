@@ -1,27 +1,30 @@
 from mindor.dsl.schema.component import ModelComponentConfig, ImageUpscalingModelFamily
+from mindor.core.component.base import ComponentService
 from ....base import ModelTaskType, ModelDriverType, register_model_task_driver
 
 @register_model_task_driver(ModelTaskType.IMAGE_UPSCALING, ModelDriverType.CUSTOM)
 class CustomImageUpscalingTaskDriver:
-    def __new__(cls, id: str, config: ModelComponentConfig, daemon: bool):
+    def __new__(cls, owner: ComponentService, daemon: bool):
+        config = owner.config
+
         if config.family == ImageUpscalingModelFamily.ESRGAN:
             from .esrgan import EsrganImageUpscalingTaskDriver
-            return EsrganImageUpscalingTaskDriver(id, config, daemon)
+            return EsrganImageUpscalingTaskDriver(owner, daemon)
 
         if config.family == ImageUpscalingModelFamily.REAL_ESRGAN:
             from .real_esrgan import RealEsrganImageUpscalingTaskDriver
-            return RealEsrganImageUpscalingTaskDriver(id, config, daemon)
+            return RealEsrganImageUpscalingTaskDriver(owner, daemon)
 
         if config.family == ImageUpscalingModelFamily.LDSR:
             from .ldsr import LdsrImageUpscalingTaskDriver
-            return LdsrImageUpscalingTaskDriver(id, config, daemon)
+            return LdsrImageUpscalingTaskDriver(owner, daemon)
 
         if config.family == ImageUpscalingModelFamily.SWINIR:
             from .swinir import SwinIRImageUpscalingTaskDriver
-            return SwinIRImageUpscalingTaskDriver(id, config, daemon)
+            return SwinIRImageUpscalingTaskDriver(owner, daemon)
 
         if config.family == ImageUpscalingModelFamily.HAT:
             from .hat import HatImageUpscalingTaskDriver
-            return HatImageUpscalingTaskDriver(id, config, daemon)
+            return HatImageUpscalingTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

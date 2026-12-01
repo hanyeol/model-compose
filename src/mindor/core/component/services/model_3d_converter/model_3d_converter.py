@@ -23,7 +23,7 @@ class Model3DConverterComponent(ComponentService):
         try:
             if driver not in Model3DConverterDriverRegistry:
                 self._load_driver_module(driver)
-            return Model3DConverterDriverRegistry[driver](self.id, self.config, self.daemon)
+            return Model3DConverterDriverRegistry[driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported 3D model converter driver: {driver}")
 

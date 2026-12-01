@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Optional, Dict, List, Any
 from pathlib import Path
 from mindor.dsl.schema.component import ModelComponentConfig, Wav2LipPreset
+from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, Wav2LipLipSyncModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed, get_mindor_install_root
@@ -395,8 +396,8 @@ class Wav2LipLipSyncTaskAction(LipSyncTaskAction):
         )
 
 class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
-    def __init__(self, id: str, config: ModelComponentConfig, daemon: bool):
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
 
         self.model: Optional[Any] = None
         self.device: Optional[torch.device] = None

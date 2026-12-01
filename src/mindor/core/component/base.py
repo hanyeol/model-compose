@@ -239,6 +239,7 @@ class ComponentService(AsyncService):
                         self._active_counter.release()
                 except:
                     self._active_counter.release()
+
                     raise
         except asyncio.CancelledError:
             await context.clear_sources()

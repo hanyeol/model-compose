@@ -132,6 +132,7 @@ class ComponentService(AsyncService):
             # Host-side dependency install is skipped — those packages belong
             # inside the isolated environment, not the parent interpreter.
             await self._runtime_manager.setup()
+
             return
 
         # Native/embedded runtime: install dependencies on the host.
@@ -143,6 +144,7 @@ class ComponentService(AsyncService):
                 await self._runtime_manager.teardown()
             finally:
                 self._runtime_manager = None
+
             return
 
         await super().teardown()

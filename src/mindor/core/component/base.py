@@ -17,9 +17,10 @@ from mindor.core.utils.active_counter import ActiveCounter
 from mindor.core.utils.time import TimeTracker
 from mindor.core.logger import logging
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from .context import ComponentActionContext
 from .streaming import ComponentOutputStreamIterator, ComponentOutputStreamEncodingIterator, StreamTerminatedEvent
-import asyncio
+import asyncio, functools
 
 class ActionResolver:
     def __init__(self, actions: List[ActionConfig]):
@@ -84,6 +85,9 @@ class ComponentDriver(AsyncService):
     def config(self) -> ComponentConfig:
         return self.owner.config
 
+    async def _run_in_executor(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return await self.owner.run_in_executor(fn, *args, **kwargs)
+
 class ComponentService(AsyncService):
     def __init__(
         self,
@@ -102,6 +106,7 @@ class ComponentService(AsyncService):
 
         self._runtime_manager = None
         self._active_counter: ActiveCounter = ActiveCounter(on_change=self._on_count_changed)
+        self._executor: Optional[ThreadPoolExecutor] = None
 
         if self.config.max_concurrent_count > 0:
             self.work_queue = WorkQueue(
@@ -151,6 +156,15 @@ class ComponentService(AsyncService):
 
             return
 
+        if self.config.max_concurrent_count > 0:
+            # Pin blocking driver calls to a bounded pool so glibc thread arenas
+            # don't accumulate per-call CPU allocations across the default pool's
+            # ~min(32, cpu+4) threads.
+            self._executor = ThreadPoolExecutor(
+                max_workers=self.config.max_concurrent_count,
+                thread_name_prefix=f"component-{self.id}",
+            )
+
         await super().start(background)
         await self.wait_until_ready()
 
@@ -163,7 +177,12 @@ class ComponentService(AsyncService):
 
             return
 
-        await super().stop()
+        try:
+            await super().stop()
+        finally:
+            if self._executor is not None:
+                self._executor.shutdown(wait=True, cancel_futures=False)
+                self._executor = None
 
     async def run(
         self,
@@ -250,6 +269,9 @@ class ComponentService(AsyncService):
 
         return output
 
+    async def run_in_executor(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return await self._run_in_executor(fn, *args, **kwargs)
+
     async def _start(self) -> None:
         if self.work_queue:
             await self.work_queue.start()
@@ -264,16 +286,24 @@ class ComponentService(AsyncService):
 
         await super()._stop()
 
+    async def _run_in_executor(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return await asyncio.get_running_loop().run_in_executor(
+            self._executor,
+            functools.partial(fn, *args, **kwargs)
+        )
+
     async def _install_package(self, package_spec: str, repository: Optional[str]) -> None:
         logging.info(f"Installing required module: {package_spec}")
+
         await super()._install_package(package_spec, repository)
 
     def _create_component(self, component_id: str) -> ComponentService:
         from .component import ComponentResolver, create_component
 
-        resolved_id, resolved_config = ComponentResolver(self.global_configs.components).resolve(component_id)
+        resolver = ComponentResolver(self.global_configs.components)
+        id, config = resolver.resolve(component_id)
 
-        return create_component(resolved_id, resolved_config, self.global_configs, daemon=False)
+        return create_component(id, config, self.global_configs, daemon=False)
 
     def _create_runtime_manager(self, runtime_type: RuntimeType):
         if runtime_type == RuntimeType.PROCESS:

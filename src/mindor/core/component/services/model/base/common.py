@@ -6,13 +6,14 @@ from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType, ModelConfig, ModelPrecision
 from mindor.dsl.schema.action import ModelActionConfig
 from mindor.core.foundation.package.torch import is_torch_installed, empty_torch_cache
+from mindor.core.foundation.package.libc import malloc_trim
 from mindor.core.component.base import ComponentDriver, ComponentService
 from mindor.core.logger import logging
 from ....action.base import ComponentAction
 from ....context import ComponentActionContext
 from ..utils.provision import ModelProvisioner
 from ..utils.device import DeviceResolver, DeviceSpec
-import asyncio
+import asyncio, platform
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
@@ -141,6 +142,9 @@ class ModelTaskDriver(ComponentDriver):
 
         if is_torch_installed():
             empty_torch_cache()
+
+        if platform.system() == "Linux":
+            malloc_trim()
 
     @abstractmethod
     async def _load_model(self) -> None:

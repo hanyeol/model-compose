@@ -199,5 +199,5 @@ class TextValueRenderer:
         """
         return isinstance(value, StreamChunkIterator) and value.is_fragmented
 
-async def collect_texts(texts: List[TextArrayValue]) -> List[List[TextValue]]:
-    return [ await texts_.collect() for texts_ in texts ]
+async def collect_texts(texts: List[Optional[TextArrayValue]]) -> List[List[TextValue]]:
+    return [ await texts_.collect() if texts_ is not None else [] for texts_ in texts ]

@@ -48,15 +48,7 @@ class VisionTextEncodingTaskAction(ModelTaskComponentAction):
             return (await context.render_variable(self.config.output)) if not is_direct_output else result
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        layer              = await context.render_scalar(self.config.params.layer, int)
-        add_special_tokens = await context.render_scalar(self.config.params.add_special_tokens, bool)
-        max_length         = await context.render_scalar(self.config.params.max_length, int)
-
-        return {
-            "layer":              layer,
-            "add_special_tokens": add_special_tokens,
-            "max_length":         max_length,
-        }
+        return {}
 
     @abstractmethod
     async def _encode_batch(

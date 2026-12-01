@@ -244,8 +244,8 @@ class ImageValueRenderer:
         """
         return isinstance(value, StreamChunkIterator) and value.is_fragmented
 
-async def collect_images(images: List[ImageArrayValue]) -> List[List[ImageValue]]:
-    return [ await images_.collect() for images_ in images ]
+async def collect_images(images: List[Optional[ImageArrayValue]]) -> List[List[ImageValue]]:
+    return [ await images_.collect() if images_ is not None else [] for images_ in images ]
 
 def convert_images(images: List[PILImage.Image], mode: str) -> List[PILImage.Image]:
     return [ image.convert(mode) for image in images ]

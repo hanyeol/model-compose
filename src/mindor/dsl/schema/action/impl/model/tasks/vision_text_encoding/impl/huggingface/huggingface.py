@@ -1,8 +1,10 @@
 from typing import Union
 from .impl.qwen_image import QwenImageHuggingfaceVisionTextEncodingModelActionConfig
+from .impl.qwen_image_edit import QwenImageEditHuggingfaceVisionTextEncodingModelActionConfig
 from .impl.minimax_h3 import MinimaxH3HuggingfaceVisionTextEncodingModelActionConfig
 
 HuggingfaceVisionTextEncodingModelActionConfig = Union[
     QwenImageHuggingfaceVisionTextEncodingModelActionConfig,
+    QwenImageEditHuggingfaceVisionTextEncodingModelActionConfig,
     MinimaxH3HuggingfaceVisionTextEncodingModelActionConfig,
 ]

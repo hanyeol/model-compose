@@ -14,6 +14,10 @@ class HuggingfaceVisionTextEncodingTaskDriver:
             from .architectures.qwen_image import QwenImageHuggingfaceVisionTextEncodingTaskDriver
             return QwenImageHuggingfaceVisionTextEncodingTaskDriver(id, config, daemon)
 
+        if config.architecture == HuggingfaceVisionTextEncodingModelArchitecture.QWEN_IMAGE_EDIT:
+            from .architectures.qwen_image_edit import QwenImageEditHuggingfaceVisionTextEncodingTaskDriver
+            return QwenImageEditHuggingfaceVisionTextEncodingTaskDriver(id, config, daemon)
+
         if config.architecture == HuggingfaceVisionTextEncodingModelArchitecture.MINIMAX_H3:
             from .architectures.minimax_h3 import MinimaxH3HuggingfaceVisionTextEncodingTaskDriver
             return MinimaxH3HuggingfaceVisionTextEncodingTaskDriver(id, config, daemon)

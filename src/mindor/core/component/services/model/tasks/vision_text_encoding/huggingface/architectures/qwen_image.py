@@ -27,7 +27,7 @@ _QWEN_IMAGE_PROMPT_TEMPLATE = (
     "<|im_start|>user\n{}<|im_end|>\n"
     "<|im_start|>assistant\n"
 )
-_QWEN_IMAGE_PROMPT_TEMPLATE_START_IDX = 34
+_QWEN_IMAGE_PROMPT_TEMPLATE_START_INDEX = 34
 
 class QwenImageHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEncodingTaskAction):
     config: QwenImageHuggingfaceVisionTextEncodingModelActionConfig
@@ -39,12 +39,12 @@ class QwenImageHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEnco
         processor: ProcessorMixin,
         device: torch.device,
         prompt_template: str,
-        prompt_template_start_idx: int,
+        prompt_template_start_index: int,
     ):
         super().__init__(config, model, processor, device)
 
         self.prompt_template: str = prompt_template
-        self.prompt_template_start_idx: int = prompt_template_start_idx
+        self.prompt_template_start_index: int = prompt_template_start_index
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -117,7 +117,7 @@ class QwenImageHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEnco
             "return_tensors":   "pt",
             "padding":          True,
             "truncation":       True,
-            "padded_sequence_lengthgth":       params["max_sequence_length"] + self.prompt_template_start_idx,
+            "max_length":       params["max_sequence_length"] + self.prompt_template_start_index,
             "add_special_tokens": False,
         }
         inputs = self.processor.tokenizer(**tokenizer_params).to(self.device)
@@ -133,7 +133,7 @@ class QwenImageHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEnco
         hidden_states  = outputs.hidden_states[-1]
         attention_mask = inputs.attention_mask
 
-        sequences = [ sequence[attention_mask[index].bool()][self.prompt_template_start_idx:] for index, sequence in enumerate(hidden_states) ]
+        sequences = [ sequence[attention_mask[index].bool()][self.prompt_template_start_index:] for index, sequence in enumerate(hidden_states) ]
         sequences = [ sequence[: params["max_sequence_length"]] for sequence in sequences ]
 
         padded_sequence_length = max(sequence.shape[0] for sequence in sequences)
@@ -169,7 +169,7 @@ class QwenImageHuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionTextEnco
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         prompt_template           = self.config.prompt_template           or _QWEN_IMAGE_PROMPT_TEMPLATE
-        prompt_template_start_idx = self.config.prompt_template_start_idx if self.config.prompt_template_start_idx is not None else _QWEN_IMAGE_PROMPT_TEMPLATE_START_IDX
+        prompt_template_start_index = self.config.prompt_template_start_index if self.config.prompt_template_start_index is not None else _QWEN_IMAGE_PROMPT_TEMPLATE_START_INDEX
 
         return await QwenImageHuggingfaceVisionTextEncodingTaskAction(
             action,
@@ -177,5 +177,5 @@ class QwenImageHuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionTextEnco
             self.processor,
             self.device,
             prompt_template,
-            prompt_template_start_idx,
+            prompt_template_start_index,
         ).run(context)

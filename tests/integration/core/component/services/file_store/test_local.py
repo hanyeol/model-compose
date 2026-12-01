@@ -6,6 +6,7 @@ import io
 import os
 import tempfile
 from typing import Any, AsyncIterator, List, Optional
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import TypeAdapter
@@ -49,7 +50,10 @@ def _service(base_path: str) -> LocalFileStoreDriver:
         runtime={"type": "native"},
         base_path=base_path,
     )
-    return LocalFileStoreDriver("test", config, daemon=False)
+    owner = MagicMock()
+    owner.id = "test"
+    owner.config = config
+    return LocalFileStoreDriver(owner, daemon=False)
 
 
 class TestPut:
@@ -829,7 +833,10 @@ class TestService:
             runtime={"type": "native"},
             base_path=base_path,
         )
-        service = LocalFileStoreDriver("test", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "test"
+        owner.config = config
+        service = LocalFileStoreDriver(owner, daemon=False)
         assert os.path.isabs(service.base_path)
         assert service.base_path == os.path.abspath(base_path)
 
@@ -843,7 +850,10 @@ class TestService:
             runtime={"type": "native"},
             base_path=new_base,
         )
-        service = LocalFileStoreDriver("test", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "test"
+        owner.config = config
+        service = LocalFileStoreDriver(owner, daemon=False)
         await service._start()
         assert os.path.isdir(new_base)
 

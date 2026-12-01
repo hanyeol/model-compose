@@ -138,7 +138,10 @@ class TestActionRunSignature:
 
     @pytest.mark.anyio
     async def test_service_run_can_be_called_with_just_action_and_context(self, sine_2s_wav):
-        service = FFmpegAudioFeatureExtractorDriver(id="t", config=MagicMock(), daemon=False)
+        owner = MagicMock()
+        owner.id = "t"
+        owner.config = MagicMock()
+        service = FFmpegAudioFeatureExtractorDriver(owner, daemon=False)
         action_config = _spectrum_config("${input.audio}", sample_rate=22050)
         context = make_action_context(input={"audio": _wav_input(sine_2s_wav)})
 

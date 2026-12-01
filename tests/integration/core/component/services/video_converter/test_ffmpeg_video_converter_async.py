@@ -179,7 +179,13 @@ class TestFFmpegVideoConverterAsync:
         )
         # Positive-run call: no TypeError should surface.
         service = FFmpegVideoConverterDriver.__new__(FFmpegVideoConverterDriver)
-        VideoConverterDriver.__init__(service, "vc", MagicMock(), False)
+        owner = MagicMock()
+
+        owner.id = "vc"
+
+        owner.config = MagicMock()
+
+        VideoConverterDriver.__init__(service, owner, False)
 
         ctx = _make_context(sample_mp4_path)
         result = await service._run(_make_config(), ctx)

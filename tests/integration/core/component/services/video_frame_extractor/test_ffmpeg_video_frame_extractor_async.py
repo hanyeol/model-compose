@@ -169,7 +169,13 @@ class TestFFmpegVideoFrameExtractorAsync:
         )
 
         service = FFmpegVideoFrameExtractorDriver.__new__(FFmpegVideoFrameExtractorDriver)
-        VideoFrameExtractorDriver.__init__(service, "vfe", MagicMock(), False)
+        owner = MagicMock()
+
+        owner.id = "vfe"
+
+        owner.config = MagicMock()
+
+        VideoFrameExtractorDriver.__init__(service, owner, False)
 
         ctx = _make_context()
         config = _make_config(sample_video)

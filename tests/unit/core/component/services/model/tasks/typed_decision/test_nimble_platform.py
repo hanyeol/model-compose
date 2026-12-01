@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 import types
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -24,7 +25,10 @@ def _make_driver() -> NimbleTypedDecisionTaskDriver:
         family="nimble",
         model="bespokelabs/Bespoke-Nimble-9B",
     )
-    return NimbleTypedDecisionTaskDriver("nimble", config, daemon=False)
+    owner = MagicMock()
+    owner.id = "nimble"
+    owner.config = config
+    return NimbleTypedDecisionTaskDriver(owner, daemon=False)
 
 
 def _set_platform(monkeypatch: pytest.MonkeyPatch, system: str, machine: str) -> None:

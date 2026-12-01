@@ -19,6 +19,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from io import BytesIO
 from typing import Any, List
+from unittest.mock import MagicMock
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -114,7 +115,10 @@ def _assert_detection_result(result: Any, width: int, height: int) -> None:
 @pytest.fixture(scope="module")
 def yolo_model_path() -> str:
     """Resolve (download if needed) the default YOLO pose weights once per module."""
-    service = YoloPoseDetectionTaskDriver(id="pose-detection", config=_make_component_config(model="yolov8n-pose"), daemon=False)
+    owner = MagicMock()
+    owner.id = "pose-detection"
+    owner.config = _make_component_config(model="yolov8n-pose")
+    service = YoloPoseDetectionTaskDriver(owner, daemon=False)
     try:
         return asyncio.run(service._provision_model(service.config.model))
     except (URLError, TimeoutError, OSError) as e:
@@ -279,25 +283,23 @@ class TestModelResolution:
         assert yolo_model_path.endswith(".pt")
 
     def test_custom_local_model_path_used_directly(self, yolo_model_path):
-        service = YoloPoseDetectionTaskDriver(
-            id="pose-detection",
-            config=_make_component_config(model=yolo_model_path),
-            daemon=False,
-        )
+        owner = MagicMock()
+        owner.id = "pose-detection"
+        owner.config = _make_component_config(model=yolo_model_path)
+        service = YoloPoseDetectionTaskDriver(owner, daemon=False)
         assert asyncio.run(service._provision_model(service.config.model)) == yolo_model_path
 
     def test_missing_local_model_path_triggers_url_download(self, tmp_path):
         # When the local path does not exist, the resolver falls back to the
         # URL-based downloader; an unreachable URL surfaces the download failure.
         target = tmp_path / "pose_model.pt"
-        service = YoloPoseDetectionTaskDriver(
-            id="pose-detection",
-            config=_make_component_config(model={
-                "path": str(target),
-                "url": "http://127.0.0.1:1/yolov8n-pose.pt",
-            }),
-            daemon=False,
-        )
+        owner = MagicMock()
+        owner.id = "pose-detection"
+        owner.config = _make_component_config(model={
+            "path": str(target),
+            "url": "http://127.0.0.1:1/yolov8n-pose.pt",
+        })
+        service = YoloPoseDetectionTaskDriver(owner, daemon=False)
         with pytest.raises((URLError, OSError)):
             asyncio.run(service._provision_model(service.config.model))
         assert not target.exists()

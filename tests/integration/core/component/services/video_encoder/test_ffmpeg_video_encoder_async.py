@@ -205,7 +205,13 @@ class TestFFmpegVideoEncoderAsync:
         )
 
         service = FFmpegVideoEncoderDriver.__new__(FFmpegVideoEncoderDriver)
-        VideoEncoderDriver.__init__(service, "ve", MagicMock(), False)
+        owner = MagicMock()
+
+        owner.id = "ve"
+
+        owner.config = MagicMock()
+
+        VideoEncoderDriver.__init__(service, owner, False)
 
         frames = _make_frames(count=24)
         config = _make_config(frames="${frames}", frame_rate=12)

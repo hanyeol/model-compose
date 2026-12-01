@@ -152,7 +152,13 @@ class TestFFmpegRtmpPublisherAsync:
 
         # Positive-run: dispatch through the service with a file-URL target.
         service = FFmpegRtmpPublisherDriver.__new__(FFmpegRtmpPublisherDriver)
-        RtmpPublisherDriver.__init__(service, "rtmp", MagicMock(), False)
+        owner = MagicMock()
+
+        owner.id = "rtmp"
+
+        owner.config = MagicMock()
+
+        RtmpPublisherDriver.__init__(service, owner, False)
 
         out = tmp_path / "out.flv"
         config = RtmpPublisherActionConfig(

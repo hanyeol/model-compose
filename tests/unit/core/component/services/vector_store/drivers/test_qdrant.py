@@ -44,7 +44,10 @@ def test_qdrant_connection_params_resolution_url():
         api_key="secret-key",
         timeout="10s",
     )
-    service = QdrantVectorStoreDriver(id="test_qdrant", config=config, daemon=False)
+    owner = MagicMock()
+    owner.id = "test_qdrant"
+    owner.config = config
+    service = QdrantVectorStoreDriver(owner, daemon=False)
     params = service._resolve_connection_params()
 
     assert params["url"] == "http://qdrant.cluster:6333"
@@ -63,7 +66,10 @@ def test_qdrant_connection_params_resolution_host_port():
         prefer_grpc=True,
         https=True,
     )
-    service = QdrantVectorStoreDriver(id="test_qdrant", config=config, daemon=False)
+    owner = MagicMock()
+    owner.id = "test_qdrant"
+    owner.config = config
+    service = QdrantVectorStoreDriver(owner, daemon=False)
     params = service._resolve_connection_params()
 
     assert params["host"] == "127.0.0.1"

@@ -153,7 +153,13 @@ class TestFFmpegVideoSceneDetectorAsync:
         )
 
         service = FFmpegVideoSceneDetectorDriver.__new__(FFmpegVideoSceneDetectorDriver)
-        VideoSceneDetectorDriver.__init__(service, "vsd", MagicMock(), False)
+        owner = MagicMock()
+
+        owner.id = "vsd"
+
+        owner.config = MagicMock()
+
+        VideoSceneDetectorDriver.__init__(service, owner, False)
 
         ctx = _make_context(sample_video)
         result = await service._run(_make_config(), ctx)

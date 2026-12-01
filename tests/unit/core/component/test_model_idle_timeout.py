@@ -37,8 +37,8 @@ from mindor.dsl.schema.component.impl.model.tasks.common import (
 class FakeDriver(ModelTaskDriver):
     """Driver stand-in that records lifecycle calls instead of loading real models."""
 
-    def __init__(self, id: str, config: Any, daemon: bool) -> None:
-        super().__init__(id, config, daemon)
+    def __init__(self, owner: Any, daemon: bool) -> None:
+        super().__init__(owner, daemon)
         self.load_calls: int = 0
         self.unload_calls: int = 0
         self.reclaim_calls: int = 0
@@ -103,7 +103,7 @@ class FakeModelComponent(ModelComponent):
     _driver_cls: type = FakeDriver
 
     def _create_driver(self, type: Any, driver: Any) -> ModelTaskDriver:
-        return self._driver_cls(self.id, self.config, self.daemon)
+        return self._driver_cls(self, self.daemon)
 
 
 # ----- Phase 1 contract tests --------------------------------------------------
@@ -246,7 +246,7 @@ async def _scenario_streaming_blocks_idle_unload() -> None:
     component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
     component._driver_cls = StreamingFakeDriver  # type: ignore[attr-defined]
     # Reconstruct driver with streaming behavior.
-    component.driver = StreamingFakeDriver(component.id, component.config, component.daemon)
+    component.driver = StreamingFakeDriver(component, component.daemon)
     driver: StreamingFakeDriver = component.driver  # type: ignore[assignment]
     driver._stream_chunks = 4
     driver._stream_delay = 0.1  # total stream time = 0.4s, well past idle_timeout

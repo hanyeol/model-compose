@@ -116,7 +116,10 @@ class TestActionRunSignature:
 
     @pytest.mark.anyio
     async def test_service_run_can_be_called_with_just_action_and_context(self, sample_video_path):
-        service = FFmpegAudioExtractorDriver(id="t", config=MagicMock(), daemon=False)
+        owner = MagicMock()
+        owner.id = "t"
+        owner.config = MagicMock()
+        service = FFmpegAudioExtractorDriver(owner, daemon=False)
         action_config = AudioExtractorActionConfig(source="${input.file}", format="mp3")
         context = make_action_context(input={"file": FileStreamResource(sample_video_path)})
 

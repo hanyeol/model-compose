@@ -69,14 +69,20 @@ class TestDispatch:
     def test_custom_dispatcher_returns_mel_band_driver(self):
         config = _make_component_config()
 
-        driver = CustomMusicSourceSeparationTaskDriver("c1", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "c1"
+        owner.config = config
+        driver = CustomMusicSourceSeparationTaskDriver(owner, daemon=False)
 
         assert isinstance(driver, MelBandRoFormerMusicSourceSeparationTaskDriver)
 
     def test_setup_requirements_include_bs_roformer(self):
         config = _make_component_config()
 
-        driver = CustomMusicSourceSeparationTaskDriver("c1", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "c1"
+        owner.config = config
+        driver = CustomMusicSourceSeparationTaskDriver(owner, daemon=False)
         reqs = driver._get_setup_requirements()
 
         assert "bs-roformer" in reqs
@@ -88,6 +94,9 @@ class TestLazyModelClass:
         from bs_roformer import MelBandRoformer
 
         config = _make_component_config()
-        driver = CustomMusicSourceSeparationTaskDriver("c1", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "c1"
+        owner.config = config
+        driver = CustomMusicSourceSeparationTaskDriver(owner, daemon=False)
 
         assert driver._get_model_class() is MelBandRoformer

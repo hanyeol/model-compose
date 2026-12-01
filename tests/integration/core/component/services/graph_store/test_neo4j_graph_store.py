@@ -830,7 +830,10 @@ class TestServiceLifecycle:
             username=NEO4J_USER,
             password=NEO4J_PASSWORD,
         )
-        service = Neo4jGraphStoreDriver("test-service", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "test-service"
+        owner.config = config
+        service = Neo4jGraphStoreDriver(owner, daemon=False)
 
         assert service.driver is None
 
@@ -855,5 +858,8 @@ class TestServiceLifecycle:
             username=NEO4J_USER,
             password=NEO4J_PASSWORD,
         )
-        service = Neo4jGraphStoreDriver("test-service", config, daemon=False)
+        owner = MagicMock()
+        owner.id = "test-service"
+        owner.config = config
+        service = Neo4jGraphStoreDriver(owner, daemon=False)
         assert service.get_setup_requirements() == ["neo4j"]

@@ -147,7 +147,11 @@ def _make_adapter_config(name: str = "adapter", **overrides: Any) -> PeftAdapter
 
 
 def _make_service(config=None) -> _ConcreteService:
-    return _ConcreteService("m1", config or _make_model_config(), daemon=False)
+    from unittest.mock import MagicMock
+    owner = MagicMock()
+    owner.id = "m1"
+    owner.config = config or _make_model_config()
+    return _ConcreteService(owner, daemon=False)
 
 
 # ---------------------------------------------------------------------------

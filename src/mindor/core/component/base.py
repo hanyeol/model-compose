@@ -152,7 +152,7 @@ class ComponentService(AsyncService):
     async def start(self, background: bool = False) -> None:
         if self._runtime_manager is not None:
             await self._runtime_manager.start()
-            self.started = True
+            self._started = True
 
             logging.info(f"Component '{self.id}' started with {self.config.runtime.type.value} runtime")
 
@@ -173,7 +173,7 @@ class ComponentService(AsyncService):
     async def stop(self) -> None:
         if self._runtime_manager is not None:
             await self._runtime_manager.stop()
-            self.started = False
+            self._started = False
 
             logging.info(f"Component '{self.id}' {self.config.runtime.type.value} runtime stopped")
 

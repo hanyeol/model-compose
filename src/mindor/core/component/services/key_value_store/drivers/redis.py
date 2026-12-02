@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 class RedisKeyValueStoreAction(KeyValueStoreAction):
     config: RedisKeyValueStoreActionConfig
 
-    def __init__(self, config: RedisKeyValueStoreActionConfig, client: AsyncRedis):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: RedisKeyValueStoreActionConfig, client: AsyncRedis):
+        super().__init__(owner, config)
 
         self.client: AsyncRedis = client
 
@@ -129,7 +129,11 @@ class RedisKeyValueStoreDriver(KeyValueStoreDriver):
             self.client = None
 
     async def _run(self, action: KeyValueStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await RedisKeyValueStoreAction(action, self.client).run(context)
+        return await RedisKeyValueStoreAction(
+            self.owner,
+            action,
+            self.client
+        ).run(context)
 
     def _create_client(self) -> AsyncRedis:
         from redis.asyncio import Redis

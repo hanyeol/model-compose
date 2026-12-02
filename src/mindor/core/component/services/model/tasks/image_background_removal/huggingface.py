@@ -13,6 +13,7 @@ from .common import ImageBackgroundRemovalTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     import torch
 
@@ -24,11 +25,12 @@ class HuggingfaceImageBackgroundRemovalTaskAction(ImageBackgroundRemovalTaskActi
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceImageBackgroundRemovalModelActionConfig,
         model: PreTrainedModel,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: PreTrainedModel = model
 
@@ -107,4 +109,9 @@ class HuggingfaceImageBackgroundRemovalTaskDriver(HuggingfaceMultimodalModelTask
         return None
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceImageBackgroundRemovalTaskAction(action, self.model, self.device).run(context)
+        return await HuggingfaceImageBackgroundRemovalTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

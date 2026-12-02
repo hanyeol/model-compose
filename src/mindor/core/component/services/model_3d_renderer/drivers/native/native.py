@@ -783,4 +783,7 @@ class NativeModel3DRendererDriver(Model3DRendererDriver):
         return [ "trimesh", "moderngl", "numpy" ]
 
     async def _run(self, action: Model3DRendererActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeModel3DRendererAction(action).run(context)
+        return await NativeModel3DRendererAction(
+            self.owner,
+            action
+        ).run(context)

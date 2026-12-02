@@ -155,4 +155,7 @@ class NativeAudioSynchronizerDriver(AudioSynchronizerDriver):
         action: AudioSynchronizerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeAudioSynchronizerAction(action).run(context)
+        return await NativeAudioSynchronizerAction(
+            self.owner,
+            action
+        ).run(context)

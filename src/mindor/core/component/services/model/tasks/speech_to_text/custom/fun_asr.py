@@ -60,12 +60,13 @@ class FunAsrSpeechToTextTaskAction(SpeechToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: FunAsrSpeechToTextModelActionConfig,
         model: Any,
         inverse_text_normalization: bool,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: Any = model
         self.inverse_text_normalization: bool = inverse_text_normalization
@@ -259,4 +260,10 @@ class FunAsrSpeechToTextTaskDriver(ModelTaskDriver):
         return model, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await FunAsrSpeechToTextTaskAction(action, self.model, self.config.inverse_text_normalization, self.device).run(context)
+        return await FunAsrSpeechToTextTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.config.inverse_text_normalization,
+            self.device
+        ).run(context)

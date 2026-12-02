@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
     config: BlazeHandHandDetectionModelActionConfig
 
-    def __init__(self, config: BlazeHandHandDetectionModelActionConfig, model_path: str):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: BlazeHandHandDetectionModelActionConfig, model_path: str):
+        super().__init__(owner, config)
 
         self.model_path: str = model_path
 
@@ -163,4 +163,8 @@ class BlazeHandHandDetectionTaskDriver(ModelTaskDriver):
         self.model_path = None
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await BlazeHandHandDetectionTaskAction(action, self.model_path).run(context)
+        return await BlazeHandHandDetectionTaskAction(
+            self.owner,
+            action,
+            self.model_path
+        ).run(context)

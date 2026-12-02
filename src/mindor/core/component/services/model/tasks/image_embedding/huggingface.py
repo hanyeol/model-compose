@@ -12,6 +12,7 @@ from .common import ImageEmbedding, ImageEmbeddingTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     from transformers.modeling_outputs import BaseModelOutput
     from torch import Tensor
@@ -22,13 +23,14 @@ class HuggingfaceImageEmbeddingTaskAction(ImageEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: ImageEmbeddingModelActionConfig,
         architecture: HuggingfaceImageEmbeddingModelArchitecture,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.architecture: HuggingfaceImageEmbeddingModelArchitecture = architecture
         self.model: PreTrainedModel = model
@@ -151,6 +153,7 @@ class HuggingfaceImageEmbeddingTaskDriver(HuggingfaceMultimodalModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceImageEmbeddingTaskAction(
+            self.owner,
             action,
             self.config.architecture,
             self.model,

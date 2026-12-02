@@ -259,4 +259,8 @@ class PineconeVectorStoreDriver(VectorStoreDriver):
             self.client = None
 
     async def _run(self, action: VectorStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await PineconeVectorStoreAction(action, self.client).run(context)
+        return await PineconeVectorStoreAction(
+            self.owner,
+            action,
+            self.client
+        ).run(context)

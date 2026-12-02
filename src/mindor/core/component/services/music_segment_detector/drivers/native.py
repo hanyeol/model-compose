@@ -551,4 +551,7 @@ class NativeMusicSegmentDetectorDriver(MusicSegmentDetectorDriver):
         action: MusicSegmentDetectorActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeMusicSegmentDetectorAction(action).run(context)
+        return await NativeMusicSegmentDetectorAction(
+            self.owner,
+            action
+        ).run(context)

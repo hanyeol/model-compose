@@ -14,8 +14,13 @@ import asyncio, json
 class WebSocketServerAction(ComponentAction):
     config: WebSocketServerActionConfig
 
-    def __init__(self, config: WebSocketServerActionConfig, client: WebSocketClient):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: WebSocketServerActionConfig,
+        client: WebSocketClient
+    ):
+        super().__init__(owner, config)
 
         self.client: WebSocketClient = client
 
@@ -221,4 +226,8 @@ class WebSocketServerComponent(ComponentService):
             return False
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await WebSocketServerAction(action, self.client).run(context)
+        return await WebSocketServerAction(
+            self,
+            action,
+            self.client
+        ).run(context)

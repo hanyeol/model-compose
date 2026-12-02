@@ -22,11 +22,12 @@ class PyannoteVoiceEmbeddingTaskAction(VoiceEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: VoiceEmbeddingModelActionConfig,
         inference: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.inference: Any = inference
         self.device: Optional[torch.device] = device
@@ -137,4 +138,9 @@ class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
         return inference, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await PyannoteVoiceEmbeddingTaskAction(action, self.inference, self.device).run(context)
+        return await PyannoteVoiceEmbeddingTaskAction(
+            self.owner,
+            action,
+            self.inference,
+            self.device
+        ).run(context)

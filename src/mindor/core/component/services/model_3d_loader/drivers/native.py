@@ -94,4 +94,7 @@ class NativeModel3DLoaderDriver(Model3DLoaderDriver):
         return [ "trimesh" ]
 
     async def _run(self, action: Model3DLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeModel3DLoaderAction(action).run(context)
+        return await NativeModel3DLoaderAction(
+            self.owner,
+            action
+        ).run(context)

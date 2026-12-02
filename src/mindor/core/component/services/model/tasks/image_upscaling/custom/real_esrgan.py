@@ -22,11 +22,12 @@ class RealEsrganImageUpscalingTaskAction(ImageUpscalingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: RealEsrganImageUpscalingModelActionConfig,
         model: RealESRGAN,
         device: Optional[torch.device]
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: RealESRGAN = model
 
@@ -120,4 +121,9 @@ class RealEsrganImageUpscalingTaskDriver(ModelTaskDriver):
         return model, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await RealEsrganImageUpscalingTaskAction(action, self.model, self.device).run(context)
+        return await RealEsrganImageUpscalingTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

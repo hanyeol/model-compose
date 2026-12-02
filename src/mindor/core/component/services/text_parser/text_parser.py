@@ -512,4 +512,7 @@ class TextParserComponent(ComponentService):
         super().__init__(id, config, global_configs, daemon)
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await TextParserAction(action).run(context)
+        return await TextParserAction(
+            self,
+            action
+        ).run(context)

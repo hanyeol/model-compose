@@ -33,12 +33,13 @@ class LatentSyncLipSyncTaskAction(LipSyncTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: LatentSyncLipSyncModelActionConfig,
         pipeline: Any,
         unet_config: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.unet_config: Any = unet_config
@@ -263,4 +264,10 @@ class LatentSyncLipSyncTaskDriver(ModelTaskDriver):
         return pipeline, unet_config, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await LatentSyncLipSyncTaskAction(action, self.pipeline, self.unet_config, self.device).run(context)
+        return await LatentSyncLipSyncTaskAction(
+            self.owner,
+            action,
+            self.pipeline,
+            self.unet_config,
+            self.device
+        ).run(context)

@@ -19,6 +19,7 @@ from threading import Thread
 import asyncio
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, PreTrainedTokenizer, ProcessorMixin, GenerationMixin, StoppingCriteriaList
     from torch import Tensor
     import torch
@@ -31,12 +32,13 @@ class HuggingfaceImageToTextTaskAction(ImageToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceImageToTextModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Union[PreTrainedModel, GenerationMixin] = model
         self.processor: Union[ProcessorMixin, WithTokenizer] = processor
@@ -275,4 +277,10 @@ class HuggingfaceImageToTextTaskDriver(HuggingfaceMultimodalModelTaskDriver):
         raise ValueError(f"Unknown architecture: {self.config.architecture}")
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceImageToTextTaskAction(action, self.model, self.processor, self.device).run(context)
+        return await HuggingfaceImageToTextTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.processor,
+            self.device
+        ).run(context)

@@ -35,13 +35,14 @@ class MdxNetMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MdxNetMusicSourceSeparationModelActionConfig,
         session: ort.InferenceSession,
     ):
         # mdx_net runs entirely on numpy + onnxruntime, so the torch-typed
         # `device` slot that base `MusicSourceSeparationTaskAction` carries
         # for its demucs/mdx23c/roformer siblings stays `None` here.
-        super().__init__(config, device=None)
+        super().__init__(owner, config, device=None)
 
         self.session: ort.InferenceSession = session
 
@@ -265,4 +266,8 @@ class MdxNetMusicSourceSeparationTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await MdxNetMusicSourceSeparationTaskAction(action, self.session).run(context)
+        return await MdxNetMusicSourceSeparationTaskAction(
+            self.owner,
+            action,
+            self.session
+        ).run(context)

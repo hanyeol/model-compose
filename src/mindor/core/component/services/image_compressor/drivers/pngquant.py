@@ -59,4 +59,7 @@ class PngquantImageCompressorDriver(ImageCompressorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: ImageCompressorActionConfig, context: ComponentActionContext) -> Any:
-        return await PngquantImageCompressorAction(action).run(context)
+        return await PngquantImageCompressorAction(
+            self.owner,
+            action
+        ).run(context)

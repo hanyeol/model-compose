@@ -13,8 +13,8 @@ import asyncio, time
 class MemoryKeyValueStoreAction(KeyValueStoreAction):
     config: MemoryKeyValueStoreActionConfig
 
-    def __init__(self, config: MemoryKeyValueStoreActionConfig, store: Dict[str, Tuple[Any, Optional[float]]], lock: asyncio.Lock):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: MemoryKeyValueStoreActionConfig, store: Dict[str, Tuple[Any, Optional[float]]], lock: asyncio.Lock):
+        super().__init__(owner, config)
 
         self.store: Dict[str, Tuple[Any, Optional[float]]] = store
         self.lock: asyncio.Lock = lock
@@ -118,4 +118,9 @@ class MemoryKeyValueStoreDriver(KeyValueStoreDriver):
         self.store.clear()
 
     async def _run(self, action: KeyValueStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await MemoryKeyValueStoreAction(action, self.store, self.lock).run(context)
+        return await MemoryKeyValueStoreAction(
+            self.owner,
+            action,
+            self.store,
+            self.lock
+        ).run(context)

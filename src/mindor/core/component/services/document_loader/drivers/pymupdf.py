@@ -195,4 +195,7 @@ class PymupdfDocumentLoaderDriver(DocumentLoaderDriver):
         return [ "pymupdf" ]
 
     async def _run(self, action: DocumentLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await PymupdfDocumentLoaderAction(action).run(context)
+        return await PymupdfDocumentLoaderAction(
+            self.owner,
+            action
+        ).run(context)

@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 class InsightfaceFaceEmbeddingTaskAction(FaceEmbeddingTaskAction):
     config: InsightfaceFaceEmbeddingModelActionConfig
 
-    def __init__(self, config: InsightfaceFaceEmbeddingModelActionConfig, model: FaceAnalysis, ctx_id: int):
-        super().__init__(config, None)
+    def __init__(self, owner: ComponentService, config: InsightfaceFaceEmbeddingModelActionConfig, model: FaceAnalysis, ctx_id: int):
+        super().__init__(owner, config, None)
 
         self.model: FaceAnalysis = model
         self.ctx_id: int = ctx_id
@@ -256,4 +256,9 @@ class InsightfaceFaceEmbeddingTaskDriver(ModelTaskDriver):
         os.symlink(target, link_path, target_is_directory=True)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await InsightfaceFaceEmbeddingTaskAction(action, self.model, self.ctx_id).run(context)
+        return await InsightfaceFaceEmbeddingTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.ctx_id
+        ).run(context)

@@ -334,4 +334,7 @@ class FFmpegRtmpPublisherDriver(RtmpPublisherDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: RtmpPublisherActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegRtmpPublisherAction(action).run(context)
+        return await FFmpegRtmpPublisherAction(
+            self.owner,
+            action
+        ).run(context)

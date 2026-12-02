@@ -12,11 +12,19 @@ from .....action.base import ComponentAction
 from ...base import ModelTokenizerTaskType, ModelTokenizerDriverType, register_model_tokenizer_task_driver
 from ...base import HuggingfaceModelTokenizerTaskDriver, ComponentActionContext
 
+if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
+
 class HuggingfaceTextModelTokenizerTaskAction(ComponentAction):
     config: ModelTokenizerActionConfig
 
-    def __init__(self, config: ModelTokenizerActionConfig, tokenizer: Any):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: ModelTokenizerActionConfig,
+        tokenizer: Any
+    ):
+        super().__init__(owner, config)
 
         self.tokenizer = tokenizer
 
@@ -156,4 +164,8 @@ class HuggingfaceTextModelTokenizerTaskAction(ComponentAction):
 @register_model_tokenizer_task_driver(ModelTokenizerTaskType.TEXT, ModelTokenizerDriverType.HUGGINGFACE)
 class HuggingfaceTextModelTokenizerTaskDriver(HuggingfaceModelTokenizerTaskDriver):
     async def run(self, action: ModelTokenizerActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceTextModelTokenizerTaskAction(action, self.tokenizer).run(context)
+        return await HuggingfaceTextModelTokenizerTaskAction(
+            self.owner,
+            action,
+            self.tokenizer
+        ).run(context)

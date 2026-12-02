@@ -328,7 +328,11 @@ class MilvusVectorStoreDriver(VectorStoreDriver):
             self.client = None
 
     async def _run(self, action: VectorStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await MilvusVectorStoreAction(action, self.client).run(context)
+        return await MilvusVectorStoreAction(
+            self.owner,
+            action,
+            self.client
+        ).run(context)
 
     def _resolve_connection_params(self) -> Dict[str, Any]:
         if self.config.endpoint:

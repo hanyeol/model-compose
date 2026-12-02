@@ -13,6 +13,7 @@ from ..common import VideoToVideoTaskAction
 import asyncio
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from diffusers import DiffusionPipeline
     import torch
 
@@ -24,11 +25,12 @@ class HuggingfaceVideoToVideoTaskAction(VideoToVideoTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceVideoToVideoModelActionConfig,
         pipeline: DiffusionPipeline,
         device: Optional[torch.device],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: DiffusionPipeline = pipeline
         self.device: Optional[torch.device] = device

@@ -10,11 +10,19 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 
+if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
+
 class TextClassificationTaskAction(ModelTaskComponentAction):
     config: TextClassificationModelActionConfig
 
-    def __init__(self, config: TextClassificationModelActionConfig, labels: Optional[List[str]]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: TextClassificationModelActionConfig,
+        labels: Optional[List[str]]
+    ):
+        super().__init__(owner, config)
 
         self.labels: Optional[List[str]] = labels
 

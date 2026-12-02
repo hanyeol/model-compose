@@ -420,4 +420,7 @@ class TextSplitterComponent(ComponentService):
         super().__init__(id, config, global_configs, daemon)
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await TextSplitterAction(action).run(context)
+        return await TextSplitterAction(
+            self,
+            action
+        ).run(context)

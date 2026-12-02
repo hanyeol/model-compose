@@ -32,13 +32,14 @@ class VibeVoiceSpeechToTextTaskAction(SpeechToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: VibeVoiceSpeechToTextModelActionConfig,
         model: Any,
         processor: Any,
         streaming_info: Optional[Dict[str, float]],
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: Any = model
         self.processor: Any = processor
@@ -395,6 +396,7 @@ class VibeVoiceSpeechToTextTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await VibeVoiceSpeechToTextTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

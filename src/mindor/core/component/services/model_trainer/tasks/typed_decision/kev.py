@@ -100,4 +100,9 @@ class KevTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
             )
 
     async def _run(self, action: TypedDecisionModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await KevTypedDecisionModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await KevTypedDecisionModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

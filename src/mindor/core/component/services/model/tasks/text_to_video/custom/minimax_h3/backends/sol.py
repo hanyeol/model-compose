@@ -274,7 +274,12 @@ class MinimaxH3SolTextToVideoTaskDriver(MinimaxH3TextToVideoBaseDriver):
         return chosen
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await MinimaxH3SolTextToVideoTaskAction(action, self.pipeline, self.sol_attn_processor).run(context)
+        return await MinimaxH3SolTextToVideoTaskAction(
+            self.owner,
+            action,
+            self.pipeline,
+            self.sol_attn_processor
+        ).run(context)
 
 class MinimaxH3SolTextToVideoTaskAction(MinimaxH3TextToVideoTaskAction):
     config: MinimaxH3TextToVideoModelActionConfig
@@ -284,11 +289,12 @@ class MinimaxH3SolTextToVideoTaskAction(MinimaxH3TextToVideoTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MinimaxH3TextToVideoModelActionConfig,
         pipeline: Any,
         sol_attn_processor: SolAttnMinimaxH3Processor,
     ):
-        super().__init__(config, pipeline)
+        super().__init__(owner, config, pipeline)
 
         self.sol_attn_processor: SolAttnMinimaxH3Processor = sol_attn_processor
 

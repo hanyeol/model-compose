@@ -12,13 +12,19 @@ from ...base import ComponentActionContext, ModelTaskComponentAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class DepthEstimationTaskAction(ModelTaskComponentAction):
     config: DepthEstimationModelActionConfig
 
-    def __init__(self, config: DepthEstimationModelActionConfig, device: Optional[torch.device]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: DepthEstimationModelActionConfig,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
 

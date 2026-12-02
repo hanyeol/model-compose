@@ -25,11 +25,12 @@ class AgentSkillStoreAction(ComponentAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AgentSkillStoreActionConfig,
         repository_component: ComponentService,
         repository_actions: AgentSkillRepositoryActions,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.repository_component: ComponentService = repository_component
         self.repository_actions: AgentSkillRepositoryActions = repository_actions
@@ -172,6 +173,7 @@ class AgentSkillStoreComponent(ComponentService):
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
         return await AgentSkillStoreAction(
+            self,
             action,
             self._repository_component,
             self.config.repository.actions

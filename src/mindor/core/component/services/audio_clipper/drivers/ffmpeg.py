@@ -348,4 +348,7 @@ class FFmpegAudioClipperDriver(AudioClipperDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: AudioClipperActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegAudioClipperAction(action).run(context)
+        return await FFmpegAudioClipperAction(
+            self.owner,
+            action
+        ).run(context)

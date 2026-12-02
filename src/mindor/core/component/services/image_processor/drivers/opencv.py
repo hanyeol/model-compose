@@ -64,4 +64,7 @@ class OpenCvImageProcessorDriver(ImageProcessorDriver):
         return [ "opencv-python", "numpy" ]
 
     async def _run(self, action: ImageProcessorActionConfig, context: ComponentActionContext) -> Any:
-        return await OpenCvImageProcessorAction(action).run(context)
+        return await OpenCvImageProcessorAction(
+            self.owner,
+            action
+        ).run(context)

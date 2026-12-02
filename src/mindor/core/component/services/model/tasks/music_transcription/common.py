@@ -13,6 +13,7 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class MusicTranscriptNotes(AtomicList):
@@ -22,8 +23,13 @@ class MusicTranscriptNotes(AtomicList):
 class MusicTranscriptionTaskAction(ModelTaskComponentAction):
     config: CommonMusicTranscriptionModelActionConfig
 
-    def __init__(self, config: CommonMusicTranscriptionModelActionConfig, device: Optional[torch.device]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonMusicTranscriptionModelActionConfig,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
 

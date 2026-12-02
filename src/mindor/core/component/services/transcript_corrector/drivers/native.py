@@ -373,7 +373,10 @@ class NativeTranscriptCorrectorDriver(TranscriptCorrectorDriver):
         return [ "rapidfuzz", "regex" ]
 
     async def _run(self, action: TranscriptCorrectorActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeTranscriptCorrectorAction(action).run(context)
+        return await NativeTranscriptCorrectorAction(
+            self.owner,
+            action
+        ).run(context)
 
 class NativeTranscriptCorrectorAction(TranscriptCorrectorAction):
     async def _create_corrector(

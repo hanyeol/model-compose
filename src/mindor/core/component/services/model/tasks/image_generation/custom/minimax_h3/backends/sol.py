@@ -304,12 +304,13 @@ class MinimaxH3SolImageGenerationGenerateAction(MinimaxH3ImageGenerationGenerate
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Any,
         pipeline: Any,
         device: Optional[torch.device],
         sol_attn_processor: SolAttnMinimaxH3ImageProcessor,
     ):
-        super().__init__(config, pipeline, device)
+        super().__init__(owner, config, pipeline, device)
 
         self.sol_attn_processor: SolAttnMinimaxH3ImageProcessor = sol_attn_processor
 
@@ -364,12 +365,13 @@ class MinimaxH3SolImageGenerationEditAction(MinimaxH3ImageGenerationEditAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Any,
         pipeline: Any,
         device: Optional[torch.device],
         sol_attn_processor: SolAttnMinimaxH3ImageProcessor,
     ):
-        super().__init__(config, pipeline, device)
+        super().__init__(owner, config, pipeline, device)
 
         self.sol_attn_processor: SolAttnMinimaxH3ImageProcessor = sol_attn_processor
 

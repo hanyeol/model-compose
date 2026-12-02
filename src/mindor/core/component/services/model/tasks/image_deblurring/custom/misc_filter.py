@@ -30,11 +30,12 @@ class MiscFilterImageDeblurringTaskAction(ImageDeblurringTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MiscFilterImageDeblurringModelActionConfig,
         model: "torch.nn.Module",
         device: Optional["torch.device"],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: "torch.nn.Module" = model
 
@@ -156,4 +157,9 @@ class MiscFilterImageDeblurringTaskDriver(ModelTaskDriver):
         return path
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await MiscFilterImageDeblurringTaskAction(action, self.model, self.device).run(context)
+        return await MiscFilterImageDeblurringTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

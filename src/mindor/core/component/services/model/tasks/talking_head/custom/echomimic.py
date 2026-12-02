@@ -49,12 +49,13 @@ class EchoMimicTalkingHeadTaskAction(TalkingHeadTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: EchoMimicTalkingHeadModelActionConfig,
         pipeline: Any,
         preset: EchoMimicPreset,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.preset: EchoMimicPreset = preset
@@ -387,6 +388,7 @@ class EchoMimicTalkingHeadTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await EchoMimicTalkingHeadTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.config.preset,

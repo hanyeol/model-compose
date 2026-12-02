@@ -31,11 +31,12 @@ class CrisperWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: CrisperWhisperSpeechToTextModelActionConfig,
         model: CrisperWhisperModel,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: CrisperWhisperModel = model
 
@@ -337,4 +338,9 @@ class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         return hasattr(Whisper, "generate_greedy_with_attention")
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await CrisperWhisperSpeechToTextTaskAction(action, self.model, self.device).run(context)
+        return await CrisperWhisperSpeechToTextTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

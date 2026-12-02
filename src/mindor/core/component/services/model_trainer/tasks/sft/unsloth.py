@@ -128,4 +128,9 @@ class UnslothSftTrainerTaskDriver(UnslothModelTrainerTaskDriver):
         ]
 
     async def _run(self, action: SftModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await UnslothSftModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await UnslothSftModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

@@ -12,13 +12,19 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class SpeakerDiarizationTaskAction(ModelTaskComponentAction):
     config: SpeakerDiarizationModelActionConfig
 
-    def __init__(self, config: SpeakerDiarizationModelActionConfig, device: Optional[torch.device]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: SpeakerDiarizationModelActionConfig,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
 

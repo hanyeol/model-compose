@@ -31,13 +31,14 @@ class BasicPitchMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: BasicPitchMusicTranscriptionModelActionConfig,
         model_path: str,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model_path: str = model_path
 
@@ -244,6 +245,7 @@ class BasicPitchMusicTranscriptionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await BasicPitchMusicTranscriptionTaskAction(
+            self.owner,
             action,
             self.model_path,
             self.device,

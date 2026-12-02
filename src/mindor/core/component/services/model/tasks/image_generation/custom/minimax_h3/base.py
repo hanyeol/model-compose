@@ -63,11 +63,12 @@ class MinimaxH3ImageGenerationTaskAction(ImageGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MinimaxH3ImageGenerationModelActionConfig,
         pipeline: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.pipeline: Any = pipeline
 

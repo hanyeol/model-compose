@@ -29,7 +29,11 @@ class WebBrowserDriver(ComponentDriver):
         session = await self._acquire_session(action, context)
         timeout = self.config.timeout
 
-        return await WebBrowserAction(action, timeout).run(context, session)
+        return await WebBrowserAction(
+            self.owner,
+            action,
+            timeout
+        ).run(context, session)
 
     async def _stop(self) -> None:
         async with self._sessions_lock:

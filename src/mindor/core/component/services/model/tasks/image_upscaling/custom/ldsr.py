@@ -10,6 +10,7 @@ from ..common import ImageUpscalingTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from diffusers import DiffusionPipeline, LDMSuperResolutionPipeline
     import torch
 
@@ -18,11 +19,12 @@ class LdsrImageUpscalingTaskAction(ImageUpscalingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: LdsrImageUpscalingModelActionConfig,
         pipeline: LDMSuperResolutionPipeline,
         device: Optional[torch.device]
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.pipeline: LDMSuperResolutionPipeline = pipeline
 
@@ -89,4 +91,9 @@ class LdsrImageUpscalingTaskDriver(HuggingfaceDiffusionPipelineTaskDriver[None])
         return torch.float16
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await LdsrImageUpscalingTaskAction(action, self.pipelines[None], self.device).run(context)
+        return await LdsrImageUpscalingTaskAction(
+            self.owner,
+            action,
+            self.pipelines[None],
+            self.device
+        ).run(context)

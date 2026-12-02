@@ -30,11 +30,12 @@ class LineartImageEdgeDetectionTaskAction(ImageEdgeDetectionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: LineartImageEdgeDetectionModelActionConfig,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: Any = model
 
@@ -202,4 +203,9 @@ class LineartImageEdgeDetectionTaskDriver(ModelTaskDriver):
         return Generator()
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await LineartImageEdgeDetectionTaskAction(action, self.model, self.device).run(context)
+        return await LineartImageEdgeDetectionTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

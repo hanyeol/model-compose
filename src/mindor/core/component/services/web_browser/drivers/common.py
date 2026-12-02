@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any
 from collections.abc import AsyncIterator
@@ -12,6 +13,9 @@ from PIL import Image as PILImage
 from ....action.base import ComponentAction
 from ....action.media import VideoAudioEncodingResolver
 from ..base import ComponentActionContext
+
+if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
 
 class WebBrowserCookie(AtomicDict):
     def __log__(self) -> str:
@@ -129,8 +133,13 @@ class WebBrowserSession(ABC):
 class WebBrowserAction(ComponentAction):
     config: WebBrowserActionConfig
 
-    def __init__(self, config: WebBrowserActionConfig, timeout: Optional[str]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: WebBrowserActionConfig,
+        timeout: Optional[str]
+    ):
+        super().__init__(owner, config)
 
         self.timeout = timeout
 

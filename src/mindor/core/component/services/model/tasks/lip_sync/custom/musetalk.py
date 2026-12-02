@@ -51,12 +51,13 @@ class MuseTalkLipSyncTaskAction(LipSyncTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MuseTalkLipSyncModelActionConfig,
         pipeline: Any,
         preset: MuseTalkPreset,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.preset: MuseTalkPreset = preset
@@ -470,4 +471,10 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
             await download_to_file(_RESNET18_URL, model_dir)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await MuseTalkLipSyncTaskAction(action, self.pipeline, self.config.preset, self.device).run(context)
+        return await MuseTalkLipSyncTaskAction(
+            self.owner,
+            action,
+            self.pipeline,
+            self.config.preset,
+            self.device
+        ).run(context)

@@ -12,6 +12,7 @@ from .common import TextGenerationTaskAction
 import asyncio, ulid
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from sglang import Engine
 
 _STREAM_QUEUE_SIZE = 32
@@ -21,10 +22,11 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceTextGenerationModelActionConfig,
         engine: Engine,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.engine: Engine = engine
 
@@ -227,4 +229,8 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.SGLANG)
 class SglangTextGenerationTaskDriver(SglangModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await SglangTextGenerationTaskAction(action, self.engine).run(context)
+        return await SglangTextGenerationTaskAction(
+            self.owner,
+            action,
+            self.engine
+        ).run(context)

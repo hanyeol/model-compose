@@ -16,6 +16,7 @@ from ..base import HuggingfaceVideoToVideoTaskAction, HuggingfaceVideoToVideoBas
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from diffusers import DiffusionPipeline
     import torch
 
@@ -24,13 +25,14 @@ class AnimateDiffHuggingfaceVideoToVideoTaskAction(HuggingfaceVideoToVideoTaskAc
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AnimateDiffHuggingfaceVideoToVideoModelActionConfig,
         pipeline: DiffusionPipeline,
         device: Optional[torch.device],
         ip_adapter_count: int = 0,
         controlnet_count: int = 0,
     ):
-        super().__init__(config, pipeline, device)
+        super().__init__(owner, config, pipeline, device)
 
         self.ip_adapter_count: int = ip_adapter_count
         self.controlnet_count: int = controlnet_count
@@ -491,6 +493,7 @@ class AnimateDiffHuggingfaceVideoToVideoTaskDriver(HuggingfaceVideoToVideoBaseDr
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await AnimateDiffHuggingfaceVideoToVideoTaskAction(
+            self.owner,
             action,
             self.pipelines.get(None),
             self.device,

@@ -11,6 +11,7 @@ from ..base import HuggingfaceTextEmbeddingTaskAction
 from ...common import TextEmbedding
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from sentence_transformers import SentenceTransformer
     import torch
 
@@ -19,11 +20,12 @@ class SbertHuggingfaceTextEmbeddingTaskAction(HuggingfaceTextEmbeddingTaskAction
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
         model: SentenceTransformer,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: SentenceTransformer = model
 
@@ -88,6 +90,7 @@ class SbertHuggingfaceTextEmbeddingTaskDriver(HuggingfaceLanguageModelTaskDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await SbertHuggingfaceTextEmbeddingTaskAction(
+            self.owner,
             action,
             self.model,
             self.device,

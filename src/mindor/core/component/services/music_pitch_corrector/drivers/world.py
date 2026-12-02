@@ -19,11 +19,12 @@ class WorldMusicPitchCorrectorAction(MusicPitchCorrectorAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MusicPitchCorrectorActionConfig,
         frame_period: float,
         f0_estimator: str,
     ):
-        super().__init__(config, frame_period=frame_period)
+        super().__init__(owner, config, frame_period=frame_period)
 
         self.f0_estimator: str = f0_estimator
 
@@ -152,4 +153,9 @@ class WorldMusicPitchCorrectorDriver(MusicPitchCorrectorDriver):
         return [ "pyworld", "numpy", "soxr", "soundfile", "librosa" ]
 
     async def _run(self, action: MusicPitchCorrectorActionConfig, context: ComponentActionContext) -> Any:
-        return await WorldMusicPitchCorrectorAction(action, self.frame_period, self.f0_estimator).run(context)
+        return await WorldMusicPitchCorrectorAction(
+            self.owner,
+            action,
+            self.frame_period,
+            self.f0_estimator
+        ).run(context)

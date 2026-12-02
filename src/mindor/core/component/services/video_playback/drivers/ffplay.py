@@ -165,4 +165,7 @@ class FFplayVideoPlaybackDriver(VideoPlaybackDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoPlaybackActionConfig, context: ComponentActionContext) -> Any:
-        return await FFplayVideoPlaybackAction(action).run(context)
+        return await FFplayVideoPlaybackAction(
+            self.owner,
+            action
+        ).run(context)

@@ -14,6 +14,7 @@ from .common import ImageTextScore, ImageTextScoringTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     from torch import Tensor
     import torch
@@ -23,12 +24,13 @@ class HuggingfaceImageTextScoringTaskAction(ImageTextScoringTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: ImageTextScoringModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -193,6 +195,7 @@ class HuggingfaceImageTextScoringTaskDriver(HuggingfaceMultimodalModelTaskDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceImageTextScoringTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

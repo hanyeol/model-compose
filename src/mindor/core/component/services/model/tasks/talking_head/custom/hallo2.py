@@ -26,14 +26,15 @@ class Hallo2TalkingHeadTaskAction(TalkingHeadTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Hallo2TalkingHeadModelActionConfig,
         config_path: str,
         repo_root: str,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.repo_root: str = repo_root
         self.device: torch.device = device
@@ -238,6 +239,7 @@ class Hallo2TalkingHeadTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Hallo2TalkingHeadTaskAction(
+            self.owner,
             action,
             self.config_path,
             self.repo_root,

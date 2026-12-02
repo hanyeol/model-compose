@@ -13,6 +13,7 @@ from .common import TextGenerationTaskAction
 import asyncio
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from llama_cpp import Llama
 
 class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
@@ -20,10 +21,11 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceTextGenerationModelActionConfig,
         model: Llama,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Llama = model
 
@@ -134,4 +136,8 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.LLAMACPP)
 class LlamaCppTextGenerationTaskDriver(LlamaCppModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await LlamaCppTextGenerationTaskAction(action, self.model).run(context)
+        return await LlamaCppTextGenerationTaskAction(
+            self.owner,
+            action,
+            self.model
+        ).run(context)

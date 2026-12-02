@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     import aiosqlite
 
 class SQLiteSearchEngineAction(SearchEngineAction):
-    def __init__(self, config, database, meta_cache: Dict[str, Any], write_lock: asyncio.Lock):
-        super().__init__(config, database)
+    def __init__(self, owner: ComponentService, config, database, meta_cache: Dict[str, Any], write_lock: asyncio.Lock):
+        super().__init__(owner, config, database)
 
         self.meta_cache: Dict[str, Any] = meta_cache
         self.write_lock: asyncio.Lock = write_lock
@@ -296,4 +296,10 @@ class SQLiteSearchEngineDriver(SearchEngineDriver):
                     self.meta_cache.clear()
 
     async def _run(self, action: SearchEngineActionConfig, context: ComponentActionContext) -> Any:
-        return await SQLiteSearchEngineAction(action, self.database, self.meta_cache, self.write_lock).run(context)
+        return await SQLiteSearchEngineAction(
+            self.owner,
+            action,
+            self.database,
+            self.meta_cache,
+            self.write_lock
+        ).run(context)

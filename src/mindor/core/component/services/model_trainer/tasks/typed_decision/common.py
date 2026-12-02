@@ -9,13 +9,14 @@ from .....context import ComponentActionContext
 from ...base import ModelTrainerTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     pass
 
 class TypedDecisionModelTrainerTaskAction(ModelTrainerTaskAction):
     config: TypedDecisionModelTrainerActionConfig
 
-    def __init__(self, config: TypedDecisionModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
-        super().__init__(config, trainer_config, model_path)
+    def __init__(self, owner: ComponentService, config: TypedDecisionModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
+        super().__init__(owner, config, trainer_config, model_path)
 
     async def run(self, context: ComponentActionContext) -> Dict[str, Any]:
         dataset        = await context.render_variable(self.config.dataset)

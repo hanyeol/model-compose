@@ -424,4 +424,7 @@ class FFmpegVideoFrameExtractorDriver(VideoFrameExtractorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoFrameExtractorActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoFrameExtractorAction(action).run(context)
+        return await FFmpegVideoFrameExtractorAction(
+            self.owner,
+            action
+        ).run(context)

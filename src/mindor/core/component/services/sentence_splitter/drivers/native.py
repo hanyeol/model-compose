@@ -170,4 +170,7 @@ class NativeSentenceSplitterDriver(SentenceSplitterDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: SentenceSplitterActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeSentenceSplitterAction(action).run(context)
+        return await NativeSentenceSplitterAction(
+            self.owner,
+            action
+        ).run(context)

@@ -137,4 +137,9 @@ class NimbleTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
             )
 
     async def _run(self, action: TypedDecisionModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await NimbleTypedDecisionModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await NimbleTypedDecisionModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

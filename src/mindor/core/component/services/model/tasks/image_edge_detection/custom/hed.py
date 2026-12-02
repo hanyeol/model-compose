@@ -26,11 +26,12 @@ class HedImageEdgeDetectionTaskAction(ImageEdgeDetectionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HedImageEdgeDetectionModelActionConfig,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: Any = model
 
@@ -206,4 +207,9 @@ class HedImageEdgeDetectionTaskDriver(ModelTaskDriver):
         return ControlNetHED()
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HedImageEdgeDetectionTaskAction(action, self.model, self.device).run(context)
+        return await HedImageEdgeDetectionTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

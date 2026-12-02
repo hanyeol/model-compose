@@ -18,6 +18,7 @@ from ..base import ComponentActionContext
 import asyncio
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     HtmlResolver = Callable[[str], Awaitable[UrlResource]]
     SessionFactory = Callable[[], Awaitable[HtmlFrameRendererSession]]
 
@@ -196,11 +197,12 @@ class HtmlFrameRendererAction(ComponentAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HtmlFrameRendererActionConfig,
         html_resolver: HtmlResolver,
         session_factory: SessionFactory,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.html_resolver: HtmlResolver = html_resolver
         self.session_factory: SessionFactory = session_factory

@@ -404,4 +404,7 @@ class YtdlpMediaDownloaderDriver(MediaDownloaderDriver):
         return [ "yt-dlp" ]
 
     async def _run(self, action: MediaDownloaderActionConfig, context: ComponentActionContext) -> Any:
-        return await YtdlpMediaDownloaderAction(action).run(context)
+        return await YtdlpMediaDownloaderAction(
+            self.owner,
+            action
+        ).run(context)

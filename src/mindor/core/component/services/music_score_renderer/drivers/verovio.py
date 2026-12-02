@@ -209,4 +209,7 @@ class VerovioMusicScoreRendererDriver(MusicScoreRendererDriver):
         return [ "verovio", "svglib", "reportlab", "resvg-py" ]
 
     async def _run(self, action: MusicScoreRendererActionConfig, context: ComponentActionContext) -> Any:
-        return await VerovioMusicScoreRendererAction(action).run(context)
+        return await VerovioMusicScoreRendererAction(
+            self.owner,
+            action
+        ).run(context)

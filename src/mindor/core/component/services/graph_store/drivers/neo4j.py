@@ -139,8 +139,8 @@ class Neo4jQueryBuilder:
 class Neo4jGraphStoreAction(GraphStoreAction):
     config: GraphStoreActionConfig
 
-    def __init__(self, config: GraphStoreActionConfig, client: AsyncDriver, database: Optional[str]):
-        super().__init__(config, client)
+    def __init__(self, owner: ComponentService, config: GraphStoreActionConfig, client: AsyncDriver, database: Optional[str]):
+        super().__init__(owner, config, client)
 
         self.database: Optional[str] = database
 
@@ -321,7 +321,12 @@ class Neo4jGraphStoreDriver(GraphStoreDriver):
             self.client = None
 
     async def _run(self, action: GraphStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await Neo4jGraphStoreAction(action, self.client, self.config.database).run(context)
+        return await Neo4jGraphStoreAction(
+            self.owner,
+            action,
+            self.client,
+            self.config.database
+        ).run(context)
 
     def _create_client(self) -> AsyncDriver:
         from neo4j import AsyncGraphDatabase

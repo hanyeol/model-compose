@@ -13,13 +13,19 @@ from ...base import ComponentActionContext, ModelTaskComponentAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class ImageDeblurringTaskAction(ModelTaskComponentAction):
     config: ImageDeblurringModelActionConfig
 
-    def __init__(self, config: ImageDeblurringModelActionConfig, device: Optional[torch.device]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: ImageDeblurringModelActionConfig,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
 

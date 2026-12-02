@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
     config: InsightfaceFaceSwapModelActionConfig
 
-    def __init__(self, config: InsightfaceFaceSwapModelActionConfig, model: INSwapper, detector: FaceAnalysis, ctx_id: int):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: InsightfaceFaceSwapModelActionConfig, model: INSwapper, detector: FaceAnalysis, ctx_id: int):
+        super().__init__(owner, config)
 
         self.model: INSwapper = model
         self.detector: FaceAnalysis = detector
@@ -232,4 +232,10 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
         os.symlink(target, link_path, target_is_directory=True)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await InsightfaceFaceSwapTaskAction(action, self.model, self.detector, self.ctx_id).run(context)
+        return await InsightfaceFaceSwapTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.detector,
+            self.ctx_id
+        ).run(context)

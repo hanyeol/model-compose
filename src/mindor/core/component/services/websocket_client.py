@@ -13,8 +13,13 @@ import json
 class WebSocketClientAction(ComponentAction):
     config: WebSocketClientActionConfig
 
-    def __init__(self, config: WebSocketClientActionConfig, client: WebSocketClient):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: WebSocketClientActionConfig,
+        client: WebSocketClient
+    ):
+        super().__init__(owner, config)
 
         self.client: WebSocketClient = client
 
@@ -172,4 +177,8 @@ class WebSocketClientComponent(ComponentService):
             self.client = None
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await WebSocketClientAction(action, self.client).run(context)
+        return await WebSocketClientAction(
+            self,
+            action,
+            self.client
+        ).run(context)

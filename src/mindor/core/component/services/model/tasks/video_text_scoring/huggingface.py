@@ -15,6 +15,7 @@ from .common import VideoTextScoringTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     from torch import Tensor
     import torch
@@ -24,12 +25,13 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: VideoTextScoringModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -203,6 +205,7 @@ class HuggingfaceVideoTextScoringTaskDriver(HuggingfaceMultimodalModelTaskDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceVideoTextScoringTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

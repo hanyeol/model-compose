@@ -32,10 +32,11 @@ class VirtuosoNetMusicPerformanceModelRenderAction(MusicPerformanceTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: VirtuosoNetMusicPerformanceModelRenderActionConfig,
         inference_model: InferenceModel,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.inference_model: InferenceModel = inference_model
 

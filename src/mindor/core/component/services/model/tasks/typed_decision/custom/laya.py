@@ -19,12 +19,13 @@ class LayaTypedDecisionTaskAction(TypedDecisionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TypedDecisionModelActionConfig,
         agent: LayaAgent,
         max_seq_length: Optional[int],
         max_head_length: Optional[int],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.agent: LayaAgent = agent
         self.max_seq_length: Optional[int] = max_seq_length
@@ -170,6 +171,7 @@ class LayaTypedDecisionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await LayaTypedDecisionTaskAction(
+            self.owner,
             action,
             self.agent,
             self.config.max_seq_length,

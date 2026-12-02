@@ -123,6 +123,7 @@ class VoxtralHuggingfaceSpeechToTextTaskDriver(HuggingfaceSpeechToTextBaseDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await VoxtralHuggingfaceSpeechToTextTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

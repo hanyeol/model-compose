@@ -81,8 +81,8 @@ _RAPIDOCR_LANGUAGE_CODE_MAP: Dict[RapidOcrModel, Dict[str, Tuple[str, str]]] = {
 class RapidOcrImageToTextTaskAction(ImageToTextTaskAction):
     config: RapidOcrImageToTextModelActionConfig
 
-    def __init__(self, config: RapidOcrImageToTextModelActionConfig, engine: RapidOCR):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: RapidOcrImageToTextModelActionConfig, engine: RapidOCR):
+        super().__init__(owner, config)
 
         self.engine: RapidOCR = engine
 
@@ -207,7 +207,11 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await RapidOcrImageToTextTaskAction(action, self.engine).run(context)
+        return await RapidOcrImageToTextTaskAction(
+            self.owner,
+            action,
+            self.engine
+        ).run(context)
 
     def _build_engine_params(self, model: RapidOcrModel, providers: List[ProviderSpec], language: Optional[str]) -> Dict[str, Any]:
         from rapidocr.utils.typings import ModelType, OCRVersion

@@ -10,8 +10,13 @@ import importlib
 class ModelTokenizerAction(ComponentAction):
     config: ModelTokenizerActionConfig
 
-    def __init__(self, config: ModelTokenizerActionConfig, driver: ModelTokenizerTaskDriver):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: ModelTokenizerActionConfig,
+        driver: ModelTokenizerTaskDriver
+    ):
+        super().__init__(owner, config)
 
         self.driver: ModelTokenizerTaskDriver = driver
 
@@ -74,4 +79,8 @@ class ModelTokenizerComponent(ComponentService):
         await self.driver.stop()
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await ModelTokenizerAction(action, self.driver).run(context)
+        return await ModelTokenizerAction(
+            self,
+            action,
+            self.driver
+        ).run(context)

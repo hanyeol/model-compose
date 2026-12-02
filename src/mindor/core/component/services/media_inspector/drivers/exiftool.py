@@ -200,4 +200,7 @@ class ExiftoolMediaInspectorDriver(MediaInspectorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: MediaInspectorActionConfig, context: ComponentActionContext) -> Any:
-        return await ExiftoolMediaInspectorAction(action).run(context)
+        return await ExiftoolMediaInspectorAction(
+            self.owner,
+            action
+        ).run(context)

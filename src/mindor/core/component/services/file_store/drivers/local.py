@@ -21,8 +21,8 @@ _DEFAULT_STREAMING_CHUNK_SIZE = 8 * 1024  # 8KB — for streaming output, matchi
 class LocalFileStoreAction(FileStoreAction):
     config: LocalFileStoreActionConfig
 
-    def __init__(self, config: LocalFileStoreActionConfig, base_path: str):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: LocalFileStoreActionConfig, base_path: str):
+        super().__init__(owner, config)
 
         self.base_path: str = base_path  # absolute, normalized
 
@@ -269,4 +269,8 @@ class LocalFileStoreDriver(FileStoreDriver):
         await super()._start()
 
     async def _run(self, action: FileStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await LocalFileStoreAction(action, self.base_path).run(context)
+        return await LocalFileStoreAction(
+            self.owner,
+            action,
+            self.base_path
+        ).run(context)

@@ -29,4 +29,7 @@ class WorkflowComponent(ComponentService):
         super().__init__(id, config, global_configs, daemon)
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await WorkflowAction(action).run(context)
+        return await WorkflowAction(
+            self,
+            action
+        ).run(context)

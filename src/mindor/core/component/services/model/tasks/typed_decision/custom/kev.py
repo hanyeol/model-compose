@@ -17,13 +17,14 @@ class KevTypedDecisionTaskAction(TypedDecisionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TypedDecisionModelActionConfig,
         tokenizer: Any,
         model: Any,
         max_state_length: int,
         max_branch_length: int,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.tokenizer: Any = tokenizer
         self.model: Any = model
@@ -162,6 +163,7 @@ class KevTypedDecisionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await KevTypedDecisionTaskAction(
+            self.owner,
             action,
             self.tokenizer,
             self.model,

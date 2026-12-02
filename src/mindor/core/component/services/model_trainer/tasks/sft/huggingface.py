@@ -131,4 +131,9 @@ class HuggingfaceSftTrainerTaskDriver(HuggingfaceModelTrainerTaskDriver):
         ]
 
     async def _run(self, action: SftModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await HuggingfaceSftModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await HuggingfaceSftModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

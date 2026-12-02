@@ -15,6 +15,7 @@ from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from vllm import AsyncLLMEngine
     from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
@@ -23,6 +24,7 @@ class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceChatCompletionModelActionConfig,
         engine: AsyncLLMEngine,
         tokenizer: PreTrainedTokenizerBase,
@@ -32,7 +34,7 @@ class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
         reasoning_parser: Optional[ReasoningParserConfig] = None,
         stream_interval: int = 1,
     ):
-        super().__init__(config, engine, stream_interval)
+        super().__init__(owner, config, engine, stream_interval)
 
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
         self.tools: Optional[List[ModelTool]] = tools
@@ -96,6 +98,7 @@ class VllmChatCompletionTaskDriver(VllmModelTaskDriver):
         context: ComponentActionContext
     ) -> Any:
         return await VllmChatCompletionTaskAction(
+            self.owner,
             action,
             self.engine,
             self.tokenizer,

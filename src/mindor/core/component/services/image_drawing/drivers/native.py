@@ -339,4 +339,7 @@ class NativeImageDrawingDriver(ImageDrawingDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: ImageDrawingActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeImageDrawingAction(action).run(context)
+        return await NativeImageDrawingAction(
+            self.owner,
+            action
+        ).run(context)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any
 from collections.abc import AsyncIterator
@@ -10,11 +11,19 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 from PIL import Image as PILImage
 
+if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
+
 class FaceEmotionClassificationTaskAction(ModelTaskComponentAction):
     config: FaceEmotionClassificationModelActionConfig
 
-    def __init__(self, config: FaceEmotionClassificationModelActionConfig, labels: List[str]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: FaceEmotionClassificationModelActionConfig,
+        labels: List[str]
+    ):
+        super().__init__(owner, config)
 
         self.labels: List[str] = labels
 

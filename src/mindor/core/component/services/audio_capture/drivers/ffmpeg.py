@@ -308,4 +308,7 @@ class FFmpegAudioCaptureDriver(AudioCaptureDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: AudioCaptureActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegAudioCaptureAction(action).run(context)
+        return await FFmpegAudioCaptureAction(
+            self.owner,
+            action
+        ).run(context)

@@ -12,6 +12,7 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class AudioSourceSeparationTaskAction(ModelTaskComponentAction):
@@ -19,11 +20,12 @@ class AudioSourceSeparationTaskAction(ModelTaskComponentAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AudioSourceSeparationModelActionConfig,
         device: Optional[torch.device],
         precision: Optional[ModelPrecision] = None,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
         self.precision: Optional[ModelPrecision] = precision

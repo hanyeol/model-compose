@@ -14,8 +14,13 @@ import importlib
 class ModelAction(ComponentAction):
     config: ModelActionConfig
 
-    def __init__(self, config: ModelActionConfig, driver: ModelTaskDriver):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: ModelActionConfig,
+        driver: ModelTaskDriver
+    ):
+        super().__init__(owner, config)
 
         self.driver: ModelTaskDriver = driver
 
@@ -112,7 +117,11 @@ class ModelComponent(ComponentService):
         await self.driver.stop()
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await ModelAction(action, self.driver).run(context)
+        return await ModelAction(
+            self,
+            action,
+            self.driver
+        ).run(context)
 
     def _on_action_count_changed(self, count: int) -> None:
         if self._on_demand is None or self._stopping:

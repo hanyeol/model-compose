@@ -37,12 +37,13 @@ class AniGenImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AniGenImageTo3DModelActionConfig,
         pipeline: Any,
         model_path: str,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.model_path: str = model_path
@@ -302,6 +303,7 @@ class AniGenImageTo3DTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await AniGenImageTo3DTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.model_path,

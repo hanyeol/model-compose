@@ -28,11 +28,12 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: FasterWhisperSpeechToTextModelActionConfig,
         model: WhisperModel,
         device: Optional[torch.device]
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: WhisperModel = model
 
@@ -259,4 +260,9 @@ class FasterWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         return model, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await FasterWhisperSpeechToTextTaskAction(action, self.model, self.device).run(context)
+        return await FasterWhisperSpeechToTextTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

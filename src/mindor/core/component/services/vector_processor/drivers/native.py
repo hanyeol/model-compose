@@ -227,4 +227,7 @@ class NativeVectorProcessorDriver(VectorProcessorDriver):
         return [ "numpy" ]
 
     async def _run(self, action: VectorProcessorActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeVectorProcessorAction(action).run(context)
+        return await NativeVectorProcessorAction(
+            self.owner,
+            action
+        ).run(context)

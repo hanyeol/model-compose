@@ -89,4 +89,9 @@ class LayaTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
             )
 
     async def _run(self, action: TypedDecisionModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await LayaTypedDecisionModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await LayaTypedDecisionModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

@@ -1009,4 +1009,7 @@ class NativeVideoSceneTransitionClassifierDriver(VideoSceneTransitionClassifierD
         action: VideoSceneTransitionClassifierActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeVideoSceneTransitionClassifierAction(action).run(context)
+        return await NativeVideoSceneTransitionClassifierAction(
+            self.owner,
+            action
+        ).run(context)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import Union, Optional, Dict, List, Tuple, Any
 from collections.abc import AsyncIterator
@@ -13,11 +14,19 @@ from ..base import ComponentActionContext
 from ....action.base import ComponentAction
 import asyncio
 
+if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
+
 class VectorStoreAction(ComponentAction):
     config: VectorStoreActionConfig
 
-    def __init__(self, config: VectorStoreActionConfig, client: Any):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: VectorStoreActionConfig,
+        client: Any
+    ):
+        super().__init__(owner, config)
 
         self.client: Any = client
 

@@ -50,4 +50,7 @@ class FFmpegAudioFeatureExtractorDriver(AudioFeatureExtractorDriver):
         action: AudioFeatureExtractorActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await FFmpegAudioFeatureExtractorAction(action).run(context)
+        return await FFmpegAudioFeatureExtractorAction(
+            self.owner,
+            action
+        ).run(context)

@@ -339,4 +339,7 @@ class OpenCvImageAnalyzerDriver(ImageAnalyzerDriver):
         action: ImageAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await OpenCvImageAnalyzerAction(action).run(context)
+        return await OpenCvImageAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

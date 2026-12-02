@@ -13,6 +13,7 @@ from .common import VideoEmbedding, VideoEmbeddingTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     from torch import Tensor
     import torch
@@ -22,13 +23,14 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: VideoEmbeddingModelActionConfig,
         architecture: HuggingfaceVideoEmbeddingModelArchitecture,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.architecture: HuggingfaceVideoEmbeddingModelArchitecture = architecture
         self.model: PreTrainedModel = model
@@ -149,6 +151,7 @@ class HuggingfaceVideoEmbeddingTaskDriver(HuggingfaceMultimodalModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceVideoEmbeddingTaskAction(
+            self.owner,
             action,
             self.config.architecture,
             self.model,

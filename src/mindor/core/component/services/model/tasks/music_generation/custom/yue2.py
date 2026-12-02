@@ -32,8 +32,8 @@ _YUE2_SAMPLE_RATE = 48000
 class Yue2MusicGenerationTaskAction(MusicGenerationTaskAction):
     config: CommonYue2MusicGenerationModelActionConfig
 
-    def __init__(self, config: CommonYue2MusicGenerationModelActionConfig, pipeline: YuE2Pipeline):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: CommonYue2MusicGenerationModelActionConfig, pipeline: YuE2Pipeline):
+        super().__init__(owner, config)
 
         self.pipeline: YuE2Pipeline = pipeline
 
@@ -478,12 +478,24 @@ class Yue2MusicGenerationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MusicGenerationActionMethod.GENERATE:
-            return await Yue2MusicGenerationModelGenerateAction(action, self.pipeline).run(context)
+            return await Yue2MusicGenerationModelGenerateAction(
+                self.owner,
+                action,
+                self.pipeline
+            ).run(context)
 
         if action.method == MusicGenerationActionMethod.COVER:
-            return await Yue2MusicGenerationModelCoverAction(action, self.pipeline).run(context)
+            return await Yue2MusicGenerationModelCoverAction(
+                self.owner,
+                action,
+                self.pipeline
+            ).run(context)
 
         if action.method == MusicGenerationActionMethod.SCORE:
-            return await Yue2MusicGenerationModelScoreAction(action, self.pipeline).run(context)
+            return await Yue2MusicGenerationModelScoreAction(
+                self.owner,
+                action,
+                self.pipeline
+            ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

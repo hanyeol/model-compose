@@ -911,4 +911,7 @@ class FFmpegVideoMixerDriver(VideoMixerDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoMixerActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoMixerAction(action).run(context)
+        return await FFmpegVideoMixerAction(
+            self.owner,
+            action
+        ).run(context)

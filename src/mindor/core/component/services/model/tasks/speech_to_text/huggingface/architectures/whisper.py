@@ -228,6 +228,7 @@ class WhisperHuggingfaceSpeechToTextTaskDriver(HuggingfaceSpeechToTextBaseDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await WhisperHuggingfaceSpeechToTextTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

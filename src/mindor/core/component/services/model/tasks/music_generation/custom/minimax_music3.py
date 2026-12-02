@@ -26,8 +26,8 @@ if TYPE_CHECKING:
 class MinimaxMusic3MusicGenerationTaskAction(MusicGenerationTaskAction):
     config: CommonMinimaxMusic3MusicGenerationModelActionConfig
 
-    def __init__(self, config: CommonMinimaxMusic3MusicGenerationModelActionConfig, pipeline: MiniMaxMusic3ModularPipeline, device: torch.device, sampling_rate: int):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: CommonMinimaxMusic3MusicGenerationModelActionConfig, pipeline: MiniMaxMusic3ModularPipeline, device: torch.device, sampling_rate: int):
+        super().__init__(owner, config)
 
         self.pipeline: MiniMaxMusic3ModularPipeline = pipeline
         self.device: torch.device = device
@@ -171,6 +171,12 @@ class MinimaxMusic3MusicGenerationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MusicGenerationActionMethod.GENERATE:
-            return await MinimaxMusic3MusicGenerationModelGenerateAction(action, self.pipeline, self.pipeline.device, self.sampling_rate).run(context)
+            return await MinimaxMusic3MusicGenerationModelGenerateAction(
+                self.owner,
+                action,
+                self.pipeline,
+                self.pipeline.device,
+                self.sampling_rate
+            ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

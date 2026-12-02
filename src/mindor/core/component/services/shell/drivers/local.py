@@ -123,4 +123,9 @@ class LocalShellDriver(ShellDriver):
                 )
 
     async def _run(self, action: LocalShellActionConfig, context: ComponentActionContext) -> Any:
-        return await LocalShellAction(action, self.config.base_dir, self.config.env).run(context)
+        return await LocalShellAction(
+            self.owner,
+            action,
+            self.config.base_dir,
+            self.config.env
+        ).run(context)

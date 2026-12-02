@@ -15,6 +15,7 @@ from ..text_generation.huggingface import HuggingfaceTextGenerationTaskAction
 from .common import ChatToolBuilder, ChatChoicesBuilder, ToolCallParser, ReasoningParser
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, PreTrainedTokenizer
     import torch
 
@@ -30,6 +31,7 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceChatCompletionModelActionConfig,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
@@ -39,7 +41,7 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
         tool_call_parser: Optional[ToolCallParserConfig] = None,
         reasoning_parser: Optional[ReasoningParserConfig] = None,
     ):
-        super().__init__(config, model, tokenizer, device)
+        super().__init__(owner, config, model, tokenizer, device)
 
         self.tools: Optional[List[ModelTool]] = tools
         self.chat_template: Optional[str] = chat_template
@@ -96,12 +98,21 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
 class HuggingfaceChatCompletionTaskDriver(HuggingfaceLanguageModelTaskDriver):
     config: HuggingfaceChatCompletionModelComponentConfig
 
+    def _get_model_class(self) -> Type[PreTrainedModel]:
+        from transformers import AutoModelForCausalLM
+        return AutoModelForCausalLM
+
+    def _get_tokenizer_class(self) -> Type[PreTrainedTokenizer]:
+        from transformers import AutoTokenizer
+        return AutoTokenizer
+
     async def _run(
         self,
         action: ModelActionConfig,
         context: ComponentActionContext
     ) -> Any:
         return await HuggingfaceChatCompletionTaskAction(
+            self.owner,
             action,
             self.model,
             self.tokenizer,
@@ -111,11 +122,3 @@ class HuggingfaceChatCompletionTaskDriver(HuggingfaceLanguageModelTaskDriver):
             self.config.tool_call_parser,
             self.config.reasoning_parser,
         ).run(context)
-
-    def _get_model_class(self) -> Type[PreTrainedModel]:
-        from transformers import AutoModelForCausalLM
-        return AutoModelForCausalLM
-
-    def _get_tokenizer_class(self) -> Type[PreTrainedTokenizer]:
-        from transformers import AutoTokenizer
-        return AutoTokenizer

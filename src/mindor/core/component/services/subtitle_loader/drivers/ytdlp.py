@@ -240,4 +240,7 @@ class YtdlpSubtitleLoaderDriver(SubtitleLoaderDriver):
         return [ "yt-dlp", "pysubs2", "webvtt-py" ]
 
     async def _run(self, action: SubtitleLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await YtdlpSubtitleLoaderAction(action).run(context)
+        return await YtdlpSubtitleLoaderAction(
+            self.owner,
+            action
+        ).run(context)

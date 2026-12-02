@@ -244,4 +244,7 @@ class NativeVideoFrameAnalyzerDriver(VideoFrameAnalyzerDriver):
         action: VideoFrameAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeVideoFrameAnalyzerAction(action).run(context)
+        return await NativeVideoFrameAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

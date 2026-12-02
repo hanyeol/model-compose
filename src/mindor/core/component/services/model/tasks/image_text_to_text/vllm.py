@@ -14,6 +14,7 @@ from PIL import Image as PILImage
 import asyncio, ulid
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from vllm import AsyncLLMEngine, SamplingParams
     from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
@@ -24,11 +25,12 @@ class VllmImageTextToTextTaskAction(ImageTextToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: ImageTextToTextModelActionConfig,
         engine: AsyncLLMEngine,
         tokenizer: PreTrainedTokenizerBase,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.engine: AsyncLLMEngine = engine
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
@@ -227,4 +229,9 @@ class VllmImageTextToTextTaskAction(ImageTextToTextTaskAction):
 @register_model_task_driver(ModelTaskType.IMAGE_TEXT_TO_TEXT, ModelDriverType.VLLM)
 class VllmImageTextToTextTaskDriver(VllmModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await VllmImageTextToTextTaskAction(action, self.engine, self.tokenizer).run(context)
+        return await VllmImageTextToTextTaskAction(
+            self.owner,
+            action,
+            self.engine,
+            self.tokenizer
+        ).run(context)

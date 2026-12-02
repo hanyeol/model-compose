@@ -74,8 +74,13 @@ class HttpServerCallbackCompletion(HttpServerCompletion):
 class HttpServerAction(ComponentAction):
     config: HttpServerActionConfig
 
-    def __init__(self, config: HttpServerActionConfig, client: HttpClient):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: HttpServerActionConfig,
+        client: HttpClient
+    ):
+        super().__init__(owner, config)
 
         self.client: HttpClient = client
         self.completion: HttpServerCompletion = None
@@ -231,4 +236,8 @@ class HttpServerComponent(ComponentService):
             return False
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await HttpServerAction(action, self.client).run(context)
+        return await HttpServerAction(
+            self,
+            action,
+            self.client
+        ).run(context)

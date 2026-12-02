@@ -25,11 +25,12 @@ class HiDiffImageDeblurringTaskAction(ImageDeblurringTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HiDiffImageDeblurringModelActionConfig,
         model: "torch.nn.Module",
         device: Optional["torch.device"],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: "torch.nn.Module" = model
 
@@ -145,4 +146,9 @@ class HiDiffImageDeblurringTaskDriver(ModelTaskDriver):
         return model, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HiDiffImageDeblurringTaskAction(action, self.model, self.device).run(context)
+        return await HiDiffImageDeblurringTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

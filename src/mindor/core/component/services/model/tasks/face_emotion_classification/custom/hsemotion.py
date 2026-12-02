@@ -39,11 +39,12 @@ class HSEmotionFaceEmotionClassificationTaskAction(FaceEmotionClassificationTask
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HSEmotionFaceEmotionClassificationModelActionConfig,
         session: ort.InferenceSession,
         labels: List[str],
     ):
-        super().__init__(config, labels)
+        super().__init__(owner, config, labels)
 
         self.session: ort.InferenceSession = session
 
@@ -130,4 +131,9 @@ class HSEmotionFaceEmotionClassificationTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HSEmotionFaceEmotionClassificationTaskAction(action, self.session, self.labels).run(context)
+        return await HSEmotionFaceEmotionClassificationTaskAction(
+            self.owner,
+            action,
+            self.session,
+            self.labels
+        ).run(context)

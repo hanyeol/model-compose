@@ -23,8 +23,8 @@ _IMAGENET_STD  = (0.229, 0.224, 0.225)
 class Ben2ImageBackgroundRemovalTaskAction(ImageBackgroundRemovalTaskAction):
     config: Ben2ImageBackgroundRemovalModelActionConfig
 
-    def __init__(self, config: Ben2ImageBackgroundRemovalModelActionConfig, session: ort.InferenceSession):
-        super().__init__(config, device=None)
+    def __init__(self, owner: ComponentService, config: Ben2ImageBackgroundRemovalModelActionConfig, session: ort.InferenceSession):
+        super().__init__(owner, config, device=None)
 
         self.session: ort.InferenceSession = session
 
@@ -133,4 +133,8 @@ class Ben2ImageBackgroundRemovalTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await Ben2ImageBackgroundRemovalTaskAction(action, self.session).run(context)
+        return await Ben2ImageBackgroundRemovalTaskAction(
+            self.owner,
+            action,
+            self.session
+        ).run(context)

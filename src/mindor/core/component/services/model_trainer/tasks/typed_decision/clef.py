@@ -83,4 +83,9 @@ class ClefTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
             )
 
     async def _run(self, action: TypedDecisionModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await ClefTypedDecisionModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await ClefTypedDecisionModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

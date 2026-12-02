@@ -12,6 +12,7 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class VoiceSegmenter:
@@ -98,8 +99,13 @@ class VoiceSegmenter:
 class VoiceActivityDetectionTaskAction(ModelTaskComponentAction):
     config: VoiceActivityDetectionModelActionConfig
 
-    def __init__(self, config: VoiceActivityDetectionModelActionConfig, device: Optional[torch.device]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: VoiceActivityDetectionModelActionConfig,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
 

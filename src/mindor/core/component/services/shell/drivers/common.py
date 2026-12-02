@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any
 from collections.abc import AsyncIterable, AsyncIterator
@@ -12,16 +13,20 @@ from ..base import ComponentActionContext
 from ....action.base import ComponentAction
 import asyncio
 
+if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
+
 class ShellAction(ComponentAction):
     config: ShellActionConfig
 
     def __init__(
         self,
+        owner: ComponentService,
         config: ShellActionConfig,
         base_dir: Optional[str],
         env: Optional[Dict[str, str]],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.base_dir: Optional[str] = base_dir
         self.env: Optional[Dict[str, str]] = env

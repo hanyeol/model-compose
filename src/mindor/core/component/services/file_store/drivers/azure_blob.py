@@ -79,12 +79,13 @@ class AzureBlobFileStoreAction(FileStoreAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AzureBlobFileStoreActionConfig,
         container_client: ContainerClient,
         location: AzureBlobLocation,
         base_path: Optional[str] = None,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.container_client: ContainerClient = container_client
         self.location: AzureBlobLocation = location
@@ -367,7 +368,13 @@ class AzureBlobFileStoreDriver(FileStoreDriver):
                 self._service_client = None
 
     async def _run(self, action: FileStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await AzureBlobFileStoreAction(action, self.client, self.location, self.base_path).run(context)
+        return await AzureBlobFileStoreAction(
+            self.owner,
+            action,
+            self.client,
+            self.location,
+            self.base_path
+        ).run(context)
 
     def _create_service_client(self) -> BlobServiceClient:
         from azure.storage.blob.aio import BlobServiceClient

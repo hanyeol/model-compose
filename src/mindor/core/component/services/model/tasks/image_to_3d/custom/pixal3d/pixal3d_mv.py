@@ -18,6 +18,7 @@ from PIL import Image as PILImage
 import os, tempfile
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class Pixal3DMultiViewImageTo3DTaskAction(ImageTo3DTaskAction):
@@ -32,12 +33,13 @@ class Pixal3DMultiViewImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Pixal3DMultiViewImageTo3DModelActionConfig,
         pipeline: Any,
         pipeline_type: str,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.pipeline_type: str = pipeline_type
@@ -309,6 +311,7 @@ class Pixal3DMultiViewImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Pixal3DMultiViewImageTo3DTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.pipeline_type,

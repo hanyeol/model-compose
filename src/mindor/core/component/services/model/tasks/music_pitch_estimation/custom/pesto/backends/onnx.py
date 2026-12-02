@@ -92,6 +92,7 @@ class PestoOnnxMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: PestoMusicPitchEstimationModelActionConfig,
         session_pool: OnnxSessionPool,
         input_names: Tuple[str, str],
@@ -99,9 +100,9 @@ class PestoOnnxMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         component_config: PestoMusicPitchEstimationModelComponentConfig,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.session_pool: OnnxSessionPool = session_pool
         self.input_names: Tuple[str, str] = input_names
@@ -277,6 +278,7 @@ class PestoOnnxMusicPitchEstimationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await PestoOnnxMusicPitchEstimationTaskAction(
+            self.owner,
             action,
             self.session_pool,
             self.input_names,

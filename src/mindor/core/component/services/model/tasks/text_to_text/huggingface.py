@@ -16,6 +16,7 @@ from threading import Thread
 import asyncio
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, PreTrainedTokenizer, GenerationMixin
     from torch import Tensor
     import torch
@@ -25,12 +26,13 @@ class HuggingfaceTextToTextTaskAction(TextToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextToTextModelActionConfig,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Union[PreTrainedModel, GenerationMixin] = model
         self.tokenizer: PreTrainedTokenizer = tokenizer
@@ -188,6 +190,7 @@ class HuggingfaceTextToTextTaskDriver(HuggingfaceLanguageModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceTextToTextTaskAction(
+            self.owner,
             action,
             self.model,
             self.tokenizer,

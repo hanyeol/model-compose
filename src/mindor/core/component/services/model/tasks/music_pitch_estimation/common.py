@@ -13,6 +13,7 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import torch
 
 class PitchContour(AtomicList):
@@ -22,8 +23,13 @@ class PitchContour(AtomicList):
 class MusicPitchEstimationTaskAction(ModelTaskComponentAction):
     config: CommonMusicPitchEstimationModelActionConfig
 
-    def __init__(self, config: CommonMusicPitchEstimationModelActionConfig, device: Optional[torch.device]):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonMusicPitchEstimationModelActionConfig,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config)
 
         self.device: Optional[torch.device] = device
 

@@ -431,4 +431,7 @@ class FFmpegAudioAnalyzerDriver(AudioAnalyzerDriver):
         action: AudioAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await FFmpegAudioAnalyzerAction(action).run(context)
+        return await FFmpegAudioAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

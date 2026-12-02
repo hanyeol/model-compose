@@ -36,12 +36,13 @@ class YoloPoseTrackingTaskAction(PoseTrackingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: YoloPoseTrackingModelActionConfig,
         model: YOLO,
         device: Optional[torch.device],
         half_precision: bool = False,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: YOLO = model
         self.device: Optional[torch.device] = device
@@ -1048,6 +1049,7 @@ class YoloPoseTrackingTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await YoloPoseTrackingTaskAction(
+            self.owner,
             action,
             self.model,
             self.device,

@@ -35,11 +35,12 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: WorldMirrorImageTo3DModelActionConfig,
         pipeline: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -342,6 +343,7 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await WorldMirrorImageTo3DTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.device,

@@ -25,13 +25,14 @@ class BeatThisMusicBeatTrackingTaskAction(MusicBeatTrackingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: BeatThisMusicBeatTrackingModelActionConfig,
         tracker: File2Beats,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.tracker: File2Beats = tracker
 
@@ -163,6 +164,7 @@ class BeatThisMusicBeatTrackingTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await BeatThisMusicBeatTrackingTaskAction(
+            self.owner,
             action,
             self.tracker,
             self.device,

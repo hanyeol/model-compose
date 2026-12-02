@@ -1007,4 +1007,7 @@ class NativeAudioProcessorDriver(AudioProcessorDriver):
         ]
 
     async def _run(self, action: AudioProcessorActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeAudioProcessorAction(action).run(context)
+        return await NativeAudioProcessorAction(
+            self.owner,
+            action
+        ).run(context)

@@ -22,11 +22,12 @@ class SwinIRImageUpscalingTaskAction(ImageUpscalingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SwinIRImageUpscalingModelActionConfig,
         model: SwinIR,
         device: Optional[torch.device]
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: SwinIR = model
 
@@ -214,4 +215,9 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
         return params
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await SwinIRImageUpscalingTaskAction(action, self.model, self.device).run(context)
+        return await SwinIRImageUpscalingTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

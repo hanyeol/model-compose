@@ -23,12 +23,13 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: YoloObjectDetectionModelActionConfig,
         model: YOLO,
         device: Optional[torch.device],
         half_precision: bool = False,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: YOLO = model
         self.device: Optional[torch.device] = device
@@ -160,6 +161,7 @@ class YoloObjectDetectionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await YoloObjectDetectionTaskAction(
+            self.owner,
             action,
             self.model,
             self.device,

@@ -12,6 +12,7 @@ from .common import TextGenerationTaskAction
 import asyncio, ulid
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from vllm import AsyncLLMEngine, SamplingParams
 
 _STREAM_QUEUE_SIZE = 32
@@ -21,11 +22,12 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceTextGenerationModelActionConfig,
         engine: AsyncLLMEngine,
         stream_interval: int = 1,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.engine: AsyncLLMEngine = engine
         self.stream_interval: int = max(1, stream_interval)
@@ -271,6 +273,7 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
 class VllmTextGenerationTaskDriver(VllmModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await VllmTextGenerationTaskAction(
+            self.owner,
             action,
             self.engine,
             self.engine_args.stream_interval or 1,

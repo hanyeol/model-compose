@@ -29,11 +29,12 @@ class SampleidMusicEmbeddingTaskAction(MusicEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MusicEmbeddingModelActionConfig,
         model: SampleID,
         device: Optional[torch.device],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: SampleID = model
         self.device: Optional[torch.device] = device
@@ -145,6 +146,7 @@ class SampleidMusicEmbeddingTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await SampleidMusicEmbeddingTaskAction(
+            self.owner,
             action,
             self.model,
             self.device,

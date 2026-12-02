@@ -248,7 +248,11 @@ class QdrantVectorStoreDriver(VectorStoreDriver):
             self.client = None
 
     async def _run(self, action: VectorStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await QdrantVectorStoreAction(action, self.client).run(context)
+        return await QdrantVectorStoreAction(
+            self.owner,
+            action,
+            self.client
+        ).run(context)
 
     def _resolve_connection_params(self) -> Dict[str, Any]:
         params: Dict[str, Any] = {}

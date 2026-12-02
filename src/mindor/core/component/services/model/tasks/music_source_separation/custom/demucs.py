@@ -23,6 +23,7 @@ class DemucsMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: DemucsMusicSourceSeparationModelActionConfig,
         model: Any,
         sample_rate: int,
@@ -30,7 +31,7 @@ class DemucsMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(config, device, precision)
+        super().__init__(owner, config, device, precision)
 
         self.model: Any = model
         self.sample_rate: int = sample_rate
@@ -200,6 +201,7 @@ class DemucsMusicSourceSeparationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await DemucsMusicSourceSeparationTaskAction(
+            self.owner,
             action,
             self.model,
             self.sample_rate,

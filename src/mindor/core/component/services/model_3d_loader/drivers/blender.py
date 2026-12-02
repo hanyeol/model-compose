@@ -119,8 +119,8 @@ _BLENDER_SEARCH_PATHS: Dict[str, Tuple[str, ...]] = {
 class BlenderModel3DLoaderAction(Model3DLoaderAction):
     config: BlenderModel3DLoaderActionConfig
 
-    def __init__(self, config: BlenderModel3DLoaderActionConfig, binary: str, timeout: float):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: BlenderModel3DLoaderActionConfig, binary: str, timeout: float):
+        super().__init__(owner, config)
 
         self.binary: str = binary
         self.timeout: float = timeout
@@ -254,4 +254,9 @@ class BlenderModel3DLoaderDriver(Model3DLoaderDriver):
         )
 
     async def _run(self, action: Model3DLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await BlenderModel3DLoaderAction(action, self.binary, self.timeout).run(context)
+        return await BlenderModel3DLoaderAction(
+            self.owner,
+            action,
+            self.binary,
+            self.timeout
+        ).run(context)

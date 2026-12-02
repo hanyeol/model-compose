@@ -93,4 +93,7 @@ class LocalSubtitleLoaderDriver(SubtitleLoaderDriver):
         return [ "pysubs2", "webvtt-py" ]
 
     async def _run(self, action: SubtitleLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await LocalSubtitleLoaderAction(action).run(context)
+        return await LocalSubtitleLoaderAction(
+            self.owner,
+            action
+        ).run(context)

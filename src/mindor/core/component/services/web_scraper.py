@@ -24,12 +24,13 @@ class WebScraperAction(ComponentAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: WebScraperActionConfig,
         headers: Dict[str, str],
         cookies: Dict[str, str],
         timeout: Optional[str]
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.headers = headers
         self.cookies = cookies
@@ -432,4 +433,10 @@ class WebScraperComponent(ComponentService):
         if self._rate_limiter:
             await self._rate_limiter.acquire()
 
-        return await WebScraperAction(action, self.config.headers, self.config.cookies, self.config.timeout).run(context)
+        return await WebScraperAction(
+            self,
+            action,
+            self.config.headers,
+            self.config.cookies,
+            self.config.timeout
+        ).run(context)

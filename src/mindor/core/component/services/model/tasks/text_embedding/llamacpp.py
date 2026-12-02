@@ -10,6 +10,7 @@ from ...base import LlamaCppModelTaskDriver, ComponentActionContext
 from .common import TextEmbedding, TextEmbeddingTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from llama_cpp import Llama
 
 class LlamaCppTextEmbeddingTaskAction(TextEmbeddingTaskAction):
@@ -17,10 +18,11 @@ class LlamaCppTextEmbeddingTaskAction(TextEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
         model: Llama,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Llama = model
 
@@ -73,4 +75,8 @@ class LlamaCppTextEmbeddingTaskDriver(LlamaCppModelTaskDriver):
         self.model = await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await LlamaCppTextEmbeddingTaskAction(action, self.model).run(context)
+        return await LlamaCppTextEmbeddingTaskAction(
+            self.owner,
+            action,
+            self.model
+        ).run(context)

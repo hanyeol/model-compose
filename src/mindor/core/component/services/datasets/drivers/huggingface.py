@@ -122,4 +122,7 @@ class HuggingfaceDatasetsDriver(DatasetsDriver):
         return [ "datasets" ]
 
     async def _run(self, action: DatasetsActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceDatasetsAction(action).run(context)
+        return await HuggingfaceDatasetsAction(
+            self.owner,
+            action
+        ).run(context)

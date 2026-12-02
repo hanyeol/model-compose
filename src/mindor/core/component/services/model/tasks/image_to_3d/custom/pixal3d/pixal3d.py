@@ -24,13 +24,14 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Pixal3DImageTo3DModelActionConfig,
         pipeline: Any,
         moge_model: Any,
         pipeline_type: str,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.moge_model: Any = moge_model
@@ -286,6 +287,7 @@ class Pixal3DImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Pixal3DImageTo3DTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.moge_model,

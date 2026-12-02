@@ -15,6 +15,7 @@ import asyncio
 import inspect
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from diffusers import DiffusionPipeline
     import torch
 
@@ -28,12 +29,13 @@ class HuggingfaceImageGenerationTaskAction(ImageGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceImageGenerationModelActionConfig,
         pipeline: DiffusionPipeline,
         device: Optional[torch.device],
         controlnet_count: int = 0,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.pipeline: DiffusionPipeline = pipeline
         self.controlnet_count: int = controlnet_count

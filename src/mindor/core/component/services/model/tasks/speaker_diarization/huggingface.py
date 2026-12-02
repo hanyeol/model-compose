@@ -15,6 +15,7 @@ from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import SpeakerDiarizationTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     import numpy as np
     import torch
@@ -24,12 +25,13 @@ class HuggingfaceSpeakerDiarizationTaskAction(SpeakerDiarizationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceSpeakerDiarizationModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -177,4 +179,10 @@ class HuggingfaceSpeakerDiarizationTaskDriver(HuggingfaceMultimodalModelTaskDriv
         return params
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceSpeakerDiarizationTaskAction(action, self.model, self.processor, self.device).run(context)
+        return await HuggingfaceSpeakerDiarizationTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.processor,
+            self.device
+        ).run(context)

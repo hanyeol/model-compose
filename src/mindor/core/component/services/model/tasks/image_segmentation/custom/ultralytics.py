@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 class SamImageSegmentationTaskAction(ImageSegmentationTaskAction):
     config: SamImageSegmentationModelActionConfig
 
-    def __init__(self, config: SamImageSegmentationModelActionConfig, model: SAM):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: SamImageSegmentationModelActionConfig, model: SAM):
+        super().__init__(owner, config)
 
         self.model: SAM = model
 
@@ -160,4 +160,8 @@ class SamImageSegmentationTaskDriver(ModelTaskDriver):
         self.model = None
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await SamImageSegmentationTaskAction(action, self.model).run(context)
+        return await SamImageSegmentationTaskAction(
+            self.owner,
+            action,
+            self.model
+        ).run(context)

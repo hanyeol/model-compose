@@ -79,13 +79,14 @@ class PiH3TextToVideoTaskAction(TextToVideoTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: PiH3TextToVideoModelActionConfig,
         pipeline: Any,
         dwd: bool,
         step_count: int,
         color_encoder: Optional[Any],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.dwd: bool = dwd
@@ -556,6 +557,7 @@ class PiH3TextToVideoTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await PiH3TextToVideoTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.config.dwd,

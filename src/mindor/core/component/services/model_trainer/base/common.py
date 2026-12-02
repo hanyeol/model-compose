@@ -18,8 +18,14 @@ if TYPE_CHECKING:
 class ModelTrainerTaskAction(ComponentAction):
     config: CommonModelTrainerActionConfig
 
-    def __init__(self, config: CommonModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonModelTrainerActionConfig,
+        trainer_config: ModelTrainerComponentConfig,
+        model_path: str
+    ):
+        super().__init__(owner, config)
 
         self.trainer_config: ModelTrainerComponentConfig = trainer_config
         self.model_path: str = model_path

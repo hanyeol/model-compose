@@ -166,4 +166,7 @@ class PypdfDocumentLoaderDriver(DocumentLoaderDriver):
         return [ "pypdf" ]
 
     async def _run(self, action: DocumentLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await PypdfDocumentLoaderAction(action).run(context)
+        return await PypdfDocumentLoaderAction(
+            self.owner,
+            action
+        ).run(context)

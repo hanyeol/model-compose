@@ -225,4 +225,7 @@ class FFmpegAudioExtractorDriver(AudioExtractorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: AudioExtractorActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegAudioExtractorAction(action).run(context)
+        return await FFmpegAudioExtractorAction(
+            self.owner,
+            action
+        ).run(context)

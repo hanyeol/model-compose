@@ -176,4 +176,7 @@ class PySceneVideoSceneDetectorDriver(VideoSceneDetectorDriver):
         return [ "scenedetect[opencv]" ]
 
     async def _run(self, action: VideoSceneDetectorActionConfig, context: ComponentActionContext) -> Any:
-        return await PySceneVideoSceneDetectorAction(action).run(context)
+        return await PySceneVideoSceneDetectorAction(
+            self.owner,
+            action
+        ).run(context)

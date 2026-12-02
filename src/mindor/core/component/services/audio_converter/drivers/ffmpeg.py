@@ -230,4 +230,7 @@ class FFmpegAudioConverterDriver(AudioConverterDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: AudioConverterActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegAudioConverterAction(action).run(context)
+        return await FFmpegAudioConverterAction(
+            self.owner,
+            action
+        ).run(context)

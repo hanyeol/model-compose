@@ -48,10 +48,11 @@ class MinimaxH3TextToVideoTaskAction(TextToVideoTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MinimaxH3TextToVideoModelActionConfig,
         pipeline: Any,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
 

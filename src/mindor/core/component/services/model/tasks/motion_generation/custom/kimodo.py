@@ -28,8 +28,8 @@ if TYPE_CHECKING:
 class KimodoMotionGenerationTaskAction(MotionGenerationTaskAction):
     config: CommonKimodoMotionGenerationModelActionConfig
 
-    def __init__(self, config: CommonKimodoMotionGenerationModelActionConfig, model: Kimodo, cfg_type: KimodoCfgType):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: CommonKimodoMotionGenerationModelActionConfig, model: Kimodo, cfg_type: KimodoCfgType):
+        super().__init__(owner, config)
 
         self.model: Kimodo = model
         self.cfg_type: KimodoCfgType = cfg_type
@@ -162,6 +162,11 @@ class KimodoMotionGenerationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MotionGenerationActionMethod.GENERATE:
-            return await KimodoMotionGenerationModelGenerateAction(action, self.model, self.config.cfg_type).run(context)
+            return await KimodoMotionGenerationModelGenerateAction(
+                self.owner,
+                action,
+                self.model,
+                self.config.cfg_type
+            ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

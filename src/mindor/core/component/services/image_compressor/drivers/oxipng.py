@@ -45,4 +45,7 @@ class OxipngImageCompressorDriver(ImageCompressorDriver):
         return [ "pyoxipng" ]
 
     async def _run(self, action: ImageCompressorActionConfig, context: ComponentActionContext) -> Any:
-        return await OxipngImageCompressorAction(action).run(context)
+        return await OxipngImageCompressorAction(
+            self.owner,
+            action
+        ).run(context)

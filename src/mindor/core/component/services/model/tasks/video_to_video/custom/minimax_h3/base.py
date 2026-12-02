@@ -64,10 +64,11 @@ class MinimaxH3VideoToVideoTaskAction(VideoToVideoTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MinimaxH3VideoToVideoModelActionConfig,
         pipeline: Any,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
 

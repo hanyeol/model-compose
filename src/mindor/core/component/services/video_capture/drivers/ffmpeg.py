@@ -278,4 +278,7 @@ class FFmpegVideoCaptureDriver(VideoCaptureDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoCaptureActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoCaptureAction(action).run(context)
+        return await FFmpegVideoCaptureAction(
+            self.owner,
+            action
+        ).run(context)

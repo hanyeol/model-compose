@@ -13,9 +13,19 @@ class MinimaxH3TorchImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
-            return await MinimaxH3ImageGenerationGenerateAction(action, self.pipeline, self.device).run(context)
+            return await MinimaxH3ImageGenerationGenerateAction(
+                self.owner,
+                action,
+                self.pipeline,
+                self.device
+            ).run(context)
 
         if action.method == ImageGenerationActionMethod.EDIT:
-            return await MinimaxH3ImageGenerationEditAction(action, self.pipeline, self.device).run(context)
+            return await MinimaxH3ImageGenerationEditAction(
+                self.owner,
+                action,
+                self.pipeline,
+                self.device
+            ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

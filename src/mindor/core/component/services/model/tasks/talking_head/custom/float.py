@@ -25,11 +25,12 @@ class FloatTalkingHeadTaskAction(TalkingHeadTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: FloatTalkingHeadModelActionConfig,
         agent: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.agent: Any = agent
         self.device: torch.device = device
@@ -201,4 +202,9 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
         return agent, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await FloatTalkingHeadTaskAction(action, self.agent, self.device).run(context)
+        return await FloatTalkingHeadTaskAction(
+            self.owner,
+            action,
+            self.agent,
+            self.device
+        ).run(context)

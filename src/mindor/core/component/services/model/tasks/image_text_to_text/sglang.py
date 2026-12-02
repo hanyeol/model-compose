@@ -14,6 +14,7 @@ from PIL import Image as PILImage
 import asyncio, base64, io, ulid
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from sglang import Engine
     from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
@@ -24,11 +25,12 @@ class SglangImageTextToTextTaskAction(ImageTextToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: ImageTextToTextModelActionConfig,
         engine: Engine,
         tokenizer: PreTrainedTokenizerBase,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.engine: Engine = engine
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
@@ -259,4 +261,9 @@ class SglangImageTextToTextTaskAction(ImageTextToTextTaskAction):
 @register_model_task_driver(ModelTaskType.IMAGE_TEXT_TO_TEXT, ModelDriverType.SGLANG)
 class SglangImageTextToTextTaskDriver(SglangModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await SglangImageTextToTextTaskAction(action, self.engine, self.tokenizer).run(context)
+        return await SglangImageTextToTextTaskAction(
+            self.owner,
+            action,
+            self.engine,
+            self.tokenizer
+        ).run(context)

@@ -17,8 +17,13 @@ if TYPE_CHECKING:
 class McpServerAction(ComponentAction):
     config: McpServerActionConfig
 
-    def __init__(self, config: McpServerActionConfig, client: McpClient):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: McpServerActionConfig,
+        client: McpClient
+    ):
+        super().__init__(owner, config)
 
         self.client: McpClient = client
 
@@ -129,4 +134,8 @@ class McpServerComponent(ComponentService):
             return False
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await McpServerAction(action, self.client).run(context)
+        return await McpServerAction(
+            self,
+            action,
+            self.client
+        ).run(context)

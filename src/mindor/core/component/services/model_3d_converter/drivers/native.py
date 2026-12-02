@@ -83,4 +83,7 @@ class NativeModel3DConverterDriver(Model3DConverterDriver):
         return [ "trimesh" ]
 
     async def _run(self, action: Model3DConverterActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeModel3DConverterAction(action).run(context)
+        return await NativeModel3DConverterAction(
+            self.owner,
+            action
+        ).run(context)

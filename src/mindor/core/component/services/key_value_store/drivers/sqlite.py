@@ -20,8 +20,8 @@ _PURGE_INTERVAL_SECONDS = 60.0
 class SqliteKeyValueStoreAction(KeyValueStoreAction):
     config: SqliteKeyValueStoreActionConfig
 
-    def __init__(self, config: SqliteKeyValueStoreActionConfig, connection: AsyncConnection, table: str, purge_state: Dict[str, float]):
-        super().__init__(config)
+    def __init__(self, owner: ComponentService, config: SqliteKeyValueStoreActionConfig, connection: AsyncConnection, table: str, purge_state: Dict[str, float]):
+        super().__init__(owner, config)
 
         self.connection: AsyncConnection = connection
         self.table: str = table
@@ -208,4 +208,10 @@ class SqliteKeyValueStoreDriver(KeyValueStoreDriver):
             self.connection = None
 
     async def _run(self, action: KeyValueStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await SqliteKeyValueStoreAction(action, self.connection, self.config.table, self.purge_state).run(context)
+        return await SqliteKeyValueStoreAction(
+            self.owner,
+            action,
+            self.connection,
+            self.config.table,
+            self.purge_state
+        ).run(context)

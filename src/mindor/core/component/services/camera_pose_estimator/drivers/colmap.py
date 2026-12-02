@@ -24,10 +24,11 @@ class ColmapCameraPoseEstimatorAction(CameraPoseEstimatorAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: ColmapCameraPoseEstimatorActionConfig,
         component_config: CameraPoseEstimatorComponentConfig,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.component_config: CameraPoseEstimatorComponentConfig = component_config
 
@@ -417,4 +418,8 @@ class ColmapCameraPoseEstimatorDriver(CameraPoseEstimatorDriver):
         ]
 
     async def _run(self, action: CameraPoseEstimatorActionConfig, context: ComponentActionContext) -> Any:
-        return await ColmapCameraPoseEstimatorAction(action, self.config).run(context)
+        return await ColmapCameraPoseEstimatorAction(
+            self.owner,
+            action,
+            self.config
+        ).run(context)

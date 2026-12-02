@@ -27,11 +27,12 @@ class PyannoteSpeakerDiarizationTaskAction(SpeakerDiarizationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SpeakerDiarizationModelActionConfig,
         pipeline: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.pipeline: Any = pipeline
 
@@ -206,4 +207,9 @@ class PyannoteSpeakerDiarizationTaskDriver(ModelTaskDriver):
         return pipeline, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await PyannoteSpeakerDiarizationTaskAction(action, self.pipeline, self.device).run(context)
+        return await PyannoteSpeakerDiarizationTaskAction(
+            self.owner,
+            action,
+            self.pipeline,
+            self.device
+        ).run(context)

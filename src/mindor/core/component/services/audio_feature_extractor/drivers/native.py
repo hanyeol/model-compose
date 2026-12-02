@@ -218,4 +218,7 @@ class NativeAudioFeatureExtractorDriver(AudioFeatureExtractorDriver):
         action: AudioFeatureExtractorActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeAudioFeatureExtractorAction(action).run(context)
+        return await NativeAudioFeatureExtractorAction(
+            self.owner,
+            action
+        ).run(context)

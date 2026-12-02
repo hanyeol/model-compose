@@ -29,6 +29,7 @@ class WanVideoToVideoTaskAction(VideoToVideoTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: WanVideoToVideoModelActionConfig,
         animate_pipeline: Any,
         process_pipeline_factory: Any,
@@ -37,7 +38,7 @@ class WanVideoToVideoTaskAction(VideoToVideoTaskAction):
         has_sam2: bool,
         has_flux_kontext: bool,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.animate_pipeline: Any = animate_pipeline
         self.process_pipeline_factory: Any = process_pipeline_factory
@@ -369,6 +370,7 @@ class WanVideoToVideoTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await WanVideoToVideoTaskAction(
+            self.owner,
             action,
             self.animate_pipeline,
             self._build_process_pipeline,

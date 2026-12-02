@@ -194,4 +194,7 @@ class FFmpegMediaInspectorDriver(MediaInspectorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: MediaInspectorActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegMediaInspectorAction(action).run(context)
+        return await FFmpegMediaInspectorAction(
+            self.owner,
+            action
+        ).run(context)

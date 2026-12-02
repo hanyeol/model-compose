@@ -301,4 +301,7 @@ class OpenCvVideoGradualSceneDetectorDriver(VideoGradualSceneDetectorDriver):
         action: VideoGradualSceneDetectorActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await OpenCvVideoGradualSceneDetectorAction(action).run(context)
+        return await OpenCvVideoGradualSceneDetectorAction(
+            self.owner,
+            action
+        ).run(context)

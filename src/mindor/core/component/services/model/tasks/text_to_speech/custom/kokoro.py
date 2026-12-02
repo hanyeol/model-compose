@@ -43,11 +43,12 @@ class KokoroTextToSpeechGenerateTaskAction(TextToSpeechTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: KokoroTextToSpeechModelGenerateActionConfig,
         pipeline_provider: Callable[[str], Any],
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.pipeline_provider = pipeline_provider
 
@@ -166,6 +167,7 @@ class KokoroTextToSpeechTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == TextToSpeechActionMethod.GENERATE:
             return await KokoroTextToSpeechGenerateTaskAction(
+                self.owner,
                 action,
                 self._get_or_create_pipeline,
                 self.device

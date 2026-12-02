@@ -81,8 +81,13 @@ class HttpClientCallbackCompletion(HttpClientCompletion):
 class HttpClientAction(ComponentAction):
     config: HttpClientActionConfig
 
-    def __init__(self, config: HttpClientActionConfig, client: HttpClient):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: HttpClientActionConfig,
+        client: HttpClient
+    ):
+        super().__init__(owner, config)
 
         self.client: HttpClient = client
         self.completion: HttpClientCompletion = None
@@ -208,4 +213,8 @@ class HttpClientComponent(ComponentService):
         if self._rate_limiter:
             await self._rate_limiter.acquire()
 
-        return await HttpClientAction(action, self.client).run(context)
+        return await HttpClientAction(
+            self,
+            action,
+            self.client
+        ).run(context)

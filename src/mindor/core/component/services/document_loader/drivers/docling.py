@@ -58,12 +58,13 @@ class DoclingDocumentLoaderAction(DocumentLoaderAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: DoclingDocumentLoaderActionConfig,
         converter: Any,
         tokenizer: Optional[PreTrainedTokenizerBase],
         traverse_pictures: bool,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self._converter: Any = converter
         self._tokenizer: Optional[PreTrainedTokenizerBase] = tokenizer

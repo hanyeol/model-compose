@@ -696,4 +696,7 @@ class FFmpegVideoClipperDriver(VideoClipperDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoClipperActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoClipperAction(action).run(context)
+        return await FFmpegVideoClipperAction(
+            self.owner,
+            action
+        ).run(context)

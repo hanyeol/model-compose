@@ -82,8 +82,8 @@ _FIREREDTTS3_DIALECT_MAP: Dict[str, str] = {
 class FireRedTextToSpeechTaskAction(TextToSpeechTaskAction):
     config: Any
 
-    def __init__(self, config: Any, model: Any, sample_rate: int, device: Optional[torch.device]):
-        super().__init__(config, device)
+    def __init__(self, owner: ComponentService, config: Any, model: Any, sample_rate: int, device: Optional[torch.device]):
+        super().__init__(owner, config, device)
 
         self.model = model
         self.sample_rate = sample_rate
@@ -165,8 +165,8 @@ class FireRedTextToSpeechTaskAction(TextToSpeechTaskAction):
 class FireRedTextToSpeechCloneTaskAction(FireRedTextToSpeechTaskAction):
     config: FireRedTextToSpeechModelCloneActionConfig
 
-    def __init__(self, config: FireRedTextToSpeechModelCloneActionConfig, model: Any, sample_rate: int, device: Optional[torch.device], preset: FireRedTextToSpeechPreset):
-        super().__init__(config, model, sample_rate, device)
+    def __init__(self, owner: ComponentService, config: FireRedTextToSpeechModelCloneActionConfig, model: Any, sample_rate: int, device: Optional[torch.device], preset: FireRedTextToSpeechPreset):
+        super().__init__(owner, config, model, sample_rate, device)
 
         self.preset = preset
 
@@ -350,6 +350,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
 
         if action.method == TextToSpeechActionMethod.CLONE:
             return await FireRedTextToSpeechCloneTaskAction(
+                self.owner,
                 action,
                 self.model,
                 self.sample_rate,
@@ -362,6 +363,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
                 raise RuntimeError("The 'design' method requires preset=instruct (FireRedTTS3-Instruct).")
 
             return await FireRedTextToSpeechDesignTaskAction(
+                self.owner,
                 action,
                 self.model,
                 self.sample_rate,
@@ -373,6 +375,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
                 raise RuntimeError("The 'edit' method requires preset=instruct (FireRedTTS3-Instruct).")
 
             return await FireRedTextToSpeechEditTaskAction(
+                self.owner,
                 action,
                 self.model,
                 self.sample_rate,

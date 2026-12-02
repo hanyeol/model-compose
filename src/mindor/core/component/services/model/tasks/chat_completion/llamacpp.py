@@ -15,6 +15,7 @@ from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from llama_cpp import Llama
 
 class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
@@ -22,6 +23,7 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceChatCompletionModelActionConfig,
         model: Llama,
         tools: Optional[List[ModelTool]] = None,
@@ -29,7 +31,7 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
         tool_call_parser: Optional[ToolCallParserConfig] = None,
         reasoning_parser: Optional[ReasoningParserConfig] = None,
     ):
-        super().__init__(config, model)
+        super().__init__(owner, config, model)
 
         self.tools: Optional[List[ModelTool]] = tools
         self.chat_template: Optional[str] = chat_template
@@ -115,6 +117,7 @@ class LlamaCppChatCompletionTaskDriver(LlamaCppModelTaskDriver):
         context: ComponentActionContext
     ) -> Any:
         return await LlamaCppChatCompletionTaskAction(
+            self.owner,
             action,
             self.model,
             self.config.tools,

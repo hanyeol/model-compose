@@ -187,4 +187,7 @@ class FFmpegAudioPlaybackDriver(AudioPlaybackDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: AudioPlaybackActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegAudioPlaybackAction(action).run(context)
+        return await FFmpegAudioPlaybackAction(
+            self.owner,
+            action
+        ).run(context)

@@ -15,6 +15,7 @@ from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from sglang import Engine
     from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
@@ -23,6 +24,7 @@ class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceChatCompletionModelActionConfig,
         engine: Engine,
         tokenizer: PreTrainedTokenizerBase,
@@ -31,7 +33,7 @@ class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
         tool_call_parser: Optional[ToolCallParserConfig] = None,
         reasoning_parser: Optional[ReasoningParserConfig] = None,
     ):
-        super().__init__(config, engine)
+        super().__init__(owner, config, engine)
 
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
         self.tools: Optional[List[ModelTool]] = tools
@@ -95,6 +97,7 @@ class SglangChatCompletionTaskDriver(SglangModelTaskDriver):
         context: ComponentActionContext
     ) -> Any:
         return await SglangChatCompletionTaskAction(
+            self.owner,
             action,
             self.engine,
             self.tokenizer,

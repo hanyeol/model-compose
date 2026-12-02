@@ -333,8 +333,8 @@ class FaissIndexManager:
 class FaissVectorStoreAction(VectorStoreAction):
     config: VectorStoreActionConfig
 
-    def __init__(self, config: VectorStoreActionConfig, index_manager: FaissIndexManager, lock: asyncio.Lock):
-        super().__init__(config, index_manager)
+    def __init__(self, owner: ComponentService, config: VectorStoreActionConfig, index_manager: FaissIndexManager, lock: asyncio.Lock):
+        super().__init__(owner, config, index_manager)
 
         self.index_manager: FaissIndexManager = index_manager
         self.lock: asyncio.Lock = lock
@@ -443,4 +443,9 @@ class FaissVectorStoreDriver(VectorStoreDriver):
         await super()._stop()
 
     async def _run(self, action: VectorStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await FaissVectorStoreAction(action, self.index_manager, self.lock).run(context)
+        return await FaissVectorStoreAction(
+            self.owner,
+            action,
+            self.index_manager,
+            self.lock
+        ).run(context)

@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 class LuxttsTextToSpeechCloneTaskAction(TextToSpeechTaskAction):
     config: LuxttsTextToSpeechModelCloneActionConfig
 
-    def __init__(self, config: LuxttsTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(config, device)
+    def __init__(self, owner: ComponentService, config: LuxttsTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
+        super().__init__(owner, config, device)
 
         self.model = model
 
@@ -141,6 +141,11 @@ class LuxttsTextToSpeechTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == TextToSpeechActionMethod.CLONE:
-            return await LuxttsTextToSpeechCloneTaskAction(action, self.model, self.device).run(context)
+            return await LuxttsTextToSpeechCloneTaskAction(
+                self.owner,
+                action,
+                self.model,
+                self.device
+            ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

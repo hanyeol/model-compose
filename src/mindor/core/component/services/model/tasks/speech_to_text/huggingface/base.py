@@ -14,6 +14,7 @@ from ....base.huggingface.cancellation import create_cancellation_criteria
 from ..common import SpeechToTextTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin, StoppingCriteriaList
     import numpy as np
     import torch
@@ -23,12 +24,13 @@ class HuggingfaceSpeechToTextTaskAction(SpeechToTextTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceSpeechToTextModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor

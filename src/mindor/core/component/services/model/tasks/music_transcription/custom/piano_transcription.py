@@ -37,11 +37,12 @@ _PIANO_TRANSCRIPTION_SAMPLE_RATE = 16000
 class PianoTranscriptionTaskActionImpl(MusicTranscriptionTaskAction):
     def __init__(
         self,
+        owner: ComponentService,
         config: PianoTranscriptionMusicTranscriptionModelActionConfig,
         transcriptor: PianoTranscription,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.transcriptor: PianoTranscription = transcriptor
 

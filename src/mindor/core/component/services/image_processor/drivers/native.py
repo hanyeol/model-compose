@@ -863,4 +863,7 @@ class NativeImageProcessorDriver(ImageProcessorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: ImageProcessorActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeImageProcessorAction(action).run(context)
+        return await NativeImageProcessorAction(
+            self.owner,
+            action
+        ).run(context)

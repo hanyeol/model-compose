@@ -711,4 +711,7 @@ class FFmpegVideoEncoderDriver(VideoEncoderDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoEncoderActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoEncoderAction(action).run(context)
+        return await FFmpegVideoEncoderAction(
+            self.owner,
+            action
+        ).run(context)

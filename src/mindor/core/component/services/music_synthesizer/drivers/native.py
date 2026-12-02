@@ -603,4 +603,7 @@ class NativeMusicSynthesizerDriver(MusicSynthesizerDriver):
         return [ "numpy", "scipy" ]
 
     async def _run(self, action: MusicSynthesizerActionConfig, context: ComponentActionContext) -> Any:
-        return await NativeMusicSynthesizerAction(action).run(context)
+        return await NativeMusicSynthesizerAction(
+            self.owner,
+            action
+        ).run(context)

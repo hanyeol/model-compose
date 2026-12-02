@@ -28,11 +28,12 @@ class SonicTalkingHeadTaskAction(TalkingHeadTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SonicTalkingHeadModelActionConfig,
         pipeline: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -164,7 +165,7 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
             # nor the `config/` yaml tree; fetch the tarball ourselves and
             # place both inside the installed `sonic/` package so the code's
             # `os.path.join(BASE_DIR, 'config/...')` lookups resolve.
-            await asyncio.get_running_loop().run_in_executor(None, self._merge_sonic_root_module)
+            await self._run_in_executor(self._merge_sonic_root_module)
 
     def _merge_sonic_root_module(self) -> None:
         import mindor
@@ -244,4 +245,9 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
         return pipeline, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await SonicTalkingHeadTaskAction(action, self.pipeline, self.device).run(context)
+        return await SonicTalkingHeadTaskAction(
+            self.owner,
+            action,
+            self.pipeline,
+            self.device
+        ).run(context)

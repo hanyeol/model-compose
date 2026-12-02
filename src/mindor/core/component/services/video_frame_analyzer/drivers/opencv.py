@@ -749,4 +749,7 @@ class OpenCvVideoFrameAnalyzerDriver(VideoFrameAnalyzerDriver):
         action: VideoFrameAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await OpenCvVideoFrameAnalyzerAction(action).run(context)
+        return await OpenCvVideoFrameAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

@@ -788,4 +788,7 @@ class FFmpegVideoProcessorDriver(VideoProcessorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoProcessorActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoProcessorAction(action).run(context)
+        return await FFmpegVideoProcessorAction(
+            self.owner,
+            action
+        ).run(context)

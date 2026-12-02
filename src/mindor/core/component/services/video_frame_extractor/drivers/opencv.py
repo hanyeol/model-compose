@@ -232,4 +232,7 @@ class OpenCVVideoFrameExtractorDriver(VideoFrameExtractorDriver):
         return [ "opencv-python" ]
 
     async def _run(self, action: VideoFrameExtractorActionConfig, context: ComponentActionContext) -> Any:
-        return await OpenCVVideoFrameExtractorAction(action).run(context)
+        return await OpenCVVideoFrameExtractorAction(
+            self.owner,
+            action
+        ).run(context)

@@ -302,4 +302,7 @@ class FFmpegVideoConverterDriver(VideoConverterDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoConverterActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoConverterAction(action).run(context)
+        return await FFmpegVideoConverterAction(
+            self.owner,
+            action
+        ).run(context)

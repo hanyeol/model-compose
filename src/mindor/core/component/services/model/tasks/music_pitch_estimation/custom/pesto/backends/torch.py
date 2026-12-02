@@ -93,15 +93,16 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: PestoMusicPitchEstimationModelActionConfig,
         offline_model: Optional[PESTO],
         streaming_pool: Optional[StreamingModelPool],
         component_config: PestoMusicPitchEstimationModelComponentConfig,
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.offline_model: Optional[PESTO] = offline_model
         self.streaming_pool: Optional[StreamingModelPool] = streaming_pool
@@ -416,6 +417,7 @@ class PestoTorchMusicPitchEstimationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await PestoTorchMusicPitchEstimationTaskAction(
+            self.owner,
             action,
             self.offline_model,
             self.streaming_pool,

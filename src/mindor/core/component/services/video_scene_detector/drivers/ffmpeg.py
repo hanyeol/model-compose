@@ -262,4 +262,7 @@ class FFmpegVideoSceneDetectorDriver(VideoSceneDetectorDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: VideoSceneDetectorActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegVideoSceneDetectorAction(action).run(context)
+        return await FFmpegVideoSceneDetectorAction(
+            self.owner,
+            action
+        ).run(context)

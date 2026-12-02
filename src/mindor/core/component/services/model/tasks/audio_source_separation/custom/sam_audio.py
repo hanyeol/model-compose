@@ -43,6 +43,7 @@ class SamAudioAudioSourceSeparationTaskAction(AudioSourceSeparationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SamAudioAudioSourceSeparationModelActionConfig,
         model: SAMAudio,
         processor: SAMAudioProcessor,
@@ -50,7 +51,7 @@ class SamAudioAudioSourceSeparationTaskAction(AudioSourceSeparationTaskAction):
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(config, device, precision)
+        super().__init__(owner, config, device, precision)
 
         self.model: SAMAudio = model
         self.processor: SAMAudioProcessor = processor
@@ -318,6 +319,7 @@ class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await SamAudioAudioSourceSeparationTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

@@ -11,6 +11,7 @@ from .common import TextEmbedding, TextEmbeddingTaskAction
 import math, ulid
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from vllm import AsyncLLMEngine
 
 class VllmTextEmbeddingTaskAction(TextEmbeddingTaskAction):
@@ -18,10 +19,11 @@ class VllmTextEmbeddingTaskAction(TextEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
         engine: AsyncLLMEngine,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.engine: AsyncLLMEngine = engine
 
@@ -91,4 +93,8 @@ class VllmTextEmbeddingTaskDriver(VllmModelTaskDriver):
         self.engine = await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await VllmTextEmbeddingTaskAction(action, self.engine).run(context)
+        return await VllmTextEmbeddingTaskAction(
+            self.owner,
+            action,
+            self.engine
+        ).run(context)

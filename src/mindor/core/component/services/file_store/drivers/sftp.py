@@ -49,11 +49,12 @@ class SftpFileStoreAction(FileStoreAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SftpFileStoreActionConfig,
         client: SftpClient,
         base_path: str,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.client: SftpClient = client
         self.base_path: str = base_path  # posix, normalized, no trailing slash except for root
@@ -353,7 +354,12 @@ class SftpFileStoreDriver(FileStoreDriver):
                 self.client = None
 
     async def _run(self, action: FileStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await SftpFileStoreAction(action, self.client, self.base_path).run(context)
+        return await SftpFileStoreAction(
+            self.owner,
+            action,
+            self.client,
+            self.base_path
+        ).run(context)
 
     def _create_client(self) -> SftpClient:
         return SftpClient(self._build_connection_params(self.config.connection))

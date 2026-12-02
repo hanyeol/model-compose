@@ -9,13 +9,14 @@ from .....context import ComponentActionContext
 from ...base import ModelTrainerTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers.trainer_utils import TrainOutput
 
 class SftModelTrainerTaskAction(ModelTrainerTaskAction):
     config: SftModelTrainerActionConfig
 
-    def __init__(self, config: SftModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
-        super().__init__(config, trainer_config, model_path)
+    def __init__(self, owner: ComponentService, config: SftModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
+        super().__init__(owner, config, trainer_config, model_path)
 
     async def run(self, context: ComponentActionContext) -> Dict[str, Any]:
         # Render every templated field OUTSIDE the executor — async can't run inside.

@@ -38,12 +38,13 @@ class AwsS3FileStoreAction(FileStoreAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AwsS3FileStoreActionConfig,
         client: S3Client,
         location: S3Location,
         base_path: Optional[str] = None,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.client: S3Client = client
         self.location: S3Location = location
@@ -318,7 +319,13 @@ class AwsS3FileStoreDriver(FileStoreDriver):
                 self.client = None
 
     async def _run(self, action: FileStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await AwsS3FileStoreAction(action, self.client, self.location, self.base_path).run(context)
+        return await AwsS3FileStoreAction(
+            self.owner,
+            action,
+            self.client,
+            self.location,
+            self.base_path
+        ).run(context)
 
     def _create_client_session(self) -> AsyncContextManager[S3Client]:
         import aioboto3

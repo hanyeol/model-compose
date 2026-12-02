@@ -11,6 +11,7 @@ from .common import TextEmbedding, TextEmbeddingTaskAction
 import math, ulid
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from sglang import Engine
 
 class SglangTextEmbeddingTaskAction(TextEmbeddingTaskAction):
@@ -18,10 +19,11 @@ class SglangTextEmbeddingTaskAction(TextEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
         engine: Engine,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.engine: Engine = engine
 
@@ -86,4 +88,8 @@ class SglangTextEmbeddingTaskDriver(SglangModelTaskDriver):
         self.engine = await self._run_in_executor(_load)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await SglangTextEmbeddingTaskAction(action, self.engine).run(context)
+        return await SglangTextEmbeddingTaskAction(
+            self.owner,
+            action,
+            self.engine
+        ).run(context)

@@ -431,4 +431,7 @@ class FFmpegAudioMixerDriver(AudioMixerDriver):
         super().__init__(owner, daemon)
 
     async def _run(self, action: AudioMixerActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegAudioMixerAction(action).run(context)
+        return await FFmpegAudioMixerAction(
+            self.owner,
+            action
+        ).run(context)

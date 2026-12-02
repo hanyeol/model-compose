@@ -325,7 +325,11 @@ class ArangoDBGraphStoreDriver(GraphStoreDriver):
             self.database = None
 
     async def _run(self, action: GraphStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await ArangoDBGraphStoreAction(action, self.database).run(context)
+        return await ArangoDBGraphStoreAction(
+            self.owner,
+            action,
+            self.database
+        ).run(context)
 
     def _create_client(self) -> Tuple[ArangoClient, StandardDatabase]:
         from arango import ArangoClient

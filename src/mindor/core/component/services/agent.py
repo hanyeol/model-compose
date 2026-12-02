@@ -17,6 +17,7 @@ class AgentAction(ComponentAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AgentActionConfig,
         llm_component: ComponentService,
         llm_call_config: ComponentRunConfig,
@@ -25,7 +26,7 @@ class AgentAction(ComponentAction):
         instructions: Optional[str],
         max_iteration_count: int
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.llm_component: ComponentService = llm_component
         self.llm_call_config: ComponentRunConfig = llm_call_config
@@ -346,6 +347,7 @@ class AgentComponent(ComponentService):
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
         return await AgentAction(
+            self,
             action,
             self._llm_component,
             self.config.llm,

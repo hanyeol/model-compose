@@ -205,7 +205,12 @@ class PlaywrightHtmlFrameRendererDriver(HtmlFrameRendererDriver):
         install_browser("chromium")
 
     async def _run(self, action: HtmlFrameRendererActionConfig, context: ComponentActionContext) -> Any:
-        return await HtmlFrameRendererAction(action, self._resolve_html, self._create_session).run(context)
+        return await HtmlFrameRendererAction(
+            self.owner,
+            action,
+            self._resolve_html,
+            self._create_session
+        ).run(context)
 
     async def _create_session(self) -> PlaywrightHtmlFrameRendererSession:
         from playwright.async_api import async_playwright

@@ -11,6 +11,7 @@ from ..base import HuggingfaceVisionTextEncodingTaskAction, HuggingfaceVisionTex
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     import torch
 
@@ -36,6 +37,7 @@ class QwenImageEditHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionText
 
     def __init__(
         self,
+        owner: ComponentService,
         config: QwenImageEditHuggingfaceVisionTextEncodingModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
@@ -43,7 +45,7 @@ class QwenImageEditHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionText
         prompt_template: str,
         prompt_template_start_index: int,
     ):
-        super().__init__(config, model, processor, device)
+        super().__init__(owner, config, model, processor, device)
 
         self.prompt_template: str = prompt_template
         self.prompt_template_start_index: int = prompt_template_start_index
@@ -185,10 +187,11 @@ class QwenImageEditHuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionText
         return Qwen2VLProcessor
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        prompt_template           = self.config.prompt_template           or _QWEN_IMAGE_EDIT_PROMPT_TEMPLATE
+        prompt_template             = self.config.prompt_template or _QWEN_IMAGE_EDIT_PROMPT_TEMPLATE
         prompt_template_start_index = self.config.prompt_template_start_index if self.config.prompt_template_start_index is not None else _QWEN_IMAGE_EDIT_PROMPT_TEMPLATE_START_INDEX
 
         return await QwenImageEditHuggingfaceVisionTextEncodingTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

@@ -30,13 +30,14 @@ class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SadTalkerTalkingHeadModelActionConfig,
         pipeline: Dict[str, Any],
         preset: SadTalkerPreset,
         preprocess: SadTalkerPreprocess,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Dict[str, Any] = pipeline
         self.preset: SadTalkerPreset = preset
@@ -346,6 +347,7 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await SadTalkerTalkingHeadTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.config.preset,

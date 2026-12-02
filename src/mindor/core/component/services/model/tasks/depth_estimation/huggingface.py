@@ -13,6 +13,7 @@ from .common import DepthEstimationTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     import torch
 
@@ -21,12 +22,13 @@ class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HuggingfaceDepthEstimationModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -120,4 +122,10 @@ class HuggingfaceDepthEstimationTaskDriver(HuggingfaceMultimodalModelTaskDriver)
         return AutoImageProcessor
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceDepthEstimationTaskAction(action, self.model, self.processor, self.device).run(context)
+        return await HuggingfaceDepthEstimationTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.processor,
+            self.device
+        ).run(context)

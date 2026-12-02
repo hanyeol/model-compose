@@ -12,6 +12,7 @@ from ..base import HuggingfaceTextEmbeddingTaskAction
 from ...common import TextEmbedding
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, PreTrainedTokenizer
     from transformers.modeling_outputs import BaseModelOutput
     from torch import Tensor
@@ -28,13 +29,14 @@ class GeneralHuggingfaceTextEmbeddingTaskAction(HuggingfaceTextEmbeddingTaskActi
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
         architecture: HuggingfaceTextEmbeddingModelArchitecture,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.architecture: HuggingfaceTextEmbeddingModelArchitecture = architecture
         self.model: PreTrainedModel = model
@@ -124,6 +126,7 @@ class GeneralHuggingfaceTextEmbeddingTaskDriver(HuggingfaceLanguageModelTaskDriv
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await GeneralHuggingfaceTextEmbeddingTaskAction(
+            self.owner,
             action,
             self.config.architecture,
             self.model,

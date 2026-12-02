@@ -628,4 +628,7 @@ class NativeMusicAnalyzerDriver(MusicAnalyzerDriver):
         action: MusicAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeMusicAnalyzerAction(action).run(context)
+        return await NativeMusicAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

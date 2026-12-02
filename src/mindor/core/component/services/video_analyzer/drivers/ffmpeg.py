@@ -286,4 +286,7 @@ class FFmpegVideoAnalyzerDriver(VideoAnalyzerDriver):
         action: VideoAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await FFmpegVideoAnalyzerAction(action).run(context)
+        return await FFmpegVideoAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

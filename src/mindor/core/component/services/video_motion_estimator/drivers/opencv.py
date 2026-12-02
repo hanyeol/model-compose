@@ -453,4 +453,7 @@ class OpenCvVideoMotionEstimatorDriver(VideoMotionEstimatorDriver):
         action: VideoMotionEstimatorActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await OpenCvVideoMotionEstimatorAction(action).run(context)
+        return await OpenCvVideoMotionEstimatorAction(
+            self.owner,
+            action
+        ).run(context)

@@ -27,13 +27,14 @@ class HuggingfaceTextClassificationTaskAction(TextClassificationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextClassificationModelActionConfig,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
         device: torch.device,
         labels: Optional[List[str]]
     ):
-        super().__init__(config, labels)
+        super().__init__(owner, config, labels)
 
         self.model: PreTrainedModel = model
         self.tokenizer: PreTrainedTokenizer = tokenizer
@@ -130,6 +131,7 @@ class HuggingfaceTextClassificationTaskDriver(HuggingfaceLanguageModelTaskDriver
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceTextClassificationTaskAction(
+            self.owner,
             action,
             self.model,
             self.tokenizer,

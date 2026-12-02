@@ -36,13 +36,14 @@ class HMR2HumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: HMR2HumanMeshRecoveryModelActionConfig,
         model: Any,
         model_cfg: Any,
         detector: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Any = model
         self.model_cfg: Any = model_cfg
@@ -352,6 +353,7 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HMR2HumanMeshRecoveryTaskAction(
+            self.owner,
             action,
             self.model,
             self.model_cfg,

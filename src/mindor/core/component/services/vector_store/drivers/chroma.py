@@ -229,7 +229,11 @@ class ChromaVectorStoreDriver(VectorStoreDriver):
             self.client = None
 
     async def _run(self, action: VectorStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await ChromaVectorStoreAction(action, self.client).run(context)
+        return await ChromaVectorStoreAction(
+            self.owner,
+            action,
+            self.client
+        ).run(context)
 
     def _create_client(self) -> ChromaClient:
         if self.config.mode == "server":

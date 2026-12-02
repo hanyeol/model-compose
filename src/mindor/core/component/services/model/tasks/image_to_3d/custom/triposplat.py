@@ -31,11 +31,12 @@ class TripoSplatImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TripoSplatImageTo3DModelActionConfig,
         pipeline: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -176,6 +177,7 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await TripoSplatImageTo3DTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.device,

@@ -6,6 +6,7 @@ from mindor.dsl.schema.action import TextEmbeddingModelActionConfig
 from ..common import TextEmbeddingTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from torch import Tensor
     import torch
 
@@ -14,10 +15,11 @@ class HuggingfaceTextEmbeddingTaskAction(TextEmbeddingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.device: torch.device = device
 

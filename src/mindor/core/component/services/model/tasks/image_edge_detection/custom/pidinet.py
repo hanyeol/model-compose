@@ -26,11 +26,12 @@ class PidinetImageEdgeDetectionTaskAction(ImageEdgeDetectionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: PidinetImageEdgeDetectionModelActionConfig,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: Any = model
 
@@ -388,4 +389,9 @@ class PidinetImageEdgeDetectionTaskDriver(ModelTaskDriver):
         return PiDiNet()
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await PidinetImageEdgeDetectionTaskAction(action, self.model, self.device).run(context)
+        return await PidinetImageEdgeDetectionTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

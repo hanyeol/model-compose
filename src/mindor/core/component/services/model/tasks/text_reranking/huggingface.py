@@ -12,6 +12,7 @@ from ...base.huggingface.language import HuggingfaceLanguageModelTaskDriver
 from .common import TextRerankingTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, PreTrainedTokenizer
     from transformers.modeling_outputs import SequenceClassifierOutput
     from torch import Tensor
@@ -22,12 +23,13 @@ class HuggingfaceTextRerankingTaskAction(TextRerankingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TextRerankingModelActionConfig,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
         device: torch.device
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: PreTrainedModel = model
         self.tokenizer: PreTrainedTokenizer = tokenizer
@@ -97,6 +99,7 @@ class HuggingfaceTextRerankingTaskDriver(HuggingfaceLanguageModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await HuggingfaceTextRerankingTaskAction(
+            self.owner,
             action,
             self.model,
             self.tokenizer,

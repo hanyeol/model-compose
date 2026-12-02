@@ -30,6 +30,7 @@ import asyncio
 import os
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     import numpy as np
 
 # Chunk size for streamed output from apply/correct. WORLD is a batch vocoder
@@ -70,8 +71,13 @@ class MusicPitchCorrectorAction(ComponentAction):
     implemented here. Drivers plug in by overriding ``_apply_curve`` and adding
     their own fields in ``_resolve_params``.
     """
-    def __init__(self, config: MusicPitchCorrectorActionConfig, frame_period: float):
-        super().__init__(config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: MusicPitchCorrectorActionConfig,
+        frame_period: float
+    ):
+        super().__init__(owner, config)
 
         self.frame_period: float = frame_period
         self.planner: MusicPitchCorrectionPlanner = MusicPitchCorrectionPlanner(frame_period)

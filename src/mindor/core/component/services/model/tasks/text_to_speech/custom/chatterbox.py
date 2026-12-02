@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 class ChatterboxTextToSpeechTaskAction(TextToSpeechTaskAction):
     config: CommonTextToSpeechModelActionConfig
 
-    def __init__(self, config: CommonTextToSpeechModelActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(config, device)
+    def __init__(self, owner: ComponentService, config: CommonTextToSpeechModelActionConfig, model: Any, device: Optional[torch.device]):
+        super().__init__(owner, config, device)
 
         self.model = model
 
@@ -77,14 +77,14 @@ class ChatterboxTextToSpeechTaskAction(TextToSpeechTaskAction):
 class ChatterboxTextToSpeechGenerateTaskAction(ChatterboxTextToSpeechTaskAction):
     config: ChatterboxTextToSpeechModelGenerateActionConfig
 
-    def __init__(self, config: ChatterboxTextToSpeechModelGenerateActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(config, model, device)
+    def __init__(self, owner: ComponentService, config: ChatterboxTextToSpeechModelGenerateActionConfig, model: Any, device: Optional[torch.device]):
+        super().__init__(owner, config, model, device)
 
 class ChatterboxTextToSpeechCloneTaskAction(ChatterboxTextToSpeechTaskAction):
     config: ChatterboxTextToSpeechModelCloneActionConfig
 
-    def __init__(self, config: ChatterboxTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(config, model, device)
+    def __init__(self, owner: ComponentService, config: ChatterboxTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
+        super().__init__(owner, config, model, device)
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -132,9 +132,19 @@ class ChatterboxTextToSpeechTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == TextToSpeechActionMethod.GENERATE:
-            return await ChatterboxTextToSpeechGenerateTaskAction(action, self.model, self.device).run(context)
+            return await ChatterboxTextToSpeechGenerateTaskAction(
+                self.owner,
+                action,
+                self.model,
+                self.device
+            ).run(context)
 
         if action.method == TextToSpeechActionMethod.CLONE:
-            return await ChatterboxTextToSpeechCloneTaskAction(action, self.model, self.device).run(context)
+            return await ChatterboxTextToSpeechCloneTaskAction(
+                self.owner,
+                action,
+                self.model,
+                self.device
+            ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

@@ -18,12 +18,13 @@ class AgentMemoryAction(ComponentAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AgentMemoryActionConfig,
         window_config: Optional[AgentMemoryWindowConfig],
         summary_config: Optional[AgentMemorySummaryConfig],
         summary_component: Optional[ComponentService],
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.window_config: Optional[AgentMemoryWindowConfig] = window_config
         self.summary_config: Optional[AgentMemorySummaryConfig] = summary_config
@@ -309,6 +310,7 @@ class AgentMemoryComponent(ComponentService):
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
         return await AgentMemoryAction(
+            self,
             action,
             self.config.window,
             self.config.summary,

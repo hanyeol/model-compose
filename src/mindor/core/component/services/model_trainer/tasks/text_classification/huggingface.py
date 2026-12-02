@@ -167,4 +167,9 @@ class HuggingfaceTextClassificationTrainerTaskDriver(HuggingfaceModelTrainerTask
         ]
 
     async def _run(self, action: TextClassificationModelTrainerActionConfig, context: ComponentActionContext) -> Dict[str, Any]:
-        return await HuggingfaceTextClassificationModelTrainerTaskAction(action, self.config, self.model_path).run(context)
+        return await HuggingfaceTextClassificationModelTrainerTaskAction(
+            self.owner,
+            action,
+            self.config,
+            self.model_path
+        ).run(context)

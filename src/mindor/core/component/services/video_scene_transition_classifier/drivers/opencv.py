@@ -355,4 +355,7 @@ class OpenCvVideoSceneTransitionClassifierDriver(VideoSceneTransitionClassifierD
         action: VideoSceneTransitionClassifierActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await OpenCvVideoSceneTransitionClassifierAction(action).run(context)
+        return await OpenCvVideoSceneTransitionClassifierAction(
+            self.owner,
+            action
+        ).run(context)

@@ -138,4 +138,7 @@ class FFmpegAudioSilenceDetectorDriver(AudioSilenceDetectorDriver):
         action: AudioSilenceDetectorActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await FFmpegAudioSilenceDetectorAction(action).run(context)
+        return await FFmpegAudioSilenceDetectorAction(
+            self.owner,
+            action
+        ).run(context)

@@ -23,12 +23,13 @@ class SshShellAction(ShellAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SshShellActionConfig,
         base_dir: Optional[str],
         env: Optional[Dict[str, str]],
         client: SshClient,
     ):
-        super().__init__(config, base_dir, env)
+        super().__init__(owner, config, base_dir, env)
 
         self.client: SshClient = client
 
@@ -127,7 +128,13 @@ class SshShellDriver(ShellDriver):
                 self.client = None
 
     async def _run(self, action: SshShellActionConfig, context: ComponentActionContext) -> Any:
-        return await SshShellAction(action, self.config.base_dir, self.config.env, self.client).run(context)
+        return await SshShellAction(
+            self.owner,
+            action,
+            self.config.base_dir,
+            self.config.env,
+            self.client
+        ).run(context)
 
     def _create_client(self) -> SshClient:
         return SshClient(self._build_connection_params(self.config.connection))

@@ -16,6 +16,7 @@ from .common import AudioTextAlignmentTaskAction
 import asyncio
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, ProcessorMixin
     import numpy as np
     import torch
@@ -27,12 +28,13 @@ class HuggingfaceAudioTextAlignmentTaskAction(AudioTextAlignmentTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: AudioTextAlignmentModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -281,4 +283,10 @@ class HuggingfaceAudioTextAlignmentTaskDriver(HuggingfaceMultimodalModelTaskDriv
         raise ValueError(f"Unknown architecture: {self.config.architecture}")
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceAudioTextAlignmentTaskAction(action, self.model, self.processor, self.device).run(context)
+        return await HuggingfaceAudioTextAlignmentTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.processor,
+            self.device
+        ).run(context)

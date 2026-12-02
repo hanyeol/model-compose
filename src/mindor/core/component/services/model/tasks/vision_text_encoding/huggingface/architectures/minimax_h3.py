@@ -174,6 +174,7 @@ class MinimaxH3HuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionTextEnco
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await MinimaxH3HuggingfaceVisionTextEncodingTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

@@ -49,11 +49,12 @@ class MidiDdspMusicGenerationModelGenerateAction(MusicGenerationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: MidiDdspMusicGenerationModelGenerateActionConfig,
         synthesis_generator: SynthesisGenerator,
         expression_generator: ExpressionGenerator,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.synthesis_generator  = synthesis_generator
         self.expression_generator = expression_generator

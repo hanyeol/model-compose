@@ -16,13 +16,14 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: TypedDecisionModelActionConfig,
         model: Any,
         processor: Any,
         device: str,
         model_path: str,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Any = model
         self.processor: Any = processor
@@ -142,6 +143,7 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await ClefTypedDecisionTaskAction(
+            self.owner,
             action,
             self.model,
             self.processor,

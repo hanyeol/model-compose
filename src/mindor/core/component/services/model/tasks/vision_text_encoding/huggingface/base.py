@@ -8,6 +8,7 @@ from ....base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from ..common import VisionTextEncodingTaskAction
 
 if TYPE_CHECKING:
+    from mindor.core.component.base import ComponentService
     from transformers import PreTrainedModel, PreTrainedTokenizer, ProcessorMixin
     import torch
 
@@ -19,12 +20,13 @@ class HuggingfaceVisionTextEncodingTaskAction(VisionTextEncodingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: VisionTextEncodingModelActionConfig,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: PreTrainedModel = model
         self.processor: Union[ProcessorMixin, WithTokenizer] = processor

@@ -39,12 +39,13 @@ class GcpStorageFileStoreAction(FileStoreAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: GcpStorageFileStoreActionConfig,
         client: Storage,
         location: GcsLocation,
         base_path: Optional[str] = None,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.client: Storage = client
         self.location: GcsLocation = location
@@ -306,7 +307,13 @@ class GcpStorageFileStoreDriver(FileStoreDriver):
                 self.session = None
 
     async def _run(self, action: FileStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await GcpStorageFileStoreAction(action, self.client, self.location, self.base_path).run(context)
+        return await GcpStorageFileStoreAction(
+            self.owner,
+            action,
+            self.client,
+            self.location,
+            self.base_path
+        ).run(context)
 
     def _create_client(self) -> Tuple[Storage, aiohttp.ClientSession]:
         import aiohttp

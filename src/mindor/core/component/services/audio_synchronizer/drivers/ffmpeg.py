@@ -48,4 +48,7 @@ class FFmpegAudioSynchronizerDriver(AudioSynchronizerDriver):
         action: AudioSynchronizerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await FFmpegAudioSynchronizerAction(action).run(context)
+        return await FFmpegAudioSynchronizerAction(
+            self.owner,
+            action
+        ).run(context)

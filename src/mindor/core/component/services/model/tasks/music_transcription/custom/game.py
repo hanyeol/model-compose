@@ -57,14 +57,15 @@ class GameMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: GameMusicTranscriptionModelActionConfig,
         sessions: Dict[str, Any],
         model_config: Dict[str, Any],
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.sessions: Dict[str, Any] = sessions
         self.model_config: Dict[str, Any] = model_config
@@ -453,6 +454,7 @@ class GameMusicTranscriptionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await GameMusicTranscriptionTaskAction(
+            self.owner,
             action,
             self.sessions,
             self.model_config,

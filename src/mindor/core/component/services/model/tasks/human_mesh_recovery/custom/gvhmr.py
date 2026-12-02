@@ -42,11 +42,12 @@ class GVHMRHumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: GVHMRHumanMeshRecoveryModelActionConfig,
         pipeline: Dict[str, Any],
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Dict[str, Any] = pipeline
         self.device: torch.device = device
@@ -473,6 +474,7 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await GVHMRHumanMeshRecoveryTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.device,

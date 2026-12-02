@@ -33,11 +33,12 @@ class Hi3DImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Hi3DImageTo3DModelActionConfig,
         pipeline: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -187,6 +188,7 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Hi3DImageTo3DTaskAction(
+            self.owner,
             action,
             self.pipeline,
             self.device,

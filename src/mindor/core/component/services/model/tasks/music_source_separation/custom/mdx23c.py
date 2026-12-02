@@ -29,13 +29,14 @@ class Mdx23cMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Mdx23cMusicSourceSeparationModelActionConfig,
         model: Any,
         instruments: List[str],
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(config, device, precision)
+        super().__init__(owner, config, device, precision)
 
         self.model: Any = model
         self.instruments: List[str] = instruments
@@ -268,6 +269,7 @@ class Mdx23cMusicSourceSeparationTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Mdx23cMusicSourceSeparationTaskAction(
+            self.owner,
             action,
             self.model,
             self.instruments,

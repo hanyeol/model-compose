@@ -834,4 +834,7 @@ class LocalMusicScoreLoaderDriver(MusicScoreLoaderDriver):
         return [ "mido" ]
 
     async def _run(self, action: MusicScoreLoaderActionConfig, context: ComponentActionContext) -> Any:
-        return await LocalMusicScoreLoaderAction(action).run(context)
+        return await LocalMusicScoreLoaderAction(
+            self.owner,
+            action
+        ).run(context)

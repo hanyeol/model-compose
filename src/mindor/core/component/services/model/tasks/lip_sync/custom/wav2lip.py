@@ -41,11 +41,12 @@ class Wav2LipLipSyncTaskAction(LipSyncTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: Wav2LipLipSyncModelActionConfig,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(config)
+        super().__init__(owner, config)
 
         self.model: Any = model
         self.device: torch.device = device
@@ -484,4 +485,9 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
             await download_to_file(_S3FD_URL, target)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await Wav2LipLipSyncTaskAction(action, self.model, self.device).run(context)
+        return await Wav2LipLipSyncTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

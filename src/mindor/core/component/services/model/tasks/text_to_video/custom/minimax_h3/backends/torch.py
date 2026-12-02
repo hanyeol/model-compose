@@ -8,4 +8,8 @@ class MinimaxH3TorchTextToVideoTaskDriver(MinimaxH3TextToVideoBaseDriver):
     """MiniMax-H3 driver using diffusers' default attention dispatch (SDPA / FlashAttention / xformers)."""
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await MinimaxH3TextToVideoTaskAction(action, self.pipeline).run(context)
+        return await MinimaxH3TextToVideoTaskAction(
+            self.owner,
+            action,
+            self.pipeline
+        ).run(context)

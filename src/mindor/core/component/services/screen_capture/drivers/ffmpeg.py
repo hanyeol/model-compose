@@ -531,4 +531,7 @@ class FFmpegScreenCaptureDriver(ScreenCaptureDriver):
         return None
 
     async def _run(self, action: ScreenCaptureActionConfig, context: ComponentActionContext) -> Any:
-        return await FFmpegScreenCaptureAction(action).run(context)
+        return await FFmpegScreenCaptureAction(
+            self.owner,
+            action
+        ).run(context)

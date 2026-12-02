@@ -572,4 +572,7 @@ class NativeImageAnalyzerDriver(ImageAnalyzerDriver):
         action: ImageAnalyzerActionConfig,
         context: ComponentActionContext,
     ) -> Any:
-        return await NativeImageAnalyzerAction(action).run(context)
+        return await NativeImageAnalyzerAction(
+            self.owner,
+            action
+        ).run(context)

@@ -22,11 +22,12 @@ class EsrganImageUpscalingTaskAction(ImageUpscalingTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: EsrganImageUpscalingModelActionConfig,
         model: RRDBNet,
         device: Optional[torch.device]
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model: RRDBNet = model
 
@@ -189,4 +190,9 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
         return model, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await EsrganImageUpscalingTaskAction(action, self.model, self.device).run(context)
+        return await EsrganImageUpscalingTaskAction(
+            self.owner,
+            action,
+            self.model,
+            self.device
+        ).run(context)

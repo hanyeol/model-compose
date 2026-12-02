@@ -36,12 +36,13 @@ class SupertonicTextToSpeechGenerateTaskAction(TextToSpeechTaskAction):
 
     def __init__(
         self,
+        owner: ComponentService,
         config: SupertonicTextToSpeechModelGenerateActionConfig,
         model: Any,
         voice_style_resolver: Callable[[str], Any],
         device: Optional[torch.device],
     ):
-        super().__init__(config, device)
+        super().__init__(owner, config, device)
 
         self.model = model
         self.voice_style_resolver = voice_style_resolver
@@ -168,6 +169,7 @@ class SupertonicTextToSpeechTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == TextToSpeechActionMethod.GENERATE:
             return await SupertonicTextToSpeechGenerateTaskAction(
+                self.owner,
                 action,
                 self.model,
                 self._resolve_voice_style,

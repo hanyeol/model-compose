@@ -31,7 +31,12 @@ class McpClientAction(ComponentAction):
 
         is_direct_output = not self.config.output or self.config.output == "${response}"
 
-        response = [ await self._convert_output_value(content) for content in await self.client.call_tool(tool, arguments) ]
+        async with self.client.session() as session:
+            response = []
+
+            for content in await session.call_tool(tool, arguments):
+                response.append(await self._convert_output_value(content))
+
         context.register_source("response", response)
 
         return (await context.render_variable(self.config.output)) if not is_direct_output else response
@@ -84,9 +89,7 @@ class McpClientComponent(ComponentService):
     async def _stop(self) -> None:
         await super()._stop()
 
-        if self.client:
-            await self.client.close()
-            self.client = None
+        self.client = None
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
         return await McpClientAction(

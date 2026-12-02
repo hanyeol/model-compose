@@ -14,7 +14,7 @@ class RuntimeRestartBackoff(str, Enum):
     EXPONENTIAL = "exponential"
 
 class RuntimeRestartConfig(BaseModel):
-    policy: RuntimeRestartPolicy = Field(default=RuntimeRestartPolicy.NO, description="When to restart the worker after it exits.")
+    policy: RuntimeRestartPolicy = Field(default=RuntimeRestartPolicy.ON_FAILURE, description="When to restart the worker after it exits.")
     max_attempt_count: int = Field(default=5, description="Total number of restart attempts within `window` before giving up; 0 means unlimited.")
     window: Union[str, float] = Field(default="10m", description="Window over which attempts are counted; the counter resets when the window elapses.")
     delay: Union[str, float] = Field(default="2s", description="Base delay before a restart attempt, as a duration string or seconds.")

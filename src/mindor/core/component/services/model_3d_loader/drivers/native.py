@@ -66,6 +66,11 @@ class NativeModel3DLoaderAction(Model3DLoaderAction):
     def _convert(input_path: str, input_format: Optional[str], output_path: str, format: str) -> None:
         import trimesh
 
+        # cascadio only registers its `step`/`stp` loaders in trimesh when it is
+        # imported in-process at least once.
+        if input_format in ("step", "stp"):
+            import cascadio  # noqa: F401  # pyright: ignore[reportMissingImports]
+
         scene_or_mesh = trimesh.load(
             input_path,
             file_type=input_format,
@@ -91,7 +96,7 @@ class NativeModel3DLoaderDriver(Model3DLoaderDriver):
         super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[str]]:
-        return [ "trimesh" ]
+        return [ "trimesh", "cascadio" ]
 
     async def _run(self, action: Model3DLoaderActionConfig, context: ComponentActionContext) -> Any:
         return await NativeModel3DLoaderAction(

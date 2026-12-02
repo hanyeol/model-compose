@@ -4,8 +4,7 @@ from pydantic import Field
 from ...common import CommonComponentConfig, ComponentType
 
 class Model3DLoaderDriverType(str, Enum):
-    NATIVE  = "native"
-    BLENDER = "blender"
+    NATIVE = "native"
 
 class CommonModel3DLoaderComponentConfig(CommonComponentConfig):
     type: Literal[ComponentType.MODEL_3D_LOADER]

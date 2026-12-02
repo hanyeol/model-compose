@@ -6,7 +6,6 @@ from .impl import *
 Model3DLoaderComponentConfig = Annotated[
     Union[
         NativeModel3DLoaderComponentConfig,
-        BlenderModel3DLoaderComponentConfig,
     ],
     Field(discriminator="driver")
 ]

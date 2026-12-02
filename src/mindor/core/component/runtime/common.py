@@ -39,6 +39,9 @@ class ComponentRuntimeWorker(IpcRuntimeWorker):
     async def _start(self) -> None:
         self._loop = asyncio.get_event_loop()
 
+        heartbeat_timeout = getattr(self.component_config.runtime, "heartbeat_timeout", None)
+        self._watchdog_timeout = parse_time(heartbeat_timeout) if heartbeat_timeout is not None else None
+
         # Worker processes inherit no logger, so route `logging.*` to stderr
         # which the parent captures as the worker's log channel.
         if not LoggerInstances:
@@ -117,6 +120,9 @@ class ComponentRuntimeProxy(IpcRuntimeProxy):
         self.component_config: ComponentConfig = component_config
         self.global_configs: ComponentGlobalConfigs = global_configs
         self.channel: Any = channel
+
+        heartbeat_interval = getattr(component_config.runtime, "heartbeat_interval", None)
+        self._heartbeat_interval = parse_time(heartbeat_interval) if heartbeat_interval is not None else None
 
     async def _start(self) -> None:
         await self._send_start_message()

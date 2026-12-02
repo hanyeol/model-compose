@@ -30,6 +30,8 @@ class RuntimeRestartConfig(BaseModel):
 class CommonRuntimeConfig(BaseModel):
     type: RuntimeType = Field(..., description="Type of runtime.")
     restart: RuntimeRestartConfig = Field(default_factory=RuntimeRestartConfig, description="Policy applied when the worker exits.")
+    heartbeat_interval: Union[str, float] = Field(default="15s", description="Interval at which the controller sends IPC heartbeats to the worker; 0 disables.")
+    heartbeat_timeout: Union[str, float] = Field(default="60s", description="Idle duration after which the worker treats the controller as dead and self-terminates; 0 disables.")
 
     @field_validator("restart", mode="before")
     def normalize_restart(cls, value):

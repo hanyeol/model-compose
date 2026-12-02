@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Awaitable, Callable, Dict, Optional, Union
 from abc import ABC, abstractmethod
 from mindor.core.foundation.variable.codec import StreamKind, VariableCodec
+from mindor.core.logger import logging
 from mindor.core.utils.json import to_json_safe
 from .ipc_message import IpcMessage, IpcMessageType
 from .ipc_stream import IpcInboundStream, IpcOutboundStream, IpcStreamReader
@@ -36,13 +37,26 @@ class IpcRuntimeWorker(ABC):
         # and dispatches CALL_RESULT / CALL_ERROR messages back to it.
         self._pending_calls: Dict[str, asyncio.Future] = {}
 
+        # Idle watchdog: exit the dispatch loop when `_recv_message` stays
+        # silent longer than this. `None` or <= 0 disables.
+        self._watchdog_timeout: Optional[float] = None
+
     async def run(self) -> None:
         try:
             await self._start()
             await self._notify_status("ready")
 
+            watchdog_timeout = self._watchdog_timeout if (self._watchdog_timeout and self._watchdog_timeout > 0) else None
+
             while True:
-                data = await self._recv_message()
+                if watchdog_timeout is not None:
+                    try:
+                        data = await asyncio.wait_for(self._recv_message(), timeout=watchdog_timeout)
+                    except asyncio.TimeoutError:
+                        logging.warning("ipc-worker '%s': no IPC traffic for %.0fs; exiting", self.worker_id, watchdog_timeout)
+                        break
+                else:
+                    data = await self._recv_message()
 
                 if data is None:
                     break
@@ -98,6 +112,11 @@ class IpcRuntimeWorker(ABC):
                     await self._send_result(message.request_id, { "status": "stopped" })
 
                     break
+
+                if message.type == IpcMessageType.HEARTBEAT:
+                    # Fire-and-forget: receiving any message already reset the
+                    # idle watchdog above. No reply, no state change.
+                    continue
 
                 try:
                     await self._dispatch_message(message)

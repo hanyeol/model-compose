@@ -39,10 +39,13 @@ class IpcRuntimeProxy(ABC):
         self._event_callbacks: Dict[str, IpcEventCallback] = {}
         self._inbound_calls: Dict[str, asyncio.Task] = {}
         self._response_task: Optional[asyncio.Task] = None
+        self._heartbeat_task: Optional[asyncio.Task] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
 
         self._start_timeout: Optional[float] = None
         self._stop_timeout: Optional[float] = None
+        # Fire-and-forget HEARTBEAT interval. `None` or <= 0 disables the sender.
+        self._heartbeat_interval: Optional[float] = None
 
         self._codec: VariableCodec = VariableCodec()
         self._inbound_streams: Dict[str, IpcInboundStream] = {}
@@ -77,8 +80,21 @@ class IpcRuntimeProxy(ABC):
 
         await self._start()
 
+        if self._heartbeat_interval and self._heartbeat_interval > 0:
+            self._heartbeat_task = asyncio.create_task(self._send_heartbeats())
+
     async def stop(self) -> None:
         self._stop_requested = True
+
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+
+            try:
+                await self._heartbeat_task
+            except (asyncio.CancelledError, Exception):
+                pass
+
+            self._heartbeat_task = None
 
         try:
             await self._stop()
@@ -499,6 +515,24 @@ class IpcRuntimeProxy(ABC):
             type=IpcMessageType.STOP,
             request_id=ulid.ulid()
         ).serialize())
+
+    async def _send_heartbeats(self) -> None:
+        """Keep the worker's idle watchdog armed. Fire-and-forget."""
+        try:
+            while not self._closed:
+                await asyncio.sleep(self._heartbeat_interval)
+
+                if self._closed:
+                    return
+
+                try:
+                    await self._send_message(IpcMessage(
+                        type=IpcMessageType.HEARTBEAT,
+                    ).serialize())
+                except Exception:
+                    return
+        except asyncio.CancelledError:
+            pass
 
     async def _send_call_result_message(self, call_id: str, output: Any) -> None:
         await self._send_message(IpcMessage(

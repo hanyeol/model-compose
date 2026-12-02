@@ -165,14 +165,20 @@ class HttpClient:
             headers = CaseInsensitiveDict(headers)
             headers.pop("Content-Type", None)
 
-        return await session.request(
+        # Pass sentinel (via kwargs omission) when no explicit timeout — aiohttp treats
+        # timeout=None as "no limit" and overrides the session's 300s default.
+        request_params: Dict[str, Any] = dict(
             method=method,
             url=encode_url(url_or_path.lstrip("/")),
             params=params,
             data=data,
             headers=headers,
-            timeout=aiohttp.ClientTimeout(total=timeout) if timeout is not None else None
         )
+
+        if timeout is not None:
+            request_params["timeout"] = aiohttp.ClientTimeout(total=timeout)
+
+        return await session.request(**request_params)
 
     def _build_request_body(self, body: Optional[Any], headers: Optional[Dict[str, str]]) -> Tuple[Any, str]:
         content_type, _ = parse_options_header(headers, "Content-Type")

@@ -62,6 +62,7 @@ class HttpClientActionConfig(CommonActionConfig):
     params: Dict[str, Any] = Field(default_factory=dict, description="Query parameters appended to the request URL.")
     stream_format: Optional[HttpEventStreamFormat] = Field(default=None, description="Encoding format applied to each chunk of the stream payload.")
     stream_fragmented: bool = Field(default=True, description="Whether the stream carries a single logical result split into pieces (e.g., LLM token deltas) rather than independent events.")
+    timeout: Optional[Union[str, int, float]] = Field(default=None, description="Maximum time to wait for the HTTP response before failing.")
     completion: Optional[HttpClientCompletionConfig] = Field(default=None, description="Handling for asynchronous request completion via polling or callbacks.")
 
     @model_validator(mode="before")

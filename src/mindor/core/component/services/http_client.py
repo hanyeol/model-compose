@@ -112,10 +112,11 @@ class HttpClientAction(ComponentAction):
         params      = await context.render_variable(self.config.params)
         body        = await self._resolve_body(context)
         headers     = await context.render_variable(self.config.headers)
+        timeout     = await context.render_scalar(self.config.timeout, "time")
 
         is_direct_output = not self.config.output or self.config.output == "${response}"
 
-        response = await self.client.request(url_or_path, method, params, body, headers)
+        response = await self.client.request(url_or_path, method, params, body, headers, timeout=timeout)
 
         if isinstance(response, HttpEventStreamResource):
             async def _stream_chunk_generator(response=response, scope=f"stream:{id(response)}"):

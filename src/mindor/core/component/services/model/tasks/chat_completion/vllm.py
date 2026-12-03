@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
+from mindor.dsl.schema.action.impl.model.tasks.chat_completion.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.vllm import VllmChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
@@ -16,7 +17,8 @@ from .huggingface import HuggingfaceToolBuilder
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
-    from vllm import AsyncLLMEngine
+    from vllm import AsyncLLMEngine, SamplingParams
+    from vllm.sampling_params import GuidedDecodingParams
     from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
 class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
@@ -64,6 +66,38 @@ class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
 
         return await self._run_in_executor(self._build_chat_prompt, messages, tools, chat_template_kwargs)
 
+    async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
+        params = await super()._resolve_params(context)
+
+        response_format = await context.render_variable(self.config.response_format)
+
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+            if self.reasoning_parser is not None:
+                # vLLM has no lazy-grammar primitive, so applying the constraint from the first
+                # token would force the reasoning span into the response shape — which makes the
+                # model skip reasoning entirely. Refuse the combo instead of degrading silently.
+                raise ValueError(
+                    "vllm driver does not support reasoning_parser together with response_format "
+                    "(the grammar would apply during the reasoning span and break the model's "
+                    "thinking). Use the llamacpp driver, or drop one of the two settings."
+                )
+
+            params["sampling"].guided_decoding = self._build_guided_decoding(response_format)
+
+        return params
+
+    def _process_sequences(
+        self,
+        sequences: Union[List[str], List[AsyncIterator[str]]],
+        streaming: bool
+    ) -> Any:
+        builder = ChatChoicesBuilder(self.tool_call_parser, self.reasoning_parser)
+
+        if streaming:
+            return builder.stream(sequences)
+
+        return builder.build(sequences)
+
     def _build_chat_prompt(
         self,
         messages: Union[Dict[str, Any], List[Dict[str, Any]]],
@@ -79,17 +113,19 @@ class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
             **(chat_template_kwargs or {}),
         )
 
-    def _process_sequences(
-        self,
-        sequences: Union[List[str], List[AsyncIterator[str]]],
-        streaming: bool
-    ) -> Any:
-        builder = ChatChoicesBuilder(self.tool_call_parser, self.reasoning_parser)
+    def _build_guided_decoding(self, response_format: Any) -> GuidedDecodingParams:
+        from vllm.sampling_params import GuidedDecodingParams
 
-        if streaming:
-            return builder.stream(sequences)
+        if response_format.type == ResponseFormatType.JSON_OBJECT:
+            return GuidedDecodingParams(json={ "type": "object" })
 
-        return builder.build(sequences)
+        if response_format.type == ResponseFormatType.JSON_SCHEMA:
+            return GuidedDecodingParams(json=response_format.json_schema)
+
+        if response_format.type == ResponseFormatType.GRAMMAR:
+            return GuidedDecodingParams(grammar=response_format.grammar)
+
+        raise ValueError(f"Unsupported response_format type: {response_format.type}")
 
 @register_model_task_driver(ModelTaskType.CHAT_COMPLETION, ModelDriverType.VLLM)
 class VllmChatCompletionTaskDriver(VllmModelTaskDriver):

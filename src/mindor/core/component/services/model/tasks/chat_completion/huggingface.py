@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
+from mindor.dsl.schema.action.impl.model.tasks.chat_completion.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.huggingface import HuggingfaceChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
@@ -70,6 +71,34 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
 
         return await self._run_in_executor(self._build_chat_prompt, messages, tools, chat_template_kwargs)
 
+    async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
+        params = await super()._resolve_params(context)
+
+        response_format = await context.render_variable(self.config.response_format)
+
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+            # transformers has no native structured-decoding primitive; the usual path is a
+            # third-party logits processor (outlines, xgrammar, lm-format-enforcer) that we
+            # don't yet wire in. Refuse rather than silently emit unconstrained output.
+            raise ValueError(
+                "huggingface driver does not support response_format. Use the llamacpp, "
+                "vllm, or sglang driver, or drop the response_format setting."
+            )
+
+        return params
+
+    def _process_sequences(
+        self,
+        sequences: Union[List[str], List[AsyncIterator[str]]],
+        streaming: bool
+    ) -> Any:
+        builder = ChatChoicesBuilder(self.tool_call_parser, self.reasoning_parser)
+
+        if streaming:
+            return builder.stream(sequences)
+
+        return builder.build(sequences)
+
     def _build_chat_prompt(
         self,
         messages: Union[Dict[str, Any], List[Dict[str, Any]]],
@@ -84,18 +113,6 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
             **({ "chat_template": self.chat_template } if self.chat_template else {}),
             **(chat_template_kwargs or {}),
         )
-
-    def _process_sequences(
-        self,
-        sequences: Union[List[str], List[AsyncIterator[str]]],
-        streaming: bool
-    ) -> Any:
-        builder = ChatChoicesBuilder(self.tool_call_parser, self.reasoning_parser)
-
-        if streaming:
-            return builder.stream(sequences)
-
-        return builder.build(sequences)
 
 @register_model_task_driver(ModelTaskType.CHAT_COMPLETION, ModelDriverType.HUGGINGFACE)
 class HuggingfaceChatCompletionTaskDriver(HuggingfaceLanguageModelTaskDriver):

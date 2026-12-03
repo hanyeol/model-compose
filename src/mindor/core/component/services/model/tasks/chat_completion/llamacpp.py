@@ -123,7 +123,7 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
             return LlamaGrammar.from_json_schema(json.dumps({ "type": "object" }))
 
         if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return LlamaGrammar.from_json_schema(json.dumps(response_format.json_schema))
+            return LlamaGrammar.from_json_schema(json.dumps(response_format.schema_))
 
         if response_format.type == ResponseFormatType.GRAMMAR:
             return LlamaGrammar.from_string(response_format.grammar)

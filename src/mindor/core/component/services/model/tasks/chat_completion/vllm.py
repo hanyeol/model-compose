@@ -120,7 +120,7 @@ class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
             return GuidedDecodingParams(json={ "type": "object" })
 
         if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return GuidedDecodingParams(json=response_format.json_schema)
+            return GuidedDecodingParams(json=response_format.schema_)
 
         if response_format.type == ResponseFormatType.GRAMMAR:
             return GuidedDecodingParams(grammar=response_format.grammar)

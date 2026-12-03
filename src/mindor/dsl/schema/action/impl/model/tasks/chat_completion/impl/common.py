@@ -18,9 +18,9 @@ class JsonObjectResponseFormat(BaseModel):
 
 class JsonSchemaResponseFormat(BaseModel):
     type: Literal[ResponseFormatType.JSON_SCHEMA] = Field(default=ResponseFormatType.JSON_SCHEMA)
-    json_schema: Dict[str, Any] = Field(..., alias="schema", description="JSON Schema the model's output must conform to.")
+    schema_: Dict[str, Any] = Field(..., alias="schema", description="JSON Schema the model's output must conform to.")
 
-    model_config = { "populate_by_name": True }
+    model_config = { "populate_by_name": True }  # `schema` shadows BaseModel.schema(), so accept it via alias.
 
 class GrammarResponseFormat(BaseModel):
     type: Literal[ResponseFormatType.GRAMMAR] = Field(default=ResponseFormatType.GRAMMAR)

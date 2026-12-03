@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Dict, Iterable, Optional
+from typing import Dict, Optional
 
 class CommonShell(ABC):
     """Builds remote shell commands for provisioning Python workloads on
@@ -13,15 +13,11 @@ class CommonShell(ABC):
     `virtualenv.remote` for consumers). Each method returns a
     self-contained command string ready to be fed to the SSH transport.
 
-    Methods come in two groups:
-
-    - **Process-level** (``launch_module_command``, ``pyenv_python_path``)
-      used by both the process and virtualenv remote runtimes.
-    - **Venv-level** (``venv_python_path``, ``create_venv_command``,
-      ``write_pth_command``, ``install_requirements_command``) used
-      only by the virtualenv remote runtime. They live on the base
-      class to keep the dialect selection trivial — callers just do
-      not invoke them when they do not apply.
+    Provisioning verbs (venv creation, requirement installs, pth writes)
+    run through ``oneliner_script_command`` with a python script body,
+    not through dialect-specific shell builders — the dialect only
+    matters for launching the long-lived worker and for filesystem path
+    conventions.
     """
 
     @property
@@ -42,24 +38,6 @@ class CommonShell(ABC):
     ) -> str:
         """Launch ``python -m <module>`` under ``working_dir`` (optional)
         with ``env`` set in the subprocess."""
-
-    @abstractmethod
-    def create_venv_command(self, python: str, venv_path: str) -> str:
-        """Idempotent command: skip if the venv already has a python,
-        otherwise run ``<python> -m venv <venv_path>``."""
-
-    @abstractmethod
-    def write_pth_command(self, pth_path: str, entry: str) -> str:
-        """Write a single-line ``.pth`` file containing ``entry``."""
-
-    @abstractmethod
-    def install_requirements_command(
-        self,
-        venv_path: str,
-        requirements: Iterable[str],
-    ) -> str:
-        """Install the given requirement files into the venv, preferring
-        ``uv`` on PATH when available and falling back to the venv's pip."""
 
     @abstractmethod
     def oneliner_script_command(self, python: str, script: str) -> str:

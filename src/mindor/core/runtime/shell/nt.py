@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, Iterable, Optional
+from typing import Dict, Optional
 from .common import CommonShell
 import base64, ntpath
 
@@ -33,47 +33,6 @@ class WindowsShell(CommonShell):
         # worker runs as a child of the login powershell. SIGINT is still
         # relayed because OpenSSH's shell forwards Ctrl-C.
         commands.append(f"& {self._quote(python)} -m {self._quote(module)}")
-
-        return "; ".join(commands)
-
-    def create_venv_command(self, python: str, venv_path: str) -> str:
-        venv_python = self.venv_python_path(venv_path)
-
-        return (
-            f"if (-not (Test-Path -LiteralPath {self._quote(venv_python)})) {{ "
-            f"& {self._quote(python)} -m venv {self._quote(venv_path)} "
-            f"}}"
-        )
-
-    def write_pth_command(self, pth_path: str, entry: str) -> str:
-        # Set-Content writes with the configured encoding; -Encoding ascii keeps
-        # the file sys.path-compatible on vanilla CPython installs.
-        return (
-            f"Set-Content -LiteralPath {self._quote(pth_path)} "
-            f"-Encoding ascii -Value {self._quote(entry)}"
-        )
-
-    def install_requirements_command(
-        self,
-        venv_path: str,
-        requirements: Iterable[str],
-    ) -> str:
-        venv_python = self.venv_python_path(venv_path)
-        venv_pip = ntpath.join(venv_path, "Scripts", "pip.exe")
-
-        commands = [
-            "$HasUv = (Get-Command uv -ErrorAction SilentlyContinue) -ne $null",
-        ]
-
-        for requirement in requirements:
-            requirement = self._quote(requirement)
-            uv_cmd = f"& uv pip install --python {self._quote(venv_python)} -r {requirement}"
-            pip_cmd = f"& {self._quote(venv_pip)} install --disable-pip-version-check -r {requirement}"
-            commands.append(
-                f"if (Test-Path -LiteralPath {requirement}) {{ "
-                f"if ($HasUv) {{ {uv_cmd} }} else {{ {pip_cmd} }} "
-                f"}}"
-            )
 
         return "; ".join(commands)
 

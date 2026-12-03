@@ -125,11 +125,20 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
     async def create_venv(self) -> None:
         """Run ``<python> -m venv <path>`` on the remote host (idempotent)."""
-        command = self._shell.create_venv_command(self._executable, self._venv_path)
+        venv_python = self._shell.venv_python_path(self._venv_path)
 
         logging.info("virtualenv: creating remote venv at %s:%s...", self._transport.host, self._venv_path)
 
-        await self._run_remote_command(command)
+        script = (
+            "import os, subprocess, sys\n"
+            f"venv_python = {venv_python!r}\n"
+            f"venv_path = {self._venv_path!r}\n"
+            "if not os.path.exists(venv_python):\n"
+            "    subprocess.run([sys.executable, '-m', 'venv', venv_path],\n"
+            "                   check=True, capture_output=True, text=True)\n"
+        )
+
+        await self._run_command_script(script)
 
     async def install_mindor_source(self) -> None:
         """Write a ``mindor.pth`` file into the remote venv's site-packages
@@ -162,11 +171,14 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         pth_path = self._shell.join_path(site_packages, "mindor.pth")
 
-        command = self._shell.write_pth_command(pth_path, mindor_source_root)
-
         logging.info("virtualenv: installing mindor source via %s -> %s", pth_path, mindor_source_root)
 
-        await self._run_remote_command(command)
+        script = (
+            "import pathlib\n"
+            f"pathlib.Path({pth_path!r}).write_text({mindor_source_root!r} + '\\n', encoding='ascii')\n"
+        )
+
+        await self._run_command_script(script)
 
     async def install_requirements(self, extra_requirements: Iterable[str] = ()) -> None:
         """Pip install mindor's own runtime requirements (shipped alongside
@@ -174,12 +186,28 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
         the caller. Each extra path is an absolute path on the remote or a
         path relative to the SSH working_dir; missing files are skipped."""
         requirements = [ await self._mindor_requirements_path(), *extra_requirements ]
-
-        command = self._shell.install_requirements_command(self._venv_path, requirements)
+        venv_python = self._shell.venv_python_path(self._venv_path)
 
         logging.info("virtualenv: installing remote requirements on %s...", self._transport.host)
 
-        await self._run_remote_command(command)
+        # Prefer uv when available on the remote PATH; fall back to the
+        # venv's own pip. Missing requirement files are skipped silently
+        # (same semantics as the shell-era builder).
+        script = (
+            "import os, shutil, subprocess\n"
+            f"venv_python = {venv_python!r}\n"
+            f"requirements = {list(requirements)!r}\n"
+            "if shutil.which('uv'):\n"
+            "    install = ['uv', 'pip', 'install', '--python', venv_python]\n"
+            "else:\n"
+            "    install = [venv_python, '-m', 'pip', 'install', '--disable-pip-version-check']\n"
+            "for requirement in requirements:\n"
+            "    if os.path.isfile(requirement):\n"
+            "        subprocess.run(install + ['-r', requirement],\n"
+            "                       check=True, capture_output=True, text=True)\n"
+        )
+
+        await self._run_command_script(script)
 
     async def start(self, env: Optional[Dict[str, str]] = None) -> SshExecChannel:
         """Launch the worker via the venv's python over an SSH exec channel."""
@@ -311,25 +339,79 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
             working_dir=self._transport.working_dir,
         )
 
-    async def _run_remote_command(self, command: str) -> None:
-        """Run ``command`` on the remote host via a one-shot exec channel
-        and wait for exit. Raises ``RuntimeError`` on non-zero exit."""
-        working_dir = self._transport.working_dir
+    async def _run_command_script(self, script: str) -> None:
+        """Run a python ``script`` on the remote and wait for its IPC result.
 
-        if working_dir:
-            command = f"cd {working_dir}; {command}"
+        The script is wrapped in a harness that captures any exception and
+        reports it back to the host as an ``IpcMessageType.ERROR`` frame;
+        a successful run emits an ``IpcMessageType.STATUS`` frame. The
+        host deserializes the single frame on stdout and raises
+        ``RuntimeError`` on error, surfacing the remote traceback tail.
+
+        Using IPC frames (instead of parsing exit status + raw stderr)
+        keeps the wire format consistent with the lock-holder script and
+        avoids ``SshExecChannel.recv`` — which already speaks length-prefixed
+        frames — from mis-parsing free-form stdout (issue #138).
+        """
+        command_script = self._build_command_script(script)
+        command = self._shell.oneliner_script_command(self._executable, command_script)
 
         channel = await self._transport.open_exec_channel(command)
 
         try:
-            # Drain the channel to EOF so we see the full exit status.
-            while True:
-                data = await channel.recv()
+            frame = await channel.recv()
 
-                if data is None:
-                    break
+            if frame is None:
+                raise RuntimeError("remote command exited without a result frame")
+
+            message = IpcMessage.deserialize(frame)
+
+            if message.type == IpcMessageType.ERROR:
+                payload = message.payload or {}
+                raise RuntimeError(f"remote command failed: {payload.get('error', '').strip()}")
+
+            if message.type != IpcMessageType.STATUS:
+                raise RuntimeError(f"unexpected IPC frame from remote command: {message.type}")
         finally:
             channel.close()
+
+    @staticmethod
+    def _build_command_script(script: str) -> str:
+        """Wrap ``script`` so its outcome reaches the host as one IPC frame.
+
+        ``subprocess.CalledProcessError`` is formatted to include the failed
+        argv and the tail of stderr, which is the usual root-cause signal
+        for `pip install` / `python -m venv` failures. All other exceptions
+        fall back to ``traceback.format_exc`` so Python-side bugs in the
+        script still surface with a stack."""
+        done_message = IpcMessage(
+            type=IpcMessageType.STATUS,
+            payload={ "status": "done" }
+        )
+
+        return (
+            "import sys, traceback, subprocess\n"
+            "from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType\n"
+            f"done_message = {done_message.serialize()!r}\n"
+            "try:\n"
+            + "".join(f"    {line}\n" for line in script.splitlines()) +
+            "except subprocess.CalledProcessError as exc:\n"
+            "    stderr_tail = (exc.stderr or '')[-8192:] if isinstance(exc.stderr, str) else ''\n"
+            "    error = f'{exc.cmd!r} exited with {exc.returncode}'\n"
+            "    if stderr_tail:\n"
+            "        error += f': {stderr_tail}'\n"
+            "    err_message = IpcMessage(type=IpcMessageType.ERROR, payload={'error': error}).serialize()\n"
+            "    sys.stdout.buffer.write(err_message)\n"
+            "    sys.stdout.buffer.flush()\n"
+            "    sys.exit(0)\n"
+            "except Exception:\n"
+            "    err_message = IpcMessage(type=IpcMessageType.ERROR, payload={'error': traceback.format_exc()}).serialize()\n"
+            "    sys.stdout.buffer.write(err_message)\n"
+            "    sys.stdout.buffer.flush()\n"
+            "    sys.exit(0)\n"
+            "sys.stdout.buffer.write(done_message)\n"
+            "sys.stdout.buffer.flush()\n"
+        )
 
     @staticmethod
     def _build_lock_holder_script(lock_path: str) -> str:
@@ -370,12 +452,12 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
         The holder sends a single length-prefixed IPC message after
         acquiring the lock; ``channel.recv()`` reads one complete
         message at a time, so one call is enough."""
-        serialized = await channel.recv()
+        frame = await channel.recv()
 
-        if serialized is None:
+        if frame is None:
             raise RuntimeError("remote lock holder exited before signalling readiness")
 
-        message = IpcMessage.deserialize(serialized)
+        message = IpcMessage.deserialize(frame)
 
         if message.type != IpcMessageType.STATUS or (message.payload or {}).get("status") != "lock-ready":
             raise RuntimeError(f"unexpected IPC frame from remote lock holder: {message.type}")

@@ -143,6 +143,7 @@ class Flux2KleinHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationB
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
             return await Flux2KleinHuggingfaceImageGenerationGenerateAction(
+                self,
                 action,
                 self.pipelines.get(action.method),
                 self.device,
@@ -151,6 +152,7 @@ class Flux2KleinHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationB
 
         if action.method == ImageGenerationActionMethod.INPAINT:
             return await Flux2KleinHuggingfaceImageGenerationInpaintAction(
+                self,
                 action,
                 self.pipelines.get(action.method),
                 self.device,

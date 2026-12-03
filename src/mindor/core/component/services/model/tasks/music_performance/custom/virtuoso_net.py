@@ -231,7 +231,9 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MusicPerformanceActionMethod.RENDER:
             return await VirtuosoNetMusicPerformanceModelRenderAction(
-                action, self.inference_model,
+                self,
+                action,
+                self.inference_model,
             ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

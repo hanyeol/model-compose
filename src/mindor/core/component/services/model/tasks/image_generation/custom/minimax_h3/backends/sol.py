@@ -283,6 +283,7 @@ class MinimaxH3SolImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
             return await MinimaxH3SolImageGenerationGenerateAction(
+                self,
                 action,
                 self.pipeline,
                 self.device,
@@ -291,6 +292,7 @@ class MinimaxH3SolImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver):
 
         if action.method == ImageGenerationActionMethod.EDIT:
             return await MinimaxH3SolImageGenerationEditAction(
+                self,
                 action,
                 self.pipeline,
                 self.device,

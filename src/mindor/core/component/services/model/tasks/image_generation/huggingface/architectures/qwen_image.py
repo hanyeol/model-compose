@@ -5,11 +5,12 @@ from typing import Type, Optional, Tuple, Dict, List, Any
 from collections.abc import AsyncIterator
 
 from mindor.dsl.schema.action import ModelActionConfig, ImageGenerationActionMethod
+from mindor.dsl.schema.component.common import ComponentRunConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from mindor.core.foundation.variable.image import collect_images
 from mindor.core.foundation.cancellation import CancellationToken
-from .....base import ComponentActionContext
+from .....base import ComponentActionContext, ComponentService
 from ..base import HuggingfaceImageGenerationTaskAction, HuggingfaceImageGenerationBaseDriver
 from PIL import Image as PILImage
 
@@ -18,6 +19,21 @@ if TYPE_CHECKING:
     import torch
 
 class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerationTaskAction):
+    def __init__(
+        self,
+        owner: ComponentService,
+        config,
+        pipeline,
+        device,
+        controlnet_count: int = 0,
+        external_text_encoder: Optional[ComponentService] = None,
+        text_encoder_call: Optional[ComponentRunConfig] = None,
+    ):
+        super().__init__(owner, config, pipeline, device, controlnet_count)
+
+        self.external_text_encoder: Optional[ComponentService] = external_text_encoder
+        self.text_encoder_call: Optional[ComponentRunConfig] = text_encoder_call
+
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         prompt          = await context.render_text(self.config.prompt)
         negative_prompt = await context.render_variable(self.config.negative_prompt)
@@ -26,7 +42,7 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
         is_single_input    = not isinstance(prompt, (list, StreamIterator, AsyncIterator))
         is_streaming_input = isinstance(prompt, (StreamIterator, AsyncIterator))
 
-        return (prompt, negative_prompt, image), prompt, is_single_input, is_streaming_input
+        return (prompt, negative_prompt, image, context), prompt, is_single_input, is_streaming_input
 
     async def _resolve_pipeline_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_pipeline_params(context)
@@ -54,7 +70,7 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[PILImage.Image]:
-        prompts, negative_prompts, images = inputs
+        prompts, negative_prompts, images, context = inputs
 
         if all(value is None for value in negative_prompts):
             negative_prompts = None
@@ -65,6 +81,15 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
         if images is not None:
             images = await collect_images(images)
 
+        prompt_embeds: Optional[Dict[str, Any]] = None
+
+        if self.external_text_encoder is not None:
+            prompt_embeds = await self._encode_prompts_externally(
+                context,
+                list(prompts),
+                list(negative_prompts) if negative_prompts is not None else None,
+            )
+
         def _generate() -> List[PILImage.Image]:
             if images is not None:
                 # QwenImage21Pipeline treats `image` as one flat condition set shared across
@@ -74,12 +99,16 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
                 for index, prompt in enumerate(prompts):
                     pipeline_params: Dict[str, Any] = {
                         **params["pipeline"],
-                        "prompt": [ prompt ],
                         "image": images[index],
                     }
 
-                    if negative_prompts is not None:
-                        pipeline_params["negative_prompt"] = [ negative_prompts[index] ]
+                    if prompt_embeds is not None:
+                        self._apply_prompt_embeds_slice(pipeline_params, prompt_embeds, index)
+                    else:
+                        pipeline_params["prompt"] = [ prompt ]
+
+                        if negative_prompts is not None:
+                            pipeline_params["negative_prompt"] = [ negative_prompts[index] ]
 
                     results.extend(self._process_pipeline(pipeline_params, params, cancellation_token))
 
@@ -87,17 +116,73 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
             else:
                 pipeline_params: Dict[str, Any] = {
                     **params["pipeline"],
-                    "prompt": list(prompts),
                 }
 
-                if negative_prompts is not None:
-                    pipeline_params["negative_prompt"] = list(negative_prompts)
+                if prompt_embeds is not None:
+                    pipeline_params.update(prompt_embeds)
+                else:
+                    pipeline_params["prompt"] = list(prompts)
+
+                    if negative_prompts is not None:
+                        pipeline_params["negative_prompt"] = list(negative_prompts)
 
                 return self._process_pipeline(pipeline_params, params, cancellation_token)
 
         return await self._run_in_executor(_generate)
 
+    async def _encode_prompts_externally(
+        self,
+        context: ComponentActionContext,
+        prompts: List[str],
+        negative_prompts: Optional[List[Optional[str]]],
+    ) -> Dict[str, Any]:
+        """Register the current batch as sources (`${prompt}`, `${negative_prompt}`)
+        so the user-declared `text_encoder.input` template resolves against
+        this batch, then delegate encoding to the external vision-text-encoding
+        component.
+        """
+        context.register_source("prompt", prompts)
+
+        if negative_prompts is not None:
+            context.register_source("negative_prompt", negative_prompts)
+
+        te_input = await context.render_variable(self.text_encoder_call.input)
+        te_output = await self.external_text_encoder.run(
+            self.text_encoder_call.action,
+            context.run_id,
+            te_input,
+        )
+
+        result: Dict[str, Any] = {
+            "prompt_embeds":      te_output["prompt_embeds"],
+            "prompt_embeds_mask": te_output["prompt_embeds_mask"],
+        }
+
+        if "negative_prompt_embeds" in te_output:
+            result["negative_prompt_embeds"]      = te_output["negative_prompt_embeds"]
+            result["negative_prompt_embeds_mask"] = te_output["negative_prompt_embeds_mask"]
+
+        return result
+
+    @staticmethod
+    def _apply_prompt_embeds_slice(
+        pipeline_params: Dict[str, Any],
+        prompt_embeds: Dict[str, Any],
+        index: int,
+    ) -> None:
+        pipeline_params["prompt_embeds"]      = prompt_embeds["prompt_embeds"][index : index + 1]
+        pipeline_params["prompt_embeds_mask"] = prompt_embeds["prompt_embeds_mask"][index : index + 1]
+
+        if "negative_prompt_embeds" in prompt_embeds:
+            pipeline_params["negative_prompt_embeds"]      = prompt_embeds["negative_prompt_embeds"][index : index + 1]
+            pipeline_params["negative_prompt_embeds_mask"] = prompt_embeds["negative_prompt_embeds_mask"][index : index + 1]
+
 class QwenImageHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBaseDriver):
+    def __init__(self, owner: ComponentService, daemon: bool):
+        super().__init__(owner, daemon)
+
+        self._external_text_encoder: Optional[ComponentService] = None
+
     def _get_torch_requirements(self) -> List[str]:
         # Qwen3-VL text encoder's processor lazily loads Qwen3VLVideoProcessor,
         # which pulls in torchvision.
@@ -125,13 +210,38 @@ class QwenImageHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBa
         # text_encoder is Qwen3-VL (~7B); quantizing it is the biggest single VRAM win after the transformer.
         return [ "transformer", "text_encoder" ]
 
+    async def _load_model(self) -> None:
+        if self.config.text_encoder is not None:
+            self._external_text_encoder = self.owner.create_component(self.config.text_encoder.component)
+
+        await super()._load_model()
+
+    async def _unload_model(self) -> None:
+        self._external_text_encoder = None
+        await super()._unload_model()
+
+    async def _load_pipeline_submodules(self, device: torch.device, dtype: torch.dtype) -> Dict[str, Any]:
+        submodules = await super()._load_pipeline_submodules(device, dtype)
+
+        if self.config.text_encoder is not None:
+            # The external vision-text-encoding component produces prompt_embeds
+            # directly, so the pipeline never needs its bundled text encoder or
+            # tokenizer — skip loading them to free the VRAM they would occupy.
+            submodules["text_encoder"] = None
+            submodules["tokenizer"]    = None
+
+        return submodules
+
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
             return await QwenImageHuggingfaceImageGenerationGenerateAction(
+                self,
                 action,
                 self.pipelines.get(action.method),
                 self.device,
-                self._get_controlnet_count()
+                self._get_controlnet_count(),
+                external_text_encoder=self._external_text_encoder,
+                text_encoder_call=self.config.text_encoder,
             ).run(context)
 
         raise ValueError(f"Inpainting is not supported for architecture: qwen-image")

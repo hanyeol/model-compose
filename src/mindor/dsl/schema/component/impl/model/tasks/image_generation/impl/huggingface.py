@@ -10,6 +10,7 @@ from mindor.dsl.schema.action import (
     QwenImageHuggingfaceImageGenerationModelActionConfig,
     QwenImageEditHuggingfaceImageGenerationModelActionConfig,
 )
+from mindor.dsl.schema.component.common import ComponentRunConfig
 from .common import CommonImageGenerationModelComponentConfig
 from ...base.diffusion import DiffusionCpuOffload, DiffusionSchedulerConfig
 from ...common import ModelDriverType
@@ -51,10 +52,12 @@ class HunyuanImageHuggingfaceImageGenerationModelComponentConfig(CommonHuggingfa
 
 class QwenImageHuggingfaceImageGenerationModelComponentConfig(CommonHuggingfaceImageGenerationModelComponentConfig):
     architecture: Literal[HuggingfaceImageGenerationModelArchitecture.QWEN_IMAGE]
+    text_encoder: Optional[ComponentRunConfig] = Field(default=None, description="External vision-text-encoding component whose output replaces the pipeline's built-in text encoder; when set, the bundled text_encoder and tokenizer are skipped at load time and prompt_embeds are injected per call.")
     actions: List[QwenImageHuggingfaceImageGenerationModelActionConfig] = Field(default_factory=list, description="Actions this image generation component exposes to workflows.")
 
 class QwenImageEditHuggingfaceImageGenerationModelComponentConfig(CommonHuggingfaceImageGenerationModelComponentConfig):
     architecture: Literal[HuggingfaceImageGenerationModelArchitecture.QWEN_IMAGE_EDIT]
+    text_encoder: Optional[ComponentRunConfig] = Field(default=None, description="External vision-text-encoding component whose output replaces the pipeline's built-in text encoder; when set, the bundled text_encoder, tokenizer and processor are skipped at load time and prompt_embeds are injected per call.")
     actions: List[QwenImageEditHuggingfaceImageGenerationModelActionConfig] = Field(default_factory=list, description="Actions this image editing component exposes to workflows.")
 
 HuggingfaceImageGenerationModelComponentConfig = Annotated[

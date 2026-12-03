@@ -444,6 +444,7 @@ class DoclingDocumentLoaderDriver(DocumentLoaderDriver):
 
     async def _run(self, action: DocumentLoaderActionConfig, context: ComponentActionContext) -> Any:
         return await DoclingDocumentLoaderAction(
+            self,
             action,
             self._converter,
             self._tokenizer,

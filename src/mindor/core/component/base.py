@@ -278,6 +278,9 @@ class ComponentService(AsyncService):
     async def run_in_executor(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         return await self._run_in_executor(fn, *args, **kwargs)
 
+    def create_component(self, component_id: str) -> ComponentService:
+        return self._create_component(component_id)
+
     async def _start(self) -> None:
         if self.work_queue:
             await self.work_queue.start()

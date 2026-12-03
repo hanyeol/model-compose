@@ -306,7 +306,10 @@ class MidiDdspMusicGenerationTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MusicGenerationActionMethod.GENERATE:
             return await MidiDdspMusicGenerationModelGenerateAction(
-                action, self.synthesis_generator, self.expression_generator,
+                self,
+                action,
+                self.synthesis_generator,
+                self.expression_generator,
             ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

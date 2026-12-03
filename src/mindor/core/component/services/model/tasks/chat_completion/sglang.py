@@ -81,7 +81,7 @@ class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
                     "thinking). Use the llamacpp driver, or drop one of the two settings."
                 )
 
-            params["sampling"].update(self._build_constraint(response_format))
+            params["sampling"].update(self._build_sampling_constraint_params(response_format))
 
         return params
 
@@ -112,7 +112,7 @@ class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
             **(chat_template_kwargs or {}),
         )
 
-    def _build_constraint(self, response_format: Any) -> Dict[str, Any]:
+    def _build_sampling_constraint_params(self, response_format: Any) -> Dict[str, Any]:
         # GBNF and SGLang's ebnf are near-but-not-identical dialects; users porting a grammar
         # from llamacpp should expect minor edits (e.g. SGLang rejects some character-class
         # shorthand). Documented as a known caveat.

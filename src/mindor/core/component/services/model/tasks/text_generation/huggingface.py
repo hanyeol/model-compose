@@ -48,6 +48,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
         temperature          = await context.render_variable(self.config.params.temperature) if do_sample else None
         top_k                = await context.render_variable(self.config.params.top_k) if do_sample else None
         top_p                = await context.render_variable(self.config.params.top_p) if do_sample else None
+        min_p                = await context.render_variable(self.config.params.min_p) if do_sample else None
         num_beams            = await context.render_variable(self.config.params.num_beams)
         length_penalty       = await context.render_variable(self.config.params.length_penalty) if num_beams > 1 else None
         early_stopping       = await context.render_variable(self.config.params.early_stopping) if num_beams > 1 else False
@@ -86,6 +87,9 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
 
             if top_p is not None:
                 generation_params["top_p"] = top_p
+
+            if min_p is not None:
+                generation_params["min_p"] = min_p
 
         if num_beams > 1:
             if length_penalty is not None:

@@ -43,6 +43,7 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
         temperature          = await context.render_variable(self.config.params.temperature) if do_sample else None
         top_k                = await context.render_variable(self.config.params.top_k) if do_sample else None
         top_p                = await context.render_variable(self.config.params.top_p) if do_sample else None
+        min_p                = await context.render_variable(self.config.params.min_p) if do_sample else None
 
         if params["max_input_length"] is not None:
             logging.warning("vLLM backend does not support max_input_length; ignoring configured value %r.", params["max_input_length"])
@@ -64,6 +65,9 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
 
             if top_p is not None:
                 sampling_params["top_p"] = top_p
+
+            if min_p is not None:
+                sampling_params["min_p"] = min_p
         else:
             sampling_params["temperature"] = 0.0
 

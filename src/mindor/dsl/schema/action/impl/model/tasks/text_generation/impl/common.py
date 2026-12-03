@@ -7,6 +7,7 @@ class TextGenerationParamsConfig(BaseModel):
     temperature: Union[float, str] = Field(default=0.7, description="Sampling temperature; higher values produce more random outputs.")
     top_k: Union[int, str] = Field(default=50, description="Top-K sampling cutoff; restricts sampling to the K most likely tokens.")
     top_p: Union[float, str] = Field(default=0.9, description="Nucleus (top-p) sampling threshold, from 0.0 to 1.0.")
+    min_p: Optional[Union[float, str]] = Field(default=None, description="Minimum token-probability cutoff relative to the most likely token, from 0.0 to 1.0.")
     num_beams: Union[int, str] = Field(default=1, description="Number of beams used in beam search.")
     length_penalty: Union[float, str] = Field(default=1.0, description="Length penalty applied during beam search.")
     early_stopping: bool = Field(default=True, description="Whether beam search stops once all beams finish generating.")

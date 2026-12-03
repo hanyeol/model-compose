@@ -49,30 +49,32 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
         self.reasoning_parser: Optional[ReasoningParser] = ReasoningParser(reasoning_parser) if reasoning_parser else None
 
     async def _prepare_input(self, context: ComponentActionContext) -> Union[str, List[str], AsyncIterator[str]]:
-        messages = await context.render_variable(self.config.messages)
-        tools    = await context.render_variable(self.config.tools)
+        messages             = await context.render_variable(self.config.messages)
+        tools                = await context.render_variable(self.config.tools)
+        chat_template_kwargs = await context.render_variable(self.config.chat_template_kwargs)
 
         tools = HuggingfaceToolBuilder(self.tools or []).build(tools) or None
 
         if isinstance(messages, (StreamIterator, AsyncIterator)):
             async def _iterate_prompts(batch_messages):
                 async for messages in batch_messages:
-                    yield await self._run_in_executor(self._build_chat_prompt, messages, tools)
+                    yield await self._run_in_executor(self._build_chat_prompt, messages, tools, chat_template_kwargs)
 
             return _iterate_prompts(messages)
 
         if isinstance(messages, list) and len(messages) > 0 and isinstance(messages[0], list):
             def _list_prompts(batch_messages):
-                return [ self._build_chat_prompt(messages, tools) for messages in batch_messages ]
+                return [ self._build_chat_prompt(messages, tools, chat_template_kwargs) for messages in batch_messages ]
 
             return await self._run_in_executor(_list_prompts, messages)
 
-        return await self._run_in_executor(self._build_chat_prompt, messages, tools)
+        return await self._run_in_executor(self._build_chat_prompt, messages, tools, chat_template_kwargs)
 
     def _build_chat_prompt(
         self,
         messages: Union[Dict[str, Any], List[Dict[str, Any]]],
-        tools: Optional[List[Dict[str, Any]]]
+        tools: Optional[List[Dict[str, Any]]],
+        chat_template_kwargs: Optional[Dict[str, Any]] = None,
     ) -> str:
         return self.tokenizer.apply_chat_template(
             messages,
@@ -80,6 +82,7 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
             add_generation_prompt=True,
             **({ "tools": tools } if tools else {}),
             **({ "chat_template": self.chat_template } if self.chat_template else {}),
+            **(chat_template_kwargs or {}),
         )
 
     def _process_sequences(

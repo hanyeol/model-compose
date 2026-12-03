@@ -39,8 +39,9 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
         self.reasoning_parser: Optional[ReasoningParser] = ReasoningParser(reasoning_parser) if reasoning_parser else None
 
     async def _prepare_input(self, context: ComponentActionContext) -> Union[str, List[str], AsyncIterator[str]]:
-        messages = await context.render_variable(self.config.messages)
-        tools    = await context.render_variable(self.config.tools)
+        messages             = await context.render_variable(self.config.messages)
+        tools                = await context.render_variable(self.config.tools)
+        chat_template_kwargs = await context.render_variable(self.config.chat_template_kwargs)
 
         tools = HuggingfaceToolBuilder(self.tools or []).build(tools) or None
 
@@ -49,7 +50,7 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
 
             async def _iterate_prompts(batch_messages):
                 async for messages in batch_messages:
-                    yield self._build_chat_prompt(messages, tools, formatter)
+                    yield self._build_chat_prompt(messages, tools, chat_template_kwargs, formatter)
 
             return _iterate_prompts(messages)
 
@@ -57,24 +58,26 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
             formatter = self._resolve_chat_formatter()
 
             def _list_prompts(batch_messages):
-                return [ self._build_chat_prompt(messages, tools, formatter) for messages in batch_messages ]
+                return [ self._build_chat_prompt(messages, tools, chat_template_kwargs, formatter) for messages in batch_messages ]
 
             return _list_prompts(messages)
-    
-        return self._build_chat_prompt(messages, tools, self._resolve_chat_formatter())
+
+        return self._build_chat_prompt(messages, tools, chat_template_kwargs, self._resolve_chat_formatter())
 
     def _build_chat_prompt(
         self,
         messages: Union[Dict[str, Any], List[Dict[str, Any]]],
         tools: Optional[List[Dict[str, Any]]],
-        formatter: Any
+        chat_template_kwargs: Optional[Dict[str, Any]],
+        formatter: Any,
     ) -> str:
         if not isinstance(messages, list):
             messages = [ messages ]
 
         conversation = formatter(
             messages=messages,
-            **({ "tools": tools, "tool_choice": "auto" } if tools else {})
+            **({ "tools": tools, "tool_choice": "auto" } if tools else {}),
+            **(chat_template_kwargs or {}),
         )
 
         return conversation.prompt

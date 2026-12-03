@@ -26,12 +26,12 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
         pipeline,
         device,
         controlnet_count: int = 0,
-        external_text_encoder: Optional[ComponentService] = None,
+        text_encoder_component: Optional[ComponentService] = None,
         text_encoder_call: Optional[ComponentRunConfig] = None,
     ):
         super().__init__(owner, config, pipeline, device, controlnet_count)
 
-        self.external_text_encoder: Optional[ComponentService] = external_text_encoder
+        self.text_encoder_component: Optional[ComponentService] = text_encoder_component
         self.text_encoder_call: Optional[ComponentRunConfig] = text_encoder_call
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
@@ -83,7 +83,7 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
 
         prompt_embeds: Optional[Dict[str, Any]] = None
 
-        if self.external_text_encoder is not None:
+        if self.text_encoder_component is not None:
             prompt_embeds = await self._encode_prompts_externally(
                 context,
                 list(prompts),
@@ -146,21 +146,21 @@ class QwenImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerati
         if negative_prompts is not None:
             context.register_source("negative_prompt", negative_prompts)
 
-        te_input = await context.render_variable(self.text_encoder_call.input)
-        te_output = await self.external_text_encoder.run(
+        input = await context.render_variable(self.text_encoder_call.input)
+        response = await self.text_encoder_component.run(
             self.text_encoder_call.action,
             context.run_id,
-            te_input,
+            input,
         )
 
         result: Dict[str, Any] = {
-            "prompt_embeds":      te_output["prompt_embeds"],
-            "prompt_embeds_mask": te_output["prompt_embeds_mask"],
+            "prompt_embeds":      response["prompt_embeds"],
+            "prompt_embeds_mask": response["prompt_embeds_mask"],
         }
 
-        if "negative_prompt_embeds" in te_output:
-            result["negative_prompt_embeds"]      = te_output["negative_prompt_embeds"]
-            result["negative_prompt_embeds_mask"] = te_output["negative_prompt_embeds_mask"]
+        if "negative_prompt_embeds" in response:
+            result["negative_prompt_embeds"]      = response["negative_prompt_embeds"]
+            result["negative_prompt_embeds_mask"] = response["negative_prompt_embeds_mask"]
 
         return result
 
@@ -181,7 +181,7 @@ class QwenImageHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBa
     def __init__(self, owner: ComponentService, daemon: bool):
         super().__init__(owner, daemon)
 
-        self._external_text_encoder: Optional[ComponentService] = None
+        self._text_encoder_component: Optional[ComponentService] = None
 
     def _get_torch_requirements(self) -> List[str]:
         # Qwen3-VL text encoder's processor lazily loads Qwen3VLVideoProcessor,
@@ -212,12 +212,12 @@ class QwenImageHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBa
 
     async def _load_model(self) -> None:
         if self.config.text_encoder is not None:
-            self._external_text_encoder = self.owner.create_component(self.config.text_encoder.component)
+            self._text_encoder_component = self.owner.create_component(self.config.text_encoder.component)
 
         await super()._load_model()
 
     async def _unload_model(self) -> None:
-        self._external_text_encoder = None
+        self._text_encoder_component = None
         await super()._unload_model()
 
     async def _load_pipeline_submodules(self, device: torch.device, dtype: torch.dtype) -> Dict[str, Any]:
@@ -240,7 +240,7 @@ class QwenImageHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBa
                 self.pipelines.get(action.method),
                 self.device,
                 self._get_controlnet_count(),
-                external_text_encoder=self._external_text_encoder,
+                text_encoder_component=self._text_encoder_component,
                 text_encoder_call=self.config.text_encoder,
             ).run(context)
 

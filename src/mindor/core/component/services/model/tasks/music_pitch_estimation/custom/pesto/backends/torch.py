@@ -102,8 +102,6 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
     ):
         super().__init__(owner, config, device)
 
-        super().__init__(owner, config)
-
         self.offline_model: Optional[PESTO] = offline_model
         self.streaming_pool: Optional[StreamingModelPool] = streaming_pool
         self.component_config: PestoMusicPitchEstimationModelComponentConfig = component_config

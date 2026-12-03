@@ -34,8 +34,6 @@ class Hallo2TalkingHeadTaskAction(TalkingHeadTaskAction):
     ):
         super().__init__(owner, config)
 
-        super().__init__(owner, config)
-
         self.repo_root: str = repo_root
         self.device: torch.device = device
 

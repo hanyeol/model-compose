@@ -32,8 +32,6 @@ class BeatThisMusicBeatTrackingTaskAction(MusicBeatTrackingTaskAction):
     ):
         super().__init__(owner, config, device)
 
-        super().__init__(owner, config)
-
         self.tracker: File2Beats = tracker
 
     async def _track_batch(

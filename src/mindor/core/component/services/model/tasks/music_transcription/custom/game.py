@@ -65,8 +65,6 @@ class GameMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
     ):
         super().__init__(owner, config, device)
 
-        super().__init__(owner, config)
-
         self.sessions: Dict[str, Any] = sessions
         self.model_config: Dict[str, Any] = model_config
 

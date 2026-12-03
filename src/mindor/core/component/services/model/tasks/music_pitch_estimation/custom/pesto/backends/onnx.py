@@ -102,8 +102,6 @@ class PestoOnnxMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
     ):
         super().__init__(owner, config, device)
 
-        super().__init__(owner, config)
-
         self.session_pool: OnnxSessionPool = session_pool
         self.input_names: Tuple[str, str] = input_names
         self.cache_size: int = cache_size

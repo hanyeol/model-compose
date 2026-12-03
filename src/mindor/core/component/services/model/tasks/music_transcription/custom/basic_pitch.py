@@ -38,8 +38,6 @@ class BasicPitchMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
     ):
         super().__init__(owner, config, device)
 
-        super().__init__(owner, config)
-
         self.model_path: str = model_path
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:

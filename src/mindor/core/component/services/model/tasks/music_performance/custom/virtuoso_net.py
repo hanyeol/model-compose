@@ -231,7 +231,7 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MusicPerformanceActionMethod.RENDER:
             return await VirtuosoNetMusicPerformanceModelRenderAction(
-                self,
+                self.owner,
                 action,
                 self.inference_model,
             ).run(context)

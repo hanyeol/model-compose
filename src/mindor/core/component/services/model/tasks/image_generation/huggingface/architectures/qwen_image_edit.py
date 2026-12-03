@@ -33,16 +33,23 @@ class QwenImageEditHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGene
 
         self.text_encoder_component: Optional[ComponentService] = text_encoder_component
         self.text_encoder_call: Optional[ComponentRunConfig] = text_encoder_call
+        self._context: Optional[ComponentActionContext] = None
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         prompt          = await context.render_text(self.config.prompt)
         negative_prompt = await context.render_variable(self.config.negative_prompt)
         image           = await context.render_image_array(self.config.image, single_as_array=True)
 
+        # External TE needs the live ComponentActionContext to register the batch
+        # as `${prompt}` / `${negative_prompt}` / `${image}` sources. Context is
+        # not an iterable source, so passing it through BatchSourceIterator would
+        # collapse it into a one-element list; stash it on the instance.
+        self._context = context
+
         is_single_input    = not isinstance(prompt, (list, StreamIterator, AsyncIterator))
         is_streaming_input = isinstance(prompt, (StreamIterator, AsyncIterator))
 
-        return (prompt, negative_prompt, image, context), prompt, is_single_input, is_streaming_input
+        return (prompt, negative_prompt, image), prompt, is_single_input, is_streaming_input
 
     async def _resolve_pipeline_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_pipeline_params(context)
@@ -63,7 +70,7 @@ class QwenImageEditHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGene
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[PILImage.Image]:
-        prompts, negative_prompts, images, context = inputs
+        prompts, negative_prompts, images = inputs
 
         if all(value is None for value in negative_prompts):
             negative_prompts = None
@@ -74,7 +81,7 @@ class QwenImageEditHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGene
 
         if self.text_encoder_component is not None:
             prompt_embeds = await self._encode_prompts_externally(
-                context,
+                self._context,
                 list(prompts),
                 list(negative_prompts) if negative_prompts is not None else None,
                 images,
@@ -204,7 +211,7 @@ class QwenImageEditHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerati
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
             return await QwenImageEditHuggingfaceImageGenerationGenerateAction(
-                self,
+                self.owner,
                 action,
                 self.pipelines.get(action.method),
                 self.device,

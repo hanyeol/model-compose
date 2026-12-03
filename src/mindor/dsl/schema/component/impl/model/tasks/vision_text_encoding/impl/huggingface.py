@@ -19,8 +19,6 @@ class CommonHuggingfaceVisionTextEncodingModelComponentConfig(CommonVisionTextEn
 
 class QwenImageHuggingfaceVisionTextEncodingModelComponentConfig(CommonHuggingfaceVisionTextEncodingModelComponentConfig):
     architecture: Literal[HuggingfaceVisionTextEncodingModelArchitecture.QWEN_IMAGE]
-    prompt_template: Optional[str] = Field(default=None, description="Chat template wrapping each prompt before tokenization; unset uses the Qwen-Image pipeline's default template.")
-    prompt_template_start_index: Optional[int] = Field(default=None, description="Number of leading template tokens dropped from the hidden states; unset uses the Qwen-Image pipeline's default.")
     actions: List[QwenImageHuggingfaceVisionTextEncodingModelActionConfig] = Field(default_factory=list, description="Actions this vision-text encoding component exposes to workflows.")
 
 class QwenImageEditHuggingfaceVisionTextEncodingModelComponentConfig(CommonHuggingfaceVisionTextEncodingModelComponentConfig):

@@ -195,7 +195,7 @@ class SdxlHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBaseDri
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
             return await SdxlHuggingfaceImageGenerationGenerateAction(
-                self,
+                self.owner,
                 action,
                 self.pipelines.get(action.method),
                 self.device,
@@ -204,7 +204,7 @@ class SdxlHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBaseDri
 
         if action.method == ImageGenerationActionMethod.INPAINT:
             return await SdxlHuggingfaceImageGenerationInpaintAction(
-                self,
+                self.owner,
                 action,
                 self.pipelines.get(action.method),
                 self.device,

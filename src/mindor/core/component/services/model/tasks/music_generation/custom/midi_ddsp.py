@@ -306,7 +306,7 @@ class MidiDdspMusicGenerationTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == MusicGenerationActionMethod.GENERATE:
             return await MidiDdspMusicGenerationModelGenerateAction(
-                self,
+                self.owner,
                 action,
                 self.synthesis_generator,
                 self.expression_generator,

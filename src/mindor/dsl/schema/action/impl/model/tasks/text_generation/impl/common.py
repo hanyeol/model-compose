@@ -5,8 +5,8 @@ from ...common import CommonModelActionConfig
 
 class ResponseFormatType(str, Enum):
     TEXT        = "text"
-    JSON_OBJECT = "json_object"
-    JSON_SCHEMA = "json_schema"
+    JSON_OBJECT = "json-object"
+    JSON_SCHEMA = "json-schema"
     GRAMMAR     = "grammar"
 
 class TextResponseFormat(BaseModel):
@@ -23,7 +23,7 @@ class JsonSchemaResponseFormat(BaseModel):
 
 class GrammarResponseFormat(BaseModel):
     type: Literal[ResponseFormatType.GRAMMAR] = Field(default=ResponseFormatType.GRAMMAR)
-    grammar: str = Field(..., description="Backend-native grammar; dialect depends on the driver and is not portable. Prefer 'json_schema' for portability.")
+    grammar: str = Field(..., description="Backend-native grammar; dialect depends on the driver and is not portable. Prefer 'json-schema' for portability.")
 
 ResponseFormat: TypeAlias = Annotated[
     Union[
@@ -50,6 +50,6 @@ class CommonTextGenerationModelActionConfig(CommonModelActionConfig):
     max_input_length: Optional[Union[int, str]] = Field(default=None, description="Maximum number of tokens accepted per input prompt.")
     max_output_length: Optional[Union[int, str]] = Field(default=None, description="Maximum number of tokens generated; unset uses the model or backend's configured limit.")
     min_output_length: Union[int, str] = Field(default=1, description="Minimum number of tokens generated before generation may stop.")
-    response_format: Optional[ResponseFormat] = Field(default=None, description="Constrain generated output to a given shape. 'text' is a no-op; 'json_object' forces any valid JSON; 'json_schema' enforces a JSON Schema; 'grammar' enforces a raw GBNF.")
+    response_format: Optional[ResponseFormat] = Field(default=None, description="Constrain generated output to a given shape. 'text' is a no-op; 'json-object' forces any valid JSON; 'json-schema' enforces a JSON Schema; 'grammar' enforces a raw GBNF.")
     batch_size: Union[int, str] = Field(default=1, description="Number of input prompts processed per batch.")
     streaming: Union[bool, str] = Field(default=False, description="Whether generated tokens are emitted incrementally as they are produced.")

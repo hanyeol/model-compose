@@ -1,0 +1,102 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflows:
+  - id: generate
+    title: Ming-Image Design Generation
+    description: Generate a high-resolution design image (hero visual, UI draft, web layout) from a text prompt using Ming-Image 0.2 Design.
+    default: true
+    job:
+      component: ming-image.generate
+      input: ${input}
+      output: ${output as image/png}
+
+  - id: edit
+    title: Ming-Image Design Edit
+    description: Edit an existing design image with a natural-language instruction.
+    job:
+      component: ming-image.edit
+      input: ${input}
+      output: ${output as image/png}
+
+  - id: decompose
+    title: Ming-Image Layer Decompose
+    description: Split a design image into its layered parts (background + N editable layers).
+    job:
+      component: ming-image.decompose
+      input: ${input}
+      output: ${output as image/png}
+
+component:
+  id: ming-image
+  type: model
+  task: image-generation
+  driver: custom
+  # 6B multimodal DiT built on the Bailing-MM2 backbone. Loaded via
+  # `trust_remote_code=True`; the checkpoint ships its own modeling files.
+  family: ming-image
+  device: cuda
+  # Hugging Face repository. Defaults to `inclusionAI/Ming-Image-0.2-Design`.
+  # model:
+  #   provider: huggingface
+  #   repository: inclusionAI/Ming-Image-0.2-Design
+  # Attention kernel passed through to `AutoModel.from_pretrained`:
+  #   eager              — portable default, works on every CUDA GPU.
+  #   sdpa               — PyTorch native scaled-dot-product attention.
+  #   flash_attention_2  — needs `pip install flash-attn`.
+  attn_implementation: eager
+  # Enable to spread submodules across GPU and CPU when a single GPU cannot
+  # hold the full 6B transformer + processor at bfloat16 (~12 GB). Adds some
+  # latency per forward pass.
+  cpu_offload: false
+  max_concurrent_count: 1
+  # The checkpoint ships repo-code modeling files that are not pinned to any
+  # released transformers version. Isolate the worker so the custom modules
+  # cannot shadow the controller's transformers install.
+  runtime:
+    type: virtualenv
+    driver: python
+  actions:
+    - id: generate
+      method: generate
+      prompt: ${input.prompt as text}
+      # Model card recommends 2048×2048 for the final result and 1024×1024 for
+      # faster iteration. 2K-level (up to 2560×1440) is also supported.
+      width: ${input.width as integer | 2048}
+      height: ${input.height as integer | 2048}
+      seed: ${input.seed as integer}
+      params:
+        # The Design checkpoint is tuned for 12 denoising steps with
+        # guidance_scale=1.0 (guidance-distilled).
+        inference_steps: ${input.inference_steps as integer | 12}
+        guidance_scale: ${input.guidance_scale as number | 1.0}
+
+    - id: edit
+      method: edit
+      prompt: ${input.prompt as text}
+      image: ${input.image as image}
+      width: ${input.width as integer | 2048}
+      height: ${input.height as integer | 2048}
+      seed: ${input.seed as integer}
+      params:
+        inference_steps: ${input.inference_steps as integer | 12}
+        guidance_scale: ${input.guidance_scale as number | 1.0}
+
+    - id: decompose
+      method: decompose
+      prompt: ${input.prompt as text}
+      image: ${input.image as image}
+      width: ${input.width as integer | 2048}
+      height: ${input.height as integer | 2048}
+      seed: ${input.seed as integer}
+      params:
+        inference_steps: ${input.inference_steps as integer | 12}
+        guidance_scale: ${input.guidance_scale as number | 1.0}
+        # Base image + `num_layers` extracted layers are returned.
+        num_layers: ${input.num_layers as integer | 4}

@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
-from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.vllm import VllmChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
@@ -64,23 +63,6 @@ class VllmChatCompletionTaskAction(VllmTextGenerationTaskAction):
             return await self._run_in_executor(_list_prompts, messages)
 
         return await self._run_in_executor(self._build_chat_prompt, messages, tools, chat_template_kwargs)
-
-    async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        params = await super()._resolve_params(context)
-
-        response_format = params["response_format"]
-
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT and self.reasoning_parser is not None:
-            # vLLM has no lazy-grammar primitive, so applying the constraint from the first
-            # token would force the reasoning span into the response shape — which makes the
-            # model skip reasoning entirely. Refuse the combo instead of degrading silently.
-            raise ValueError(
-                "vllm driver does not support reasoning_parser together with response_format "
-                "(the grammar would apply during the reasoning span and break the model's "
-                "thinking). Use the llamacpp driver, or drop one of the two settings."
-            )
-
-        return params
 
     def _process_sequences(
         self,

@@ -14,6 +14,7 @@ from mindor.dsl.schema.action import (
     MingImageImageGenerationModelDecomposeActionConfig,
 )
 from mindor.core.foundation.package.torch import torch_requirements
+from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed
 from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.iterators import StreamIterator
@@ -21,7 +22,29 @@ from mindor.core.logger import logging
 from .....base import ComponentActionContext, ModelTaskDriver
 from ...common import ImageGenerationTaskAction
 from PIL import Image as PILImage
-import os, tempfile
+import os, sys, tempfile
+
+# Ming-Image ships its model/processor code as bare top-level modules at the repo
+# root (no setup.py / pyproject.toml / auto_map), so pip-install and
+# trust_remote_code are both off the table. We bundle the relevant files into a
+# single installable package next to `mindor`, then insert the bundle root onto
+# sys.path so the upstream modules can resolve each other with their original
+# flat `from modeling_bailing_moe_v2 import ...` imports.
+_MING_IMAGE_BUNDLE_SOURCES: List[str] = [
+    "bailingmm_utils.py",
+    "configuration_bailing_moe_v2.py",
+    "configuration_bailingmm2.py",
+    "diffusion",
+    "image_processing_bailingmm2.py",
+    "inference_profile.py",
+    "mllm_device_map.py",
+    "modeling_bailing_moe_v2.py",
+    "modeling_bailingmm2.py",
+    "modeling_utils.py",
+    "processing_bailingmm2.py",
+    "qwen2_5_vit.py",
+    "tokenization_bailing.py",
+]
 
 if TYPE_CHECKING:
     import torch
@@ -323,16 +346,36 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
         self.device: Optional[torch.device] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
+        # Ming-Image's upstream code imports from transformers 4.x paths
+        # (`transformers.models.qwen2_vl.*`, old generation_utils signatures),
+        # so a >=5.x transformers refuses to load the bundled modules. diffusers
+        # 0.36 is required for `RMSNorm` at `diffusers.models.normalization`.
         return [
             *torch_requirements("torch", "torchvision"),
-            "transformers>=4.49",
-            "accelerate>=0.34",
-            "safetensors>=0.4",
+            "transformers==4.57.*",
+            "diffusers==0.36.*",
+            "accelerate>=1.13",
+            "safetensors>=0.7",
+            "tokenizers==0.22.*",
             "sentencepiece",
+            "peft>=0.17",
             "Pillow>=10",
-            "numpy>=1.24",
-            "huggingface_hub>=0.25",
+            "numpy>=1.23",
+            "huggingface_hub>=0.34,<1.0",
+            "einops",
         ]
+
+    async def _setup(self) -> None:
+        if not is_package_installed("ming_image", revision="main"):
+            # The upstream repo ships bare top-level modules without packaging
+            # metadata, so bundle them under a single `ming_image` package and
+            # rewrite cross-module imports to the new namespace.
+            await install_package_from_github(
+                module_name="ming_image",
+                repo_url="https://github.com/inclusionAI/Ming-Image.git",
+                revision="main",
+                bundle=("ming_image", _MING_IMAGE_BUNDLE_SOURCES),
+            )
 
     async def _load_model(self) -> None:
         self.device = self._resolve_device(self.config.device)
@@ -343,32 +386,47 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
         self.processor = None
 
     async def _load_model_and_processor(self) -> Tuple[Any, Any]:
+        import ming_image
+
+        # Internal upstream imports still reference flat module names
+        # (`from modeling_bailing_moe_v2 import ...`). Put the bundle root on
+        # sys.path so those resolve without rewriting every upstream file.
+        bundle_root = ming_image.__path__[0]
+
+        if bundle_root not in sys.path:
+            sys.path.insert(0, bundle_root)
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Tuple[Any, Any]:
-            from transformers import AutoModel, AutoProcessor
+            from modeling_bailingmm2 import BailingMM2NativeForConditionalGeneration
+            from processing_bailingmm2 import load_bailingmm2_processor
             import torch
 
             logging.info(f"Component '{self.id}': loading Ming-Image from {model_path}")
 
+            # `load_image_gen=True` is what makes the custom `from_pretrained`
+            # follow the checkpoint's component layout (mllm/, transformer/,
+            # vae/, connector/, mlp/, scheduler/) — without it the base class
+            # looks for a flat `model.safetensors` at the root and fails.
             load_params: Dict[str, Any] = {
-                "trust_remote_code":   True,
                 "torch_dtype":         torch.bfloat16,
                 "attn_implementation": self.config.attn_implementation,
-                "low_cpu_mem_usage":   True,
+                "load_image_gen":      True,
+                "image_gen_device":    str(self.device),
             }
 
             if self.config.cpu_offload:
-                load_params["device_map"] = "balanced"
+                load_params["device_map"] = "auto"
 
-            model = AutoModel.from_pretrained(model_path, **load_params)
+            model = BailingMM2NativeForConditionalGeneration.from_pretrained(model_path, **load_params)
 
             if not self.config.cpu_offload:
                 model = model.to(self.device)
 
             model.eval()
 
-            processor = AutoProcessor.from_pretrained(model_path, trust_remote_code=True)
+            processor = load_bailingmm2_processor(model_path)
 
             return model, processor
 
@@ -377,17 +435,29 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if action.method == ImageGenerationActionMethod.GENERATE:
             return await MingImageImageGenerationGenerateAction(
-                self.owner, action, self.model, self.processor, self.device
+                self.owner,
+                action,
+                self.model,
+                self.processor,
+                self.device
             ).run(context)
 
         if action.method == ImageGenerationActionMethod.EDIT:
             return await MingImageImageGenerationEditAction(
-                self.owner, action, self.model, self.processor, self.device
+                self.owner,
+                action,
+                self.model,
+                self.processor,
+                self.device
             ).run(context)
 
         if action.method == ImageGenerationActionMethod.DECOMPOSE:
             return await MingImageImageGenerationDecomposeAction(
-                self.owner, action, self.model, self.processor, self.device
+                self.owner,
+                action,
+                self.model,
+                self.processor,
+                self.device
             ).run(context)
 
         raise ValueError(f"Unknown method: {action.method}")

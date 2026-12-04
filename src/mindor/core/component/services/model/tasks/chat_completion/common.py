@@ -808,6 +808,14 @@ class ReasoningParser:
     def __init__(self, config: ReasoningParserConfig):
         self.config: ReasoningParserConfig = config
 
+    @property
+    def start_marker(self) -> Optional[str]:
+        return self.config.start_tag
+
+    @property
+    def end_marker(self) -> str:
+        return self.config.end_tag
+
     def parse(self, text: str) -> List[Dict[str, Any]]:
         # Non-streaming path: no partial-tag safety zone. Split reasoning spans in one pass
         # so downstream consumers (e.g. the tool_call parser) see complete text runs.

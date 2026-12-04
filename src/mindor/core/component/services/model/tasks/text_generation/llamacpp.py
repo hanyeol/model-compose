@@ -98,6 +98,10 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
             grammar = await self._run_in_executor(self._build_grammar, response_format)
             generation_params = { **generation_params, "grammar": grammar }
 
+            if "grammar_triggers" in params:
+                generation_params["grammar_triggers"] = params["grammar_triggers"]
+                generation_params["grammar_lazy"] = True
+
         if streaming:
             loop = asyncio.get_running_loop()
             return [

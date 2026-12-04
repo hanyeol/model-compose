@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
-from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.llamacpp import LlamaCppChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
@@ -68,17 +67,13 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        response_format = params["response_format"]
-
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT and self.reasoning_parser is not None:
-            # llama-cpp-python has no lazy-grammar primitive, so applying the constraint from
-            # the first token would force the reasoning span into the response shape — which
-            # makes the model skip reasoning entirely. Refuse the combo instead of degrading
-            # silently.
-            raise ValueError(
-                "llamacpp driver does not support reasoning_parser together with "
-                "response_format. Drop one of the two settings."
-            )
+        if self.reasoning_parser is not None:
+            params["grammar_triggers"] = [
+                {
+                    "type": "word",
+                    "word": self.reasoning_parser.end_marker
+                }
+            ]
 
         return params
 

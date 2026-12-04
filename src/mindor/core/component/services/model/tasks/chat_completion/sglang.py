@@ -1,20 +1,19 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Any
+from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
-from mindor.dsl.schema.action.impl.model.tasks.chat_completion.impl.common import ResponseFormatType
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.sglang import SglangChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import SglangModelTaskDriver, ComponentActionContext
-from ..text_generation.sglang import SglangTextGenerationTaskAction
+from ...base import ComponentActionContext
+from ..text_generation.sglang import SglangTextGenerationTaskAction, SglangTextGenerationTaskDriver
 from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
-import json
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
@@ -68,20 +67,17 @@ class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        response_format = await context.render_variable(self.config.response_format)
+        response_format = params["response_format"]
 
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
-            if self.reasoning_parser is not None:
-                # SGLang has no lazy-grammar primitive, so applying the constraint from the first
-                # token would force the reasoning span into the response shape — which makes the
-                # model skip reasoning entirely. Refuse the combo instead of degrading silently.
-                raise ValueError(
-                    "sglang driver does not support reasoning_parser together with response_format "
-                    "(the grammar would apply during the reasoning span and break the model's "
-                    "thinking). Use the llamacpp driver, or drop one of the two settings."
-                )
-
-            params["sampling"].update(self._build_sampling_constraint_params(response_format))
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT and self.reasoning_parser is not None:
+            # SGLang has no lazy-grammar primitive, so applying the constraint from the first
+            # token would force the reasoning span into the response shape — which makes the
+            # model skip reasoning entirely. Refuse the combo instead of degrading silently.
+            raise ValueError(
+                "sglang driver does not support reasoning_parser together with response_format "
+                "(the grammar would apply during the reasoning span and break the model's "
+                "thinking). Use the llamacpp driver, or drop one of the two settings."
+            )
 
         return params
 
@@ -112,23 +108,8 @@ class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
             **(chat_template_kwargs or {}),
         )
 
-    def _build_sampling_constraint_params(self, response_format: Any) -> Dict[str, Any]:
-        # GBNF and SGLang's ebnf are near-but-not-identical dialects; users porting a grammar
-        # from llamacpp should expect minor edits (e.g. SGLang rejects some character-class
-        # shorthand). Documented as a known caveat.
-        if response_format.type == ResponseFormatType.JSON_OBJECT:
-            return { "json_schema": json.dumps({ "type": "object" }) }
-
-        if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return { "json_schema": json.dumps(response_format.schema_) }
-
-        if response_format.type == ResponseFormatType.GRAMMAR:
-            return { "ebnf": response_format.grammar }
-
-        raise ValueError(f"Unsupported response_format type: {response_format.type}")
-
 @register_model_task_driver(ModelTaskType.CHAT_COMPLETION, ModelDriverType.SGLANG)
-class SglangChatCompletionTaskDriver(SglangModelTaskDriver):
+class SglangChatCompletionTaskDriver(SglangTextGenerationTaskDriver):
     config: SglangChatCompletionModelComponentConfig
 
     async def _run(

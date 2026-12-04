@@ -4,17 +4,18 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Dict, List, Iterator, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceTextGenerationModelActionConfig
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.streamer import SyncGeneratorStreamer
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import LlamaCppModelTaskDriver, ComponentActionContext
 from .common import TextGenerationTaskAction
-import asyncio
+import asyncio, json
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
-    from llama_cpp import Llama
+    from llama_cpp import Llama, LlamaGrammar
 
 class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
     config: HuggingfaceTextGenerationModelActionConfig
@@ -39,6 +40,7 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
         top_k                = await context.render_variable(self.config.params.top_k) if do_sample else None
         top_p                = await context.render_variable(self.config.params.top_p) if do_sample else None
         min_p                = await context.render_variable(self.config.params.min_p) if do_sample else None
+        response_format      = await context.render_variable(self.config.response_format)
 
         if params["max_input_length"] is not None:
             logging.warning("llama.cpp backend does not support max_input_length; ignoring configured value %r.", params["max_input_length"])
@@ -70,6 +72,7 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
 
         params.update({
             "num_return_sequences": num_return_sequences,
+            "response_format":      response_format,
             "generation":           generation_params,
         })
 
@@ -85,11 +88,21 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
         # llama.cpp has no native `n`; get num_return_sequences by looping.
         num_return_sequences = params["num_return_sequences"] or 1
 
+        # Grammar compilation (LlamaGrammar.from_json_schema / from_string) is CPU-bound and
+        # would block the event loop if run in _resolve_params. Build it once here, off the
+        # loop, and reuse it across all (prompt, sequence) pairs in this batch.
+        generation_params = params["generation"]
+        response_format = params["response_format"]
+
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+            grammar = await self._run_in_executor(self._build_grammar, response_format)
+            generation_params = { **generation_params, "grammar": grammar }
+
         if streaming:
             loop = asyncio.get_running_loop()
             return [
                 [
-                    SyncGeneratorStreamer(self._stream_text(prompt, params["generation"], cancellation_token), loop)
+                    SyncGeneratorStreamer(self._stream_text(prompt, generation_params, cancellation_token), loop)
                     for _ in range(num_return_sequences)
                 ]
                 for prompt in texts
@@ -98,7 +111,7 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
         def _generate() -> List[List[str]]:
             return [
                 [
-                    self._generate_text(prompt, params["generation"], cancellation_token)
+                    self._generate_text(prompt, generation_params, cancellation_token)
                     for _ in range(num_return_sequences)
                 ]
                 for prompt in texts
@@ -136,6 +149,20 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
 
             if text:
                 yield text
+
+    def _build_grammar(self, response_format: Any) -> LlamaGrammar:
+        from llama_cpp import LlamaGrammar
+
+        if response_format.type == ResponseFormatType.JSON_OBJECT:
+            return LlamaGrammar.from_json_schema(json.dumps({ "type": "object" }))
+
+        if response_format.type == ResponseFormatType.JSON_SCHEMA:
+            return LlamaGrammar.from_json_schema(json.dumps(response_format.schema_))
+
+        if response_format.type == ResponseFormatType.GRAMMAR:
+            return LlamaGrammar.from_string(response_format.grammar)
+
+        raise ValueError(f"Unsupported response_format type: {response_format.type}")
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.LLAMACPP)
 class LlamaCppTextGenerationTaskDriver(LlamaCppModelTaskDriver):

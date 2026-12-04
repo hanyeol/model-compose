@@ -1,18 +1,17 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Any
+from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
-from mindor.dsl.schema.action.impl.model.tasks.chat_completion.impl.common import ResponseFormatType
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.huggingface import HuggingfaceChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
-from ...base.huggingface.language import HuggingfaceLanguageModelTaskDriver
-from ..text_generation.huggingface import HuggingfaceTextGenerationTaskAction
+from ..text_generation.huggingface import HuggingfaceTextGenerationTaskAction, HuggingfaceTextGenerationTaskDriver
 from .common import ChatToolBuilder, ChatChoicesBuilder, ToolCallParser, ReasoningParser
 
 if TYPE_CHECKING:
@@ -74,15 +73,16 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        response_format = await context.render_variable(self.config.response_format)
+        response_format = params["response_format"]
 
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
-            # transformers has no native structured-decoding primitive; the usual path is a
-            # third-party logits processor (outlines, xgrammar, lm-format-enforcer) that we
-            # don't yet wire in. Refuse rather than silently emit unconstrained output.
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT and self.reasoning_parser is not None:
+            # xgrammar has no lazy-grammar primitive, so applying the constraint from the first
+            # token would force the reasoning span into the response shape — which makes the
+            # model skip reasoning entirely. Refuse the combo instead of degrading silently.
             raise ValueError(
-                "huggingface driver does not support response_format. Use the llamacpp, "
-                "vllm, or sglang driver, or drop the response_format setting."
+                "huggingface driver does not support reasoning_parser together with "
+                "response_format (the grammar would apply during the reasoning span and "
+                "break the model's thinking). Drop one of the two settings."
             )
 
         return params
@@ -115,16 +115,8 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
         )
 
 @register_model_task_driver(ModelTaskType.CHAT_COMPLETION, ModelDriverType.HUGGINGFACE)
-class HuggingfaceChatCompletionTaskDriver(HuggingfaceLanguageModelTaskDriver):
+class HuggingfaceChatCompletionTaskDriver(HuggingfaceTextGenerationTaskDriver):
     config: HuggingfaceChatCompletionModelComponentConfig
-
-    def _get_model_class(self) -> Type[PreTrainedModel]:
-        from transformers import AutoModelForCausalLM
-        return AutoModelForCausalLM
-
-    def _get_tokenizer_class(self) -> Type[PreTrainedTokenizer]:
-        from transformers import AutoTokenizer
-        return AutoTokenizer
 
     async def _run(
         self,

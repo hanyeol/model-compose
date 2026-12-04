@@ -1,9 +1,10 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Type, Union, Optional, Dict, List, Any
+from typing import Type, Tuple, Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceTextGenerationModelActionConfig
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.streamer import SyncGeneratorStreamer
 from mindor.core.logger import logging
@@ -52,6 +53,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
         num_beams            = await context.render_variable(self.config.params.num_beams)
         length_penalty       = await context.render_variable(self.config.params.length_penalty) if num_beams > 1 else None
         early_stopping       = await context.render_variable(self.config.params.early_stopping) if num_beams > 1 else False
+        response_format      = await context.render_variable(self.config.response_format)
 
         tokenizer_params: Dict[str, Any] = {
             "return_tensors": "pt",
@@ -75,6 +77,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
 
         for token in [ "pad_token_id", "eos_token_id", "bos_token_id" ]:
             token_id = getattr(self.tokenizer, token, None)
+
             if token_id is not None:
                 generation_params[token] = token_id
 
@@ -94,6 +97,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
         if num_beams > 1:
             if length_penalty is not None:
                 generation_params["length_penalty"] = length_penalty
+
             generation_params["early_stopping"] = early_stopping
 
         params.update({
@@ -101,6 +105,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
             "stop_sequences":       stop_sequences,
             "tokenizer":            tokenizer_params,
             "generation":           generation_params,
+            "response_format":      response_format,
         })
 
         return params
@@ -122,6 +127,12 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
             inputs = { key: value.to(self.device) for key, value in inputs.items() }
 
             stopping_criteria = self._build_stopping_criteria(params["stop_sequences"], cancellation_token)
+            response_format = params["response_format"]
+
+            if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+                logits_processor = self._build_logits_processor(response_format)
+            else:
+                logits_processor = None
 
             if streaming:
                 # generate() flattens (prompt, sequence) into the batch dim, so
@@ -140,6 +151,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
                                 **inputs,
                                 generation_config=GenerationConfig(**params["generation"]),
                                 stopping_criteria=stopping_criteria,
+                                logits_processor=logits_processor,
                                 streamer=streamer,
                             )
                     finally:
@@ -160,6 +172,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
                     **inputs,
                     generation_config=GenerationConfig(**params["generation"]),
                     stopping_criteria=stopping_criteria,
+                    logits_processor=logits_processor,
                 )
 
             outputs = outputs[:, inputs["input_ids"].shape[1]:]
@@ -201,8 +214,33 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
 
         return StoppingCriteriaList(criteria) if criteria else None
 
+    def _build_logits_processor(self, response_format: Any) -> Any:
+        import xgrammar as xgr
+        from transformers import LogitsProcessorList
+
+        compiler = xgr.GrammarCompiler(xgr.TokenizerInfo.from_huggingface(self.tokenizer))
+
+        if response_format.type == ResponseFormatType.JSON_OBJECT:
+            compiled = compiler.compile_builtin_json_grammar()
+        elif response_format.type == ResponseFormatType.JSON_SCHEMA:
+            compiled = compiler.compile_json_schema(response_format.schema_)
+        elif response_format.type == ResponseFormatType.GRAMMAR:
+            compiled = compiler.compile_grammar(response_format.grammar)
+        else:
+            raise ValueError(f"Unsupported response_format type: {response_format.type}")
+
+        return LogitsProcessorList([xgr.contrib.hf.LogitsProcessor(compiled)])
+
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.HUGGINGFACE)
 class HuggingfaceTextGenerationTaskDriver(HuggingfaceLanguageModelTaskDriver):
+    def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
+        return [
+            *super()._get_setup_requirements(),
+            # Powers response_format (JSON schema / GBNF grammar) via a transformers
+            # LogitsProcessor; unused when response_format is absent but cheap to install.
+            "xgrammar>=0.1.15",
+        ]
+
     def _get_model_class(self) -> Type[PreTrainedModel]:
         from transformers import AutoModelForCausalLM
         return AutoModelForCausalLM

@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceTextGenerationModelActionConfig
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
@@ -14,6 +15,7 @@ import asyncio, ulid
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
     from vllm import AsyncLLMEngine, SamplingParams
+    from vllm.sampling_params import GuidedDecodingParams
 
 _STREAM_QUEUE_SIZE = 32
 
@@ -44,6 +46,7 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
         top_k                = await context.render_variable(self.config.params.top_k) if do_sample else None
         top_p                = await context.render_variable(self.config.params.top_p) if do_sample else None
         min_p                = await context.render_variable(self.config.params.min_p) if do_sample else None
+        response_format      = await context.render_variable(self.config.response_format)
 
         if params["max_input_length"] is not None:
             logging.warning("vLLM backend does not support max_input_length; ignoring configured value %r.", params["max_input_length"])
@@ -74,9 +77,15 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
         if stop_sequences:
             sampling_params["stop"] = stop_sequences if isinstance(stop_sequences, list) else [ stop_sequences ]
 
+        sampling = SamplingParams(**sampling_params)
+
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+            sampling.guided_decoding = self._resolve_guided_decoding(response_format)
+
         params.update({
             "num_return_sequences": num_return_sequences,
-            "sampling":             SamplingParams(**sampling_params),
+            "response_format":      response_format,
+            "sampling":             sampling,
         })
 
         return params
@@ -272,6 +281,20 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
                             pass
 
         return [ _stream(index, queue) for index, queue in enumerate(queues) ]
+
+    def _resolve_guided_decoding(self, response_format: Any) -> GuidedDecodingParams:
+        from vllm.sampling_params import GuidedDecodingParams
+
+        if response_format.type == ResponseFormatType.JSON_OBJECT:
+            return GuidedDecodingParams(json={ "type": "object" })
+
+        if response_format.type == ResponseFormatType.JSON_SCHEMA:
+            return GuidedDecodingParams(json=response_format.schema_)
+
+        if response_format.type == ResponseFormatType.GRAMMAR:
+            return GuidedDecodingParams(grammar=response_format.grammar)
+
+        raise ValueError(f"Unsupported response_format type: {response_format.type}")
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.VLLM)
 class VllmTextGenerationTaskDriver(VllmModelTaskDriver):

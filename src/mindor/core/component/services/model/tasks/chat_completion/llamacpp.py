@@ -1,24 +1,23 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Any
+from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
-from mindor.dsl.schema.action.impl.model.tasks.chat_completion.impl.common import ResponseFormatType
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.llamacpp import LlamaCppChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import LlamaCppModelTaskDriver, ComponentActionContext
-from ..text_generation.llamacpp import LlamaCppTextGenerationTaskAction
+from ...base import ComponentActionContext
+from ..text_generation.llamacpp import LlamaCppTextGenerationTaskAction, LlamaCppTextGenerationTaskDriver
 from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
-import json
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
-    from llama_cpp import Llama, LlamaGrammar
+    from llama_cpp import Llama
 
 class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
     config: HuggingfaceChatCompletionModelActionConfig
@@ -69,20 +68,17 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        response_format = await context.render_variable(self.config.response_format)
+        response_format = params["response_format"]
 
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
-            if self.reasoning_parser is not None:
-                # llama-cpp-python has no lazy-grammar primitive, so applying the constraint
-                # from the first token would force the reasoning span into the response shape
-                # — which makes the model skip reasoning entirely. Refuse the combo instead
-                # of degrading silently.
-                raise ValueError(
-                    "llamacpp driver does not support reasoning_parser together with "
-                    "response_format. Drop one of the two settings."
-                )
-
-            params["generation"]["grammar"] = self._build_grammar(response_format)
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT and self.reasoning_parser is not None:
+            # llama-cpp-python has no lazy-grammar primitive, so applying the constraint from
+            # the first token would force the reasoning span into the response shape — which
+            # makes the model skip reasoning entirely. Refuse the combo instead of degrading
+            # silently.
+            raise ValueError(
+                "llamacpp driver does not support reasoning_parser together with "
+                "response_format. Drop one of the two settings."
+            )
 
         return params
 
@@ -116,20 +112,6 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
 
         return conversation.prompt
 
-    def _build_grammar(self, response_format: Any) -> LlamaGrammar:
-        from llama_cpp import LlamaGrammar
-
-        if response_format.type == ResponseFormatType.JSON_OBJECT:
-            return LlamaGrammar.from_json_schema(json.dumps({ "type": "object" }))
-
-        if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return LlamaGrammar.from_json_schema(json.dumps(response_format.schema_))
-
-        if response_format.type == ResponseFormatType.GRAMMAR:
-            return LlamaGrammar.from_string(response_format.grammar)
-
-        raise ValueError(f"Unsupported response_format type: {response_format.type}")
-
     def _resolve_chat_formatter(self):
         from llama_cpp import llama_chat_format
 
@@ -147,7 +129,7 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
         )
 
 @register_model_task_driver(ModelTaskType.CHAT_COMPLETION, ModelDriverType.LLAMACPP)
-class LlamaCppChatCompletionTaskDriver(LlamaCppModelTaskDriver):
+class LlamaCppChatCompletionTaskDriver(LlamaCppTextGenerationTaskDriver):
     config: LlamaCppChatCompletionModelComponentConfig
 
     async def _run(

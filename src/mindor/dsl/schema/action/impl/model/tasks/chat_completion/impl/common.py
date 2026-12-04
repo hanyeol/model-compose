@@ -1,40 +1,8 @@
-from enum import Enum
-from typing import Annotated, Union, Optional, Dict, List, Literal, TypeAlias, Any
+from typing import Union, Optional, Dict, List, TypeAlias, Any
 from pydantic import BaseModel, Field
 from mindor.dsl.schema.common.model.tool import ModelTool
 from ...common import CommonModelActionConfig
-
-class ResponseFormatType(str, Enum):
-    TEXT        = "text"
-    JSON_OBJECT = "json_object"
-    JSON_SCHEMA = "json_schema"
-    GRAMMAR     = "grammar"
-
-class TextResponseFormat(BaseModel):
-    type: Literal[ResponseFormatType.TEXT] = Field(default=ResponseFormatType.TEXT)
-
-class JsonObjectResponseFormat(BaseModel):
-    type: Literal[ResponseFormatType.JSON_OBJECT] = Field(default=ResponseFormatType.JSON_OBJECT)
-
-class JsonSchemaResponseFormat(BaseModel):
-    type: Literal[ResponseFormatType.JSON_SCHEMA] = Field(default=ResponseFormatType.JSON_SCHEMA)
-    schema_: Dict[str, Any] = Field(..., alias="schema", description="JSON Schema the model's output must conform to.")
-
-    model_config = { "populate_by_name": True }  # `schema` shadows BaseModel.schema(), so accept it via alias.
-
-class GrammarResponseFormat(BaseModel):
-    type: Literal[ResponseFormatType.GRAMMAR] = Field(default=ResponseFormatType.GRAMMAR)
-    grammar: str = Field(..., description="Raw GBNF grammar the model's output must conform to.")
-
-ResponseFormat: TypeAlias = Annotated[
-    Union[
-        TextResponseFormat,
-        JsonObjectResponseFormat,
-        JsonSchemaResponseFormat,
-        GrammarResponseFormat,
-    ],
-    Field(discriminator="type"),
-]
+from ...text_generation.impl.common import ResponseFormat
 
 class ChatMessage(BaseModel):
     role: str = Field(..., description="Role of the message sender (e.g., user, assistant, system, tool).")

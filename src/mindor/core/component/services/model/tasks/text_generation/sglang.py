@@ -4,12 +4,13 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceTextGenerationModelActionConfig
+from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import SglangModelTaskDriver, ComponentActionContext
 from .common import TextGenerationTaskAction
-import asyncio, ulid
+import asyncio, ulid, json
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
@@ -40,6 +41,7 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
         top_k                = await context.render_variable(self.config.params.top_k) if do_sample else None
         top_p                = await context.render_variable(self.config.params.top_p) if do_sample else None
         min_p                = await context.render_variable(self.config.params.min_p) if do_sample else None
+        response_format      = await context.render_variable(self.config.response_format)
 
         if params["max_input_length"] is not None:
             logging.warning("SGLang backend does not support max_input_length; ignoring configured value %r.", params["max_input_length"])
@@ -68,10 +70,14 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
             sampling_params["temperature"] = 0.0
 
         if stop_sequences:
-            sampling_params["stop"] = stop_sequences if isinstance(stop_sequences, list) else [stop_sequences]
+            sampling_params["stop"] = stop_sequences if isinstance(stop_sequences, list) else [ stop_sequences ]
+
+        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+            sampling_params.update(self._resolve_sampling_constraints(response_format))
 
         params.update({
             "num_return_sequences": num_return_sequences,
+            "response_format":      response_format,
             "sampling":             sampling_params,
         })
 
@@ -229,6 +235,18 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
                             pass
 
         return [ _stream(index, queue) for index, queue in enumerate(queues) ]
+
+    def _resolve_sampling_constraints(self, response_format: Any) -> Dict[str, Any]:
+        if response_format.type == ResponseFormatType.JSON_OBJECT:
+            return { "json_schema": json.dumps({ "type": "object" }) }
+
+        if response_format.type == ResponseFormatType.JSON_SCHEMA:
+            return { "json_schema": json.dumps(response_format.schema_) }
+
+        if response_format.type == ResponseFormatType.GRAMMAR:
+            return { "ebnf": response_format.grammar }
+
+        raise ValueError(f"Unsupported response_format type: {response_format.type}")
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.SGLANG)
 class SglangTextGenerationTaskDriver(SglangModelTaskDriver):

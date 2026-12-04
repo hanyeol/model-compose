@@ -13,7 +13,7 @@ workflows:
     description: Generate a high-resolution design image (hero visual, UI draft, web layout) from a text prompt using Ming-Image 0.2 Design.
     default: true
     job:
-      component: ming-image.generate
+      action: generate
       input: ${input}
       output: ${output as image/png}
 
@@ -21,7 +21,7 @@ workflows:
     title: Ming-Image Design Edit
     description: Edit an existing design image with a natural-language instruction.
     job:
-      component: ming-image.edit
+      action: edit
       input: ${input}
       output: ${output as image/png}
 
@@ -29,7 +29,7 @@ workflows:
     title: Ming-Image Layer Decompose
     description: Split a design image into its layered parts (background + N editable layers).
     job:
-      component: ming-image.decompose
+      action: decompose
       input: ${input}
       output: ${output as image/png}
 
@@ -54,7 +54,7 @@ component:
   # Enable to spread submodules across GPU and CPU when a single GPU cannot
   # hold the full 6B transformer + processor at bfloat16 (~12 GB). Adds some
   # latency per forward pass.
-  cpu_offload: false
+  cpu_offload: true
   max_concurrent_count: 1
   # The checkpoint ships repo-code modeling files that are not pinned to any
   # released transformers version. Isolate the worker so the custom modules

@@ -219,10 +219,15 @@ class VllmImageTextToTextTaskAction(ImageTextToTextTaskAction):
         if system_prompt:
             messages.append({ "role": "system", "content": system_prompt })
 
-        messages.append({
-            "role": "user",
-            "content": [ *[ { "type": "image" } for _ in range(image_count) ], { "type": "text", "text": prompt } ],
-        })
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    *[ { "type": "image" } for _ in range(image_count) ],
+                    { "type": "text", "text": prompt },
+                ],
+            }
+        )
 
         return messages
 

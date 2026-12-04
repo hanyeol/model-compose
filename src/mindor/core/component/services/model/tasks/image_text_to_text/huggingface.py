@@ -211,20 +211,26 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
         messages: List[Dict[str, Any]] = []
 
         if system_prompt:
-            messages.append({
-                "role": "system",
-                "content": [ { "type": "text", "text": system_prompt } ]
-            })
+            messages.append(
+                {
+                    "role": "system",
+                    "content": [
+                        { "type": "text", "text": system_prompt }
+                    ]
+                }
+            )
 
         content: List[Dict[str, Any]] = [ { "type": "image" } for _ in range(image_count) ]
 
         if prompt:
             content.append({ "type": "text", "text": prompt })
 
-        messages.append({
-            "role": "user",
-            "content": content,
-        })
+        messages.append(
+            {
+                "role": "user",
+                "content": content,
+            }
+        )
 
         return messages
 

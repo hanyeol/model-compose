@@ -264,13 +264,10 @@ class QwenImageHuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionTextEnco
         # from the hidden states. Hardcoding `34` breaks when transformers ships
         # a new system-chat token layout; deriving it here tracks the processor.
         system_message = [
-            { 
+            {
                 "role": "system",
                 "content": [
-                    {
-                        "type": "text",
-                        "text": _QWEN_IMAGE_SYSTEM_PROMPT
-                    }
+                    { "type": "text", "text": _QWEN_IMAGE_SYSTEM_PROMPT }
                 ]
             }
         ]

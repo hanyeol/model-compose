@@ -4,10 +4,11 @@ from pydantic import BaseModel, Field
 from ...common import CommonModelActionConfig
 
 class ImageGenerationActionMethod(str, Enum):
-    GENERATE = "generate"
-    EDIT     = "edit"
-    INPAINT  = "inpaint"
-    OUTPAINT = "outpaint"
+    GENERATE  = "generate"
+    EDIT      = "edit"
+    INPAINT   = "inpaint"
+    OUTPAINT  = "outpaint"
+    DECOMPOSE = "decompose"
 
 class CommonImageGenerationParamsConfig(BaseModel):
     pass
@@ -28,3 +29,6 @@ class CommonImageGenerationModelEditActionConfig(CommonImageGenerationModelGener
 class CommonImageGenerationModelInpaintActionConfig(CommonImageGenerationModelGenerateActionConfig):
     image: Union[str, List[str]] = Field(..., description="Input image or images to inpaint.")
     mask_image: Union[str, List[str]] = Field(..., description="Mask image where white pixels mark the region to inpaint and black pixels are preserved.")
+
+class CommonImageGenerationModelDecomposeActionConfig(CommonImageGenerationModelGenerateActionConfig):
+    pass

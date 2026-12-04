@@ -11,4 +11,8 @@ class CustomImageGenerationTaskDriver:
             from .minimax_h3.minimax_h3 import MinimaxH3ImageGenerationTaskDriver
             return MinimaxH3ImageGenerationTaskDriver(owner, daemon)
 
+        if config.family == ImageGenerationModelFamily.MING_IMAGE:
+            from .ming_image.ming_image import MingImageImageGenerationTaskDriver
+            return MingImageImageGenerationTaskDriver(owner, daemon)
+
         raise ValueError(f"Unknown family: {config.family}")

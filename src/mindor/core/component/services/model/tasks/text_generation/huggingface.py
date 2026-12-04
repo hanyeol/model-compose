@@ -236,9 +236,7 @@ class HuggingfaceTextGenerationTaskDriver(HuggingfaceLanguageModelTaskDriver):
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
         return [
             *super()._get_setup_requirements(),
-            # Powers response_format (JSON schema / GBNF grammar) via a transformers
-            # LogitsProcessor; unused when response_format is absent but cheap to install.
-            "xgrammar>=0.1.15",
+            "xgrammar>=0.2.3",
         ]
 
     def _get_model_class(self) -> Type[PreTrainedModel]:

@@ -23,7 +23,7 @@ class JsonSchemaResponseFormat(BaseModel):
 
 class GrammarResponseFormat(BaseModel):
     type: Literal[ResponseFormatType.GRAMMAR] = Field(default=ResponseFormatType.GRAMMAR)
-    grammar: str = Field(..., description="Raw GBNF grammar the model's output must conform to.")
+    grammar: str = Field(..., description="Backend-native grammar; dialect depends on the driver and is not portable. Prefer 'json_schema' for portability.")
 
 ResponseFormat: TypeAlias = Annotated[
     Union[

@@ -19,7 +19,7 @@ class LlamaCppModelTaskDriver(ModelTaskDriver):
         self.model: Optional[Llama] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        return [ "llama-cpp-python", "huggingface_hub" ]
+        return [ "llama-cpp-python>=0.3.24", "huggingface_hub" ]
 
     async def _load_model(self) -> None:
         from llama_cpp import Llama

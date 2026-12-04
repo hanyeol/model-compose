@@ -15,7 +15,7 @@ import asyncio, ulid
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
     from vllm import AsyncLLMEngine, SamplingParams
-    from vllm.sampling_params import GuidedDecodingParams
+    from vllm.sampling_params import StructuredOutputsParams
 
 _STREAM_QUEUE_SIZE = 32
 
@@ -77,15 +77,13 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
         if stop_sequences:
             sampling_params["stop"] = stop_sequences if isinstance(stop_sequences, list) else [ stop_sequences ]
 
-        sampling = SamplingParams(**sampling_params)
-
         if response_format is not None and response_format.type != ResponseFormatType.TEXT:
-            sampling.guided_decoding = self._resolve_guided_decoding(response_format)
+            sampling_params["structured_outputs"] = self._resolve_structured_outputs(response_format)
 
         params.update({
             "num_return_sequences": num_return_sequences,
             "response_format":      response_format,
-            "sampling":             sampling,
+            "sampling":             SamplingParams(**sampling_params),
         })
 
         return params
@@ -282,17 +280,17 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
 
         return [ _stream(index, queue) for index, queue in enumerate(queues) ]
 
-    def _resolve_guided_decoding(self, response_format: Any) -> GuidedDecodingParams:
-        from vllm.sampling_params import GuidedDecodingParams
+    def _resolve_structured_outputs(self, response_format: Any) -> StructuredOutputsParams:
+        from vllm.sampling_params import StructuredOutputsParams
 
         if response_format.type == ResponseFormatType.JSON_OBJECT:
-            return GuidedDecodingParams(json={ "type": "object" })
+            return StructuredOutputsParams(json_object=True)
 
         if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return GuidedDecodingParams(json=response_format.schema_)
+            return StructuredOutputsParams(json=response_format.schema_)
 
         if response_format.type == ResponseFormatType.GRAMMAR:
-            return GuidedDecodingParams(grammar=response_format.grammar)
+            return StructuredOutputsParams(grammar=response_format.grammar)
 
         raise ValueError(f"Unsupported response_format type: {response_format.type}")
 

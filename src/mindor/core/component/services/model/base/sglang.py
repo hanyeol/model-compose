@@ -28,7 +28,7 @@ class SglangModelTaskDriver(ModelTaskDriver):
         self.tokenizer: Optional[PreTrainedTokenizerBase] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        return [ "sglang" ]
+        return [ "sglang>=0.5.4" ]
 
     async def _load_model(self) -> None:
         from sglang import Engine

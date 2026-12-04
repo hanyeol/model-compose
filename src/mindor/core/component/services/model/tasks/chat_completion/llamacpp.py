@@ -68,12 +68,7 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
         params = await super()._resolve_params(context)
 
         if self.reasoning_parser is not None:
-            params["grammar_triggers"] = [
-                {
-                    "type": "word",
-                    "word": self.reasoning_parser.end_marker
-                }
-            ]
+            params["grammar_triggers"] = [ { "type": "word", "word": self.reasoning_parser.end_marker } ]
 
         return params
 

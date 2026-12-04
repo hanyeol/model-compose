@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceChatCompletionModelActionConfig
-from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.huggingface import HuggingfaceChatCompletionModelComponentConfig
 from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
@@ -73,17 +72,8 @@ class HuggingfaceChatCompletionTaskAction(HuggingfaceTextGenerationTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        response_format = params["response_format"]
-
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT and self.reasoning_parser is not None:
-            # xgrammar has no lazy-grammar primitive, so applying the constraint from the first
-            # token would force the reasoning span into the response shape — which makes the
-            # model skip reasoning entirely. Refuse the combo instead of degrading silently.
-            raise ValueError(
-                "huggingface driver does not support reasoning_parser together with "
-                "response_format (the grammar would apply during the reasoning span and "
-                "break the model's thinking). Drop one of the two settings."
-            )
+        if self.reasoning_parser is not None:
+            params["grammar_trigger"] = self.reasoning_parser.end_marker
 
         return params
 

@@ -58,12 +58,14 @@ class MingImageImageGenerationTaskAction(ImageGenerationTaskAction):
         config: MingImageImageGenerationModelActionConfig,
         model: Any,
         processor: Any,
+        profile: Any,
         device: Optional[torch.device],
     ):
         super().__init__(owner, config, device)
 
         self.model: Any = model
         self.processor: Any = processor
+        self.profile: Any = profile
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -106,6 +108,11 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
         (prompts,) = inputs
 
         def _generate() -> List[PILImage.Image]:
+            if params["width"] != params["height"]:
+                aspect_ratio = params["width"] / params["height"]
+            else:
+                aspect_ratio = None
+
             results: List[PILImage.Image] = []
 
             # Ming-Image produces one image per `model.generate` call; replicate
@@ -129,7 +136,8 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
                         videos=videos_,
                         return_tensors="pt",
                         image_gen_highres=max(params["width"], params["height"]),
-                        image_gen_aspect_ratio=(params["width"], params["height"]),
+                        image_gen_aspect_ratio=aspect_ratio,
+                        image_gen_input_channels=self.profile.vae_input_channels,
                     ).to(self.model.device)
 
                     generate_params: Dict[str, Any] = {
@@ -180,6 +188,13 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
         images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
+            reference_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
+
+            if params["width"] != params["height"]:
+                aspect_ratio = params["width"] / params["height"]
+            else:
+                aspect_ratio = None
+
             results: List[PILImage.Image] = []
 
             # The upstream processor only accepts filesystem paths for `type: image`
@@ -187,7 +202,7 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
             # duration of the call.
             with tempfile.TemporaryDirectory() as tmp:
                 for prompt, images_ in zip(prompts, images):
-                    images_ = convert_images(images_, "RGB")
+                    images_ = convert_images(images_, reference_mode)
 
                     image_path = os.path.join(tmp, "reference.png")
                     images_[0].save(image_path)
@@ -211,8 +226,9 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
                             videos=videos_,
                             return_tensors="pt",
                             image_gen_highres=max(params["width"], params["height"]),
-                            image_gen_aspect_ratio=(params["width"], params["height"]),
+                            image_gen_aspect_ratio=aspect_ratio,
                             image_gen_ref_images=images_,
+                            image_gen_input_channels=self.profile.vae_input_channels,
                         ).to(self.model.device)
 
                         generate_params: Dict[str, Any] = {
@@ -271,6 +287,13 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
         images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
+            reference_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
+
+            if params["width"] != params["height"]:
+                aspect_ratio = params["width"] / params["height"]
+            else:
+                aspect_ratio = None
+
             results: List[PILImage.Image] = []
 
             # `layer-decompose` returns `num_layers + 1` images per prompt
@@ -278,7 +301,7 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
             # whole stack is flattened into the batch output.
             with tempfile.TemporaryDirectory() as tmp:
                 for prompt, images_ in zip(prompts, images):
-                    images_ = convert_images(images_, "RGB")
+                    images_ = convert_images(images_, reference_mode)
 
                     image_path = os.path.join(tmp, "reference.png")
                     images_[0].save(image_path)
@@ -301,8 +324,9 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                         videos=videos_,
                         return_tensors="pt",
                         image_gen_highres=max(params["width"], params["height"]),
-                        image_gen_aspect_ratio=(params["width"], params["height"]),
+                        image_gen_aspect_ratio=aspect_ratio,
                         image_gen_ref_images=images_,
+                        image_gen_input_channels=self.profile.vae_input_channels,
                     ).to(self.model.device)
 
                     generate_params: Dict[str, Any] = {
@@ -343,6 +367,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
 
         self.model: Optional[Any] = None
         self.processor: Optional[Any] = None
+        self.profile: Optional[Any] = None
         self.device: Optional[torch.device] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
@@ -352,12 +377,14 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
         # 0.36 is required for `RMSNorm` at `diffusers.models.normalization`.
         return [
             *torch_requirements("torch", "torchvision"),
-            "transformers==4.57.*",
+            "transformers==4.57.1",
             "diffusers==0.36.*",
             "accelerate>=1.13",
             "safetensors>=0.7",
             "tokenizers==0.22.*",
             "sentencepiece",
+            "protobuf",
+            "tiktoken",
             "peft>=0.17",
             "Pillow>=10",
             "numpy>=1.23",
@@ -366,26 +393,27 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
         ]
 
     async def _setup(self) -> None:
-        if not is_package_installed("ming_image", revision="main"):
+        if not is_package_installed("ming_image", revision="041945f5c36d"):
             # The upstream repo ships bare top-level modules without packaging
             # metadata, so bundle them under a single `ming_image` package and
             # rewrite cross-module imports to the new namespace.
             await install_package_from_github(
                 module_name="ming_image",
                 repo_url="https://github.com/inclusionAI/Ming-Image.git",
-                revision="main",
+                revision="041945f5c36d",
                 bundle=("ming_image", _MING_IMAGE_BUNDLE_SOURCES),
             )
 
     async def _load_model(self) -> None:
         self.device = self._resolve_device(self.config.device)
-        self.model, self.processor = await self._load_model_and_processor()
+        self.model, self.processor, self.profile = await self._load_model_and_processor()
 
     async def _unload_model(self) -> None:
         self.model = None
         self.processor = None
+        self.profile = None
 
-    async def _load_model_and_processor(self) -> Tuple[Any, Any]:
+    async def _load_model_and_processor(self) -> Tuple[Any, Any, Any]:
         import ming_image
 
         # Internal upstream imports still reference flat module names
@@ -398,9 +426,10 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
-        def _load() -> Tuple[Any, Any]:
+        def _load() -> Tuple[Any, Any, Any]:
             from modeling_bailingmm2 import BailingMM2NativeForConditionalGeneration
             from processing_bailingmm2 import load_bailingmm2_processor
+            from inference_profile import load_checkpoint_capabilities
             import torch
 
             logging.info(f"Component '{self.id}': loading Ming-Image from {model_path}")
@@ -426,9 +455,21 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
 
             model.eval()
 
-            processor = load_bailingmm2_processor(model_path)
+            # Upstream's `load_bailingmm2_processor` forwards its argument
+            # verbatim, but the tokenizer/processor files live under the
+            # `mllm/` component — not the checkpoint root where everything
+            # else sits. The model's custom `from_pretrained` already joins
+            # `mllm/` internally; we have to do the same here or
+            # `BailingTokenizer.from_pretrained` fails to find `tokenizer.json`
+            # and transformers falls through to its tiktoken converter.
+            processor = load_bailingmm2_processor(os.path.join(model_path, "mllm"))
 
-            return model, processor
+            # The processor's `image_gen_input_channels` and the text-to-image
+            # / image-edit / layer-decompose task gates are driven by this
+            # capability contract (declared via the VAE component config).
+            profile = load_checkpoint_capabilities(model_path)
+
+            return model, processor, profile
 
         return await self._run_in_executor(_load)
 
@@ -439,6 +480,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
                 action,
                 self.model,
                 self.processor,
+                self.profile,
                 self.device
             ).run(context)
 
@@ -448,6 +490,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
                 action,
                 self.model,
                 self.processor,
+                self.profile,
                 self.device
             ).run(context)
 
@@ -457,6 +500,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
                 action,
                 self.model,
                 self.processor,
+                self.profile,
                 self.device
             ).run(context)
 

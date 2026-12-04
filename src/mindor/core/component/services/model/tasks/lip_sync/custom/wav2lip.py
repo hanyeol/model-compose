@@ -15,6 +15,7 @@ from mindor.core.utils.soundfile.audio import load_pcm_samples
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.url import download_to_file
+from mindor.core.foundation.model_cache import model_cache_dir
 from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from ......action.media import MediaInputPathResolver
@@ -478,11 +479,17 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
     async def _provision_s3fd_checkpoint() -> None:
         # `SFDDetector.load_model` skips its own `load_url` fetch when this
         # exact path already exists, so placing the file here is the only way
-        # to bypass upstream's flaky download without patching its code.
-        target = get_mindor_install_root() / "wav2lip" / "face_detection" / "detection" / "sfd" / "s3fd.pth"
+        # to bypass upstream's flaky download without patching its code. The
+        # file itself lives in the models cache; the package path is a symlink.
+        package_s3fd_checkpoint = get_mindor_install_root() / "wav2lip" / "face_detection" / "detection" / "sfd" / "s3fd.pth"
+        s3fd_checkpoint = Path(model_cache_dir("wav2lip", "s3fd.pth"))
 
-        if not target.exists():
-            await download_to_file(_S3FD_URL, target)
+        if not s3fd_checkpoint.exists():
+            await download_to_file(_S3FD_URL, s3fd_checkpoint)
+
+        if not os.path.lexists(package_s3fd_checkpoint):
+            package_s3fd_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(s3fd_checkpoint, package_s3fd_checkpoint)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Wav2LipLipSyncTaskAction(

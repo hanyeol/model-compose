@@ -221,10 +221,15 @@ class LatentSyncLipSyncTaskDriver(ModelTaskDriver):
             # LatentSync expects `checkpoints/latentsync_unet.pt` and
             # `checkpoints/whisper/tiny.pt` relative to the repo root; the
             # provisioned HF snapshot already lays those out inside `model_path`,
-            # so mount the snapshot as `<repo_root>/checkpoints`.
+            # so mount the snapshot as `<repo_root>/checkpoints`. Re-point an
+            # existing link left over from an earlier snapshot location.
             checkpoints_dir = repo_root / "checkpoints"
 
-            if not checkpoints_dir.exists():
+            if checkpoints_dir.is_symlink():
+                if os.path.realpath(checkpoints_dir) != os.path.realpath(model_path):
+                    checkpoints_dir.unlink()
+                    os.symlink(model_path, checkpoints_dir, target_is_directory=True)
+            elif not checkpoints_dir.exists():
                 os.symlink(model_path, checkpoints_dir, target_is_directory=True)
 
             # Load the unet yaml by its canonical relative path so any

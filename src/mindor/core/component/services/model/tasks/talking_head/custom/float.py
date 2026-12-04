@@ -15,7 +15,7 @@ from ......action.media import MediaInputPathResolver
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import TalkingHeadTaskAction
 from PIL import Image as PILImage
-import os, argparse
+import os, tempfile, argparse
 
 if TYPE_CHECKING:
     import torch
@@ -118,6 +118,7 @@ class FloatTalkingHeadTaskAction(TalkingHeadTaskAction):
     def _save_image_to_tempfile(image: PILImage.Image) -> str:
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
+
         image.save(path, format="PNG")
 
         return path

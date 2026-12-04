@@ -11,11 +11,14 @@ from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed
+from mindor.core.foundation.model_cache import model_cache_dir
 from ......action.media import MediaInputPathResolver
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import TalkingHeadTaskAction
 from PIL import Image as PILImage
-import os, tempfile, shutil, importlib.util
+from contextlib import contextmanager
+from typing import Generator
+import os, tempfile, shutil, importlib, importlib.util
 
 if TYPE_CHECKING:
     import torch
@@ -61,6 +64,15 @@ class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
         size                = await context.render_variable(self.config.params.size)
         facerender_batch    = await context.render_variable(self.config.params.facerender_batch_size)
 
+        ref_eyeblink = self._resolve_ref_path(ref_eyeblink) if ref_eyeblink else None
+        ref_pose     = self._resolve_ref_path(ref_pose) if ref_pose else None
+
+        if hasattr(enhancer, "value"):
+            enhancer = enhancer.value
+
+        if hasattr(background_enhancer, "value"):
+            background_enhancer = background_enhancer.value
+
         params.update({
             "ref_eyeblink":         ref_eyeblink,
             "ref_pose":             ref_pose,
@@ -70,8 +82,8 @@ class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
             "input_pitch":          input_pitch,
             "input_roll":           input_roll,
             "still":                still,
-            "enhancer":             enhancer.value if hasattr(enhancer, "value") else enhancer,
-            "background_enhancer":  background_enhancer.value if hasattr(background_enhancer, "value") else background_enhancer,
+            "enhancer":             enhancer,
+            "background_enhancer":  background_enhancer,
             "face3dvis":            face3dvis,
             "size":                 size,
             "facerender_batch":     facerender_batch,
@@ -95,8 +107,15 @@ class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
             def _generate() -> List[VideoStreamResource]:
                 results: List[VideoStreamResource] = []
 
-                for image_path, (audio_path, _) in zip(image_paths, audio_paths):
-                    results.append(self._render(image_path, audio_path, params))
+                # The scope switches cwd, so pin every input to an absolute path first.
+                inputs = [
+                    (os.path.abspath(image_path), os.path.abspath(audio_path))
+                    for image_path, (audio_path, _) in zip(image_paths, audio_paths)
+                ]
+
+                with SadTalkerTalkingHeadTaskDriver._weights_scope():
+                    for image_path, audio_path in inputs:
+                        results.append(self._render(image_path, audio_path, params))
 
                 return results
 
@@ -130,6 +149,7 @@ class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
 
             first_frame_dir = os.path.join(work_dir, "first_frame_dir")
             os.makedirs(first_frame_dir, exist_ok=True)
+
             first_coeff_path, crop_pic_path, crop_info = preprocess_model.generate(
                 image_path,
                 first_frame_dir,
@@ -232,9 +252,17 @@ class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
         return coeff_path
 
     @staticmethod
+    def _resolve_ref_path(ref_video: str) -> str:
+        if os.path.isabs(ref_video) or "://" in ref_video:
+            return ref_video
+
+        return os.path.abspath(ref_video)
+
+    @staticmethod
     def _save_image_to_tempfile(image: PILImage.Image) -> str:
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
+
         image.save(path, format="PNG")
 
         return path
@@ -322,24 +350,26 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
         from sadtalker.utils.init_path import init_path
         import sadtalker
 
-        model_path = await self._provision_model(self.config.model, prefetch=True)
+        # Absolute, because `_weights_scope` switches cwd while loading.
+        model_path = os.path.abspath(await self._provision_model(self.config.model, prefetch=True))
         device = self._resolve_device(self.config.device)
 
         def _load() -> Dict[str, Any]:
-            config_dir = os.path.join(sadtalker.__path__[0], "config")
-            sadtalker_paths = init_path(
-                model_path,
-                config_dir,
-                _SADTALKER_PRESET_SIZE[self.config.preset],
-                False,
-                self.config.preprocess.value
-            )
+            with SadTalkerTalkingHeadTaskDriver._weights_scope():
+                config_dir = os.path.join(sadtalker.__path__[0], "config")
+                checkpoint_paths = init_path(
+                    model_path,
+                    config_dir,
+                    _SADTALKER_PRESET_SIZE[self.config.preset],
+                    False,
+                    self.config.preprocess.value
+                )
 
-            return {
-                "preprocess":     CropAndExtract(sadtalker_paths, device),
-                "audio_to_coeff": Audio2Coeff(sadtalker_paths, device),
-                "animate":        AnimateFromCoeff(sadtalker_paths, device),
-            }
+                return {
+                    "preprocess":     CropAndExtract(checkpoint_paths, device),
+                    "audio_to_coeff": Audio2Coeff(checkpoint_paths, device),
+                    "animate":        AnimateFromCoeff(checkpoint_paths, device),
+                }
 
         pipeline = await self._run_in_executor(_load)
 
@@ -354,3 +384,40 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
             self.config.preprocess,
             self.device,
         ).run(context)
+
+    @staticmethod
+    @contextmanager
+    def _weights_scope() -> Generator[None, None, None]:
+        """Keep SadTalker's auxiliary face weights under the models cache.
+
+        Upstream fetches them on first use into two kinds of places mindor does
+        not control: cwd-relative ``gfpgan/weights`` (``KeypointExtractor``,
+        ``GFPGANer``'s ``FaceRestoreHelper``, ``face_enhancer``'s local lookup),
+        and ``site-packages`` via each library's module-level ``ROOT_DIR``
+        (facexlib / GFPGAN / Real-ESRGAN ``load_file_from_url`` targets).
+        Repointing those ``ROOT_DIR`` globals at the cache root and running with
+        the cache root as cwd sends both to ``<models>/gfpgan/weights``,
+        ``<models>/facexlib/weights`` and ``<models>/realesrgan/weights``.
+
+        Like Hallo2 / Hallo3, this changes the process cwd for the duration.
+        """
+        root = model_cache_dir()
+        os.makedirs(root, exist_ok=True)
+
+        for module_name, module_root in (
+            ("facexlib.utils.misc", root),
+            ("gfpgan.utils",        root),
+            ("realesrgan.utils",    model_cache_dir("realesrgan")),  # optional background enhancer
+        ):
+            try:
+                importlib.import_module(module_name).ROOT_DIR = module_root
+            except ImportError:
+                pass
+
+        last_cwd = os.getcwd()
+        os.chdir(root)
+
+        try:
+            yield
+        finally:
+            os.chdir(last_cwd)

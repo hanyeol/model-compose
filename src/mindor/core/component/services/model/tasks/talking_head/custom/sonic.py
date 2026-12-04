@@ -13,6 +13,7 @@ from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed, rewrite_python_imports
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
+from mindor.core.foundation.model_cache import model_cache_dir
 from mindor.core.utils.github import download_github_tarball
 from ......action.media import MediaInputPathResolver
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -210,24 +211,41 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
         import sonic  # our installed package
 
         # LeonJoe13/Sonic ships only Sonic/RIFE/yoloface — the pipeline also
-        # needs the SVD-XT base and whisper-tiny at fixed subdirs. Materialise
-        # `checkpoints/` next to the installed package: Sonic's own weights
-        # as a symlink to the primary snapshot, and the two extra repos
-        # snapshot-downloaded into their expected subdirs.
+        # needs the SVD-XT base and whisper-tiny at fixed subdirs. Upstream
+        # reads them from `checkpoints/` next to the installed package, so that
+        # path is a symlink into the models cache: Sonic's own weights linked
+        # from the primary snapshot, and the two extra repos snapshot-downloaded
+        # into their expected subdirs — all physically under the cache root.
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            checkpoints_dir = os.path.join(os.path.dirname(sonic.__file__), "checkpoints")
-            device_index = device.index if device.index is not None else 0
-
+            package_checkpoints_dir = os.path.join(os.path.dirname(sonic.__file__), "checkpoints")
+            checkpoints_dir = model_cache_dir("sonic", "checkpoints")
             os.makedirs(checkpoints_dir, exist_ok=True)
 
-            for entry in os.listdir(model_path):
-                symlink = os.path.join(checkpoints_dir, entry)
+            if not os.path.lexists(package_checkpoints_dir):
+                os.makedirs(os.path.dirname(package_checkpoints_dir), exist_ok=True)
+                os.symlink(checkpoints_dir, package_checkpoints_dir, target_is_directory=True)
 
-                if not os.path.lexists(symlink):
-                    os.symlink(os.path.join(model_path, entry), symlink)
+            device_index = device.index if device.index is not None else 0
+
+            # Per-entry symlinks inside the cache-backed `checkpoints/`; skip
+            # entries already linked from the current snapshot, re-point stale
+            # ones (e.g. a previous model revision).
+            for entry in os.listdir(model_path):
+                source = os.path.join(model_path, entry)
+                link = os.path.join(checkpoints_dir, entry)
+
+                if os.path.islink(link):
+                    if os.path.realpath(link) == os.path.realpath(source):
+                        continue
+
+                    os.unlink(link)
+                elif os.path.exists(link):
+                    continue
+
+                os.symlink(source, link, target_is_directory=os.path.isdir(source))
 
             snapshot_download(
                 "stabilityai/stable-video-diffusion-img2vid-xt",

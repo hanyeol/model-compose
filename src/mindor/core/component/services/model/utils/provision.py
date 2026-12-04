@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Union, Optional, Dict, List
 from mindor.dsl.schema.component import ModelConfig, HuggingfaceModelConfig, LocalModelConfig, NamedModelConfig
-from mindor.core.foundation.platform_dirs import app_cache_dir
+from mindor.core.foundation.model_cache import model_cache_dir
 from mindor.core.foundation.streaming.url import download_to_file
 from mindor.core.logger import logging
 from pathlib import Path
@@ -226,7 +226,7 @@ class ModelProvisioner:
 
                     break
 
-        cache_root = app_cache_dir("models")
+        cache_root = model_cache_dir()
         subdir = model._cache_subdir()
 
         if subdir:

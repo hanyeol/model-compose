@@ -6,6 +6,7 @@ from mindor.dsl.schema.component import ModelComponentConfig, RapidOcrImageToTex
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, RapidOcrImageToTextModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.model_cache import model_cache_dir
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
 from mindor.core.logger import logging
 from ..common import ImageToTextTaskAction
@@ -176,7 +177,7 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
             ("onnxruntime", get_onnxruntime_distributions()),
-            "rapidocr",
+            "rapidocr>=3.8.0",  # first release with `Global.model_root_dir`
             "opencv-python",
         ]
 
@@ -221,6 +222,9 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
         det_lang, rec_lang = self._resolve_language(model, language)
 
         return {
+            # RapidOCR otherwise downloads det/cls/rec ONNX files into its own
+            # `site-packages/rapidocr/models/`; keep them under the models cache.
+            "Global.model_root_dir": model_cache_dir("rapidocr"),
             "Det.ocr_version": ocr_version,
             "Det.model_type":  model_type,
             "Det.lang_type":   det_lang,

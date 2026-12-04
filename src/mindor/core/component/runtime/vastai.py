@@ -384,10 +384,12 @@ class ComponentVastaiRuntimeManager(ComponentRuntimeManager):
     def _build_instance_environment(self) -> Dict[str, str]:
         env: Dict[str, str] = {}
 
-        # Point HF cache under the same workspace root as mindor source and
-        # site-packages — persistent when a network volume is linked, so
-        # re-pulls are free; ephemeral otherwise.
+        # Point the HF cache and the mindor models cache under the same
+        # workspace root as mindor source and site-packages — persistent when
+        # a network volume is attached, so re-pulls are free; ephemeral
+        # otherwise.
         env["HF_HOME"] = f"{self._get_instance_workspace_root()}/.cache/huggingface"
+        env["MINDOR_CACHE_HOME"] = f"{self._get_instance_workspace_root()}/.cache/mindor"
 
         # Xet high-performance transfer path — Vast.ai network bandwidth is
         # high enough that the throughput win is substantial, and large

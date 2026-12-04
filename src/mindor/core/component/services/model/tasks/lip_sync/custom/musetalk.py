@@ -13,6 +13,7 @@ from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.url import download_to_file
+from mindor.core.foundation.model_cache import model_cache_dir
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from ......action.media import MediaInputPathResolver
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -386,25 +387,31 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
             from transformers import WhisperModel
             import musetalk  # our installed package
 
-            models_dir = Path(musetalk.__path__[0]).parent / "models"
+            models_dir = self._resolve_models_dir()
 
             # Symlink the user's MuseTalk snapshot (containing musetalk/ or
             # musetalkV15/) into the expected layout so upstream's relative
-            # `./models/musetalk*/` paths resolve.
-            snapshot_target = models_dir / _UNET_SUBDIR[self.config.preset]
-            snapshot_source = Path(model_path) / _UNET_SUBDIR[self.config.preset]
+            # `./models/musetalk*/` paths resolve. Re-point an existing link
+            # left over from an earlier snapshot location.
+            package_unet_dir = models_dir / _UNET_SUBDIR[self.config.preset]
+            unet_dir = Path(model_path) / _UNET_SUBDIR[self.config.preset]
 
-            if not snapshot_target.exists():
-                snapshot_target.parent.mkdir(parents=True, exist_ok=True)
-                os.symlink(snapshot_source, snapshot_target, target_is_directory=True)
+            if package_unet_dir.is_symlink():
+                if os.path.realpath(package_unet_dir) != os.path.realpath(unet_dir):
+                    package_unet_dir.unlink()
+                    package_unet_dir.parent.mkdir(parents=True, exist_ok=True)
+                    os.symlink(unet_dir, package_unet_dir, target_is_directory=True)
+            elif not package_unet_dir.exists():
+                package_unet_dir.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(unet_dir, package_unet_dir, target_is_directory=True)
 
             if self.config.preset == MuseTalkPreset.V15:
                 unet_weight_file = "unet.pth"
             else:
                 unet_weight_file = "pytorch_model.bin"
 
-            unet_config_path = str(snapshot_target / "musetalk.json")
-            unet_weight_path = str(snapshot_target / unet_weight_file)
+            unet_config_path = str(package_unet_dir / "musetalk.json")
+            unet_weight_path = str(package_unet_dir / unet_weight_file)
             whisper_path = str(models_dir / "whisper")
 
             vae, unet, positional_encoding = load_all_model(
@@ -440,16 +447,30 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
 
         return pipeline, device
 
+    def _resolve_models_dir(self) -> Path:
+        # Upstream reads `./models/...` next to the installed MuseTalk package;
+        # keep that path but make it a symlink into the models cache so the
+        # files physically live under the cache root.
+        import musetalk  # requires _setup to have run first
+
+        package_models_dir = Path(musetalk.__path__[0]).parent / "models"
+        models_dir = Path(model_cache_dir("musetalk", "models"))
+        models_dir.mkdir(parents=True, exist_ok=True)
+
+        if not os.path.lexists(package_models_dir):
+            package_models_dir.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(models_dir, package_models_dir, target_is_directory=True)
+
+        return models_dir
+
     async def _provision_extra_checkpoints(self) -> None:
         # Materialise the four side snapshots (VAE, whisper, dwpose,
         # face-parse-bisent) plus the torchvision ResNet18 weights inside the
-        # installed MuseTalk package's `models/` directory. Mirrors Sonic's
-        # pattern of feeding upstream code its own expected relative paths.
-        import musetalk  # requires _setup to have run first
+        # `models/` directory upstream expects. Mirrors Sonic's pattern of
+        # feeding upstream code its own expected relative paths.
         from huggingface_hub import snapshot_download
 
-        models_dir = Path(musetalk.__path__[0]).parent / "models"
-        models_dir.mkdir(parents=True, exist_ok=True)
+        models_dir = self._resolve_models_dir()
 
         def _download_checkpoints() -> None:
             for subdir, repo_id in _EXTRA_HF_SNAPSHOTS.items():

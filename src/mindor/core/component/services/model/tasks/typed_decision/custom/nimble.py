@@ -6,7 +6,7 @@ from mindor.dsl.schema.component import NimbleTypedDecisionModelComponentConfig,
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TypedDecisionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
-from mindor.core.foundation.platform_dirs import app_cache_dir
+from mindor.core.foundation.model_cache import model_cache_dir
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -137,7 +137,7 @@ class NimbleTypedDecisionTaskDriver(ModelTaskDriver):
 
         # Cache per dtype so switching precision doesn't silently reuse a merge
         # saved under a different one.
-        merged_root = os.path.join(app_cache_dir("models"), "nimble-merged")
+        merged_root = model_cache_dir("nimble-merged")
         adapter_name = os.path.basename(adapter_path.rstrip(os.sep))
         merged_path = os.path.join(merged_root, f"{adapter_name}-{str(dtype).replace('torch.', '')}")
 

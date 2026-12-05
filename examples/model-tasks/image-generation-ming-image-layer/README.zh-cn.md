@@ -43,7 +43,7 @@ Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`proce
 
    **API — 图层分解:**
    ```bash
-   # 返回基础合成图像后跟 `num_layers` 个提取的图层。
+   # 返回从前到后排列的恰好 `num_layers` 个 RGBA 图层。
    curl -X POST http://localhost:8080/api/workflows/runs \
      -F "output_only=true" \
      -F "input[prompt]=分解为背景、产品和排版图层" \
@@ -81,11 +81,11 @@ Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`proce
 | `batch_size`              | 输入为列表/流时每批 prompt 数。                                     | `1`     |
 | `params.inference_steps`  | 去噪步数。                                                           | `12`    |
 | `params.guidance_scale`   | Classifier-free guidance scale (Design-Layer 检查点以 2.0 蒸馏)。   | `2.0`   |
-| `params.num_layers`       | 与底图一起返回的分解图层数。                                         | `4`     |
+| `params.num_layers`       | 返回的 RGBA 图层数（从前到后）。                                     | `4`     |
 
 ## 备注
 
-- **输出形态**: workflow 返回 `num_layers + 1` 张图 — 第一张是底图合成，其后依次是每个提取出的图层。
+- **输出形态**: workflow 返回从前到后排列的恰好 `num_layers` 个 RGBA 图层。上游模型内部会额外生成一张 composite preview 帧，但 driver 会丢弃它以匹配上游 CLI 的行为。
 - **检查点 profile**: driver 启动时加载 `inference_profile.json`；若在此传入 `generation_edit` 检查点，则在首次 `model.generate` 调用时以 `layer-decompose requires a layer_decompose checkpoint` 错误直接失败。
 - **许可**: Ming-Image 0.2 Design-Layer 以 MIT 许可发布。详见 https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer 的模型卡。
 - **多语言 prompt**: Bailing-MM2 骨干原生处理中文、英文和韩文 prompt。

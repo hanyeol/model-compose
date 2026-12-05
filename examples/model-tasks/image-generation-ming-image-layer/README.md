@@ -43,7 +43,7 @@ Ming-Image ships custom repo-code modeling files (`modeling_bailingmm2.py`, `pro
 
    **Using API — layer-decompose:**
    ```bash
-   # Returns the base composite image followed by `num_layers` extracted layers.
+   # Returns exactly `num_layers` extracted RGBA layers in front-to-back order.
    curl -X POST http://localhost:8080/api/workflows/runs \
      -F "output_only=true" \
      -F "input[prompt]=Decompose into background, product, and typography layers" \
@@ -81,11 +81,11 @@ Ming-Image ships custom repo-code modeling files (`modeling_bailingmm2.py`, `pro
 | `batch_size`              | Prompts per batch when input is a list or stream.                           | `1`     |
 | `params.inference_steps`  | Number of denoising steps.                                                  | `12`    |
 | `params.guidance_scale`   | Classifier-free guidance scale (the Design-Layer checkpoint is distilled at 2.0). | `2.0` |
-| `params.num_layers`       | Number of decomposed layers to return alongside the base image.             | `4`     |
+| `params.num_layers`       | Number of RGBA layers to return (front-to-back).                            | `4`     |
 
 ## Notes
 
-- **Output shape**: The workflow returns `num_layers + 1` images — the first is the base composite, followed by each extracted layer in order.
+- **Output shape**: The workflow returns exactly `num_layers` RGBA layers in front-to-back order. The upstream model internally generates one extra composite preview frame; the driver drops it to match the behavior of upstream's CLI.
 - **Checkpoint profile**: The driver loads `inference_profile.json` at startup; passing a `generation_edit` checkpoint here fails closed at the first `model.generate` call with `layer-decompose requires a layer_decompose checkpoint`.
 - **License**: Ming-Image 0.2 Design-Layer is released under the MIT License. See the model card at https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer for details.
 - **Multilingual prompts**: The Bailing-MM2 backbone handles English, Chinese, and Korean prompts natively.

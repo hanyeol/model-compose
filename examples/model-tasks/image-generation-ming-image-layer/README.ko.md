@@ -43,7 +43,7 @@ Ming-Image는 저장소 자체 모델 코드 파일(`modeling_bailingmm2.py`, `p
 
    **API — 레이어 분해:**
    ```bash
-   # 베이스 합성 이미지 뒤에 `num_layers`개의 추출된 레이어가 반환됩니다.
+   # 앞에서 뒤 순서로 정확히 `num_layers`개의 RGBA 레이어가 반환됩니다.
    curl -X POST http://localhost:8080/api/workflows/runs \
      -F "output_only=true" \
      -F "input[prompt]=배경, 제품, 타이포그래피 레이어로 분해" \
@@ -81,11 +81,11 @@ Ming-Image는 저장소 자체 모델 코드 파일(`modeling_bailingmm2.py`, `p
 | `batch_size`              | 입력이 리스트/스트림일 때 배치당 프롬프트 수.                       | `1`     |
 | `params.inference_steps`  | 디노이징 스텝 수.                                                    | `12`    |
 | `params.guidance_scale`   | Classifier-free guidance scale (Design-Layer 체크포인트는 2.0으로 증류됨). | `2.0` |
-| `params.num_layers`       | 베이스와 함께 반환할 분해 레이어 수.                                | `4`     |
+| `params.num_layers`       | 반환할 RGBA 레이어 수 (앞에서 뒤 순서).                             | `4`     |
 
 ## 참고사항
 
-- **출력 형태**: 워크플로는 `num_layers + 1`장을 반환합니다 — 첫 장이 베이스 합성 이미지, 이후 추출된 각 레이어가 순서대로 이어집니다.
+- **출력 형태**: 워크플로는 정확히 `num_layers`장의 RGBA 레이어를 앞에서 뒤 순서로 반환합니다. 상류 모델은 내부적으로 composite preview 프레임을 하나 더 생성하지만, 드라이버가 상류 CLI와 동일하게 이를 버립니다.
 - **체크포인트 프로필**: 드라이버는 시작 시 `inference_profile.json`을 로드합니다. `generation_edit` 체크포인트를 여기 넘기면 첫 `model.generate` 호출에서 `layer-decompose requires a layer_decompose checkpoint` 에러로 실패합니다.
 - **라이선스**: Ming-Image 0.2 Design-Layer는 MIT 라이선스로 공개되었습니다. 자세한 사항은 https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer 의 모델 카드를 참조하세요.
 - **다국어 프롬프트**: Bailing-MM2 백본은 영어, 중국어, 한국어 프롬프트를 네이티브로 처리합니다.

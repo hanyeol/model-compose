@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Optional, Union
+from typing import Any, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.runtime import VirtualEnvRuntimeConfig
 from mindor.core.component.base import ComponentGlobalConfigs
@@ -40,6 +40,12 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         self._venv_label    = resolve_venv_label(component_config)
 
         self._runtime: Optional[Union[LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime]] = None
+
+    def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
+        if self._runtime_config.remote is not None:
+            return [ "paramiko" ]
+
+        return None
 
     async def _setup(self) -> None:
         # The venv itself + `mindor` + user requirements are the slow,

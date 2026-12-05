@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Optional, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.runtime import ProcessRuntimeConfig
 from mindor.core.component.base import ComponentGlobalConfigs
@@ -35,6 +35,12 @@ class ComponentProcessRuntimeManager(ComponentRuntimeManager):
         self._stop_timeout  = parse_time(self._runtime_config.stop_timeout) if self._runtime_config.stop_timeout is not None else None
 
         self._runtime: Optional[Union[LocalProcessRuntime, RemoteProcessRuntime]] = None
+
+    def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
+        if self._runtime_config.remote is not None:
+            return [ "paramiko" ]
+
+        return None
 
     async def _launch(self) -> Any:
         if self._runtime_config.remote is not None:

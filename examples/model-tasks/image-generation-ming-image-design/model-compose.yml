@@ -25,27 +25,19 @@ workflows:
       input: ${input}
       output: ${output as image/png}
 
-  - id: decompose
-    title: Ming-Image Layer Decompose
-    description: Split a design image into its layered parts (background + N editable layers).
-    job:
-      action: decompose
-      input: ${input}
-      output: ${output as image/png}
-
 component:
   id: ming-image
   type: model
   task: image-generation
   driver: custom
-  # 6B multimodal DiT built on the Bailing-MM2 backbone. Loaded via
-  # `trust_remote_code=True`; the checkpoint ships its own modeling files.
+  # 6B multimodal DiT built on the Bailing-MM2 backbone. The driver bundles
+  # upstream's repo-code modeling files; no `trust_remote_code` is needed.
   family: ming-image
+  # `design` selects the base checkpoint (`inclusionAI/Ming-Image-0.2-Design`)
+  # which supports `generate` + `edit`. For layer decomposition use the
+  # `layer` preset in a separate compose file.
+  preset: design
   device: cuda
-  # Hugging Face repository. Defaults to `inclusionAI/Ming-Image-0.2-Design`.
-  # model:
-  #   provider: huggingface
-  #   repository: inclusionAI/Ming-Image-0.2-Design
   # Attention kernel passed through to `AutoModel.from_pretrained`:
   #   eager              — portable default, works on every CUDA GPU.
   #   sdpa               — PyTorch native scaled-dot-product attention.
@@ -87,16 +79,3 @@ component:
       params:
         inference_steps: ${input.inference_steps as integer | 12}
         guidance_scale: ${input.guidance_scale as number | 1.0}
-
-    - id: decompose
-      method: decompose
-      prompt: ${input.prompt as text}
-      image: ${input.image as image}
-      width: ${input.width as integer | 2048}
-      height: ${input.height as integer | 2048}
-      seed: ${input.seed as integer}
-      params:
-        inference_steps: ${input.inference_steps as integer | 12}
-        guidance_scale: ${input.guidance_scale as number | 1.0}
-        # Base image + `num_layers` extracted layers are returned.
-        num_layers: ${input.num_layers as integer | 4}

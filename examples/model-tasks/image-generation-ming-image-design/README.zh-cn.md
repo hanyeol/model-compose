@@ -1,16 +1,17 @@
 # 图像生成模型任务示例 (Ming-Image 0.2 Design)
 
-本示例演示如何通过 model-compose 内建的 image-generation 任务，使用 inclusionAI 的 Ming-Image 0.2 Design 对高分辨率设计图像进行生成、编辑与分层分解。
+本示例演示如何通过 model-compose 内建的 image-generation 任务，使用 inclusionAI 的 Ming-Image 0.2 Design 对高分辨率设计图像进行生成与编辑。
 
 ## 概述
 
-Ming-Image 0.2 Design 是一个 6B 多模态 Diffusion Transformer，专注于视觉设计 — 电商主视觉、UI 草图、空间渲染和网页布局。单一检查点提供三种生成模式，本示例将每种模式分别映射到独立的 workflow：
+Ming-Image 0.2 Design 是一个 6B 多模态 Diffusion Transformer，专注于视觉设计 — 电商主视觉、UI 草图、空间渲染和网页布局。本示例将该检查点支持的两种模式分别映射到独立的 workflow：
 
 1. **文生图 (`generate`)**: 从自然语言提示生成 2K 级设计图像。检查点以 2048×2048 为生产默认值，1024×1024 适合快速迭代。
 2. **图像编辑 (`edit`)**: 基于参考图像和指令提示重写现有设计。
-3. **分层分解 (`decompose`)**: 将设计分解为底图 + `num_layers` 个提取出的图层，便于下游工具独立进行动画化或重新合成。
 
-与仓库中大部分 text-to-image 模型不同，Ming-Image **不是** diffusers pipeline — 它是通过 `trust_remote_code=True` 加载的自定义 `Bailing-MM2` 模型。
+将设计分解为可编辑图层需要上游单独发布的 `inclusionAI/Ming-Image-0.2-Design-Layer` 检查点 — 请参考配套示例 [image-generation-ming-image-layer](../image-generation-ming-image-layer/)。
+
+与仓库中大部分 text-to-image 模型不同，Ming-Image **不是** diffusers pipeline — 它是从上游仓库模块的打包副本加载的自定义 `Bailing-MM2` 模型。
 
 ## 准备
 
@@ -23,7 +24,7 @@ Ming-Image 0.2 Design 是一个 6B 多模态 Diffusion Transformer，专注于�
 
 ### 为什么使用隔离运行时
 
-Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`processing_bailingmm2.py` 等），通过 `trust_remote_code=True` 加载。这些模块未固定到任何已发布的 transformers 版本。driver 将所需 pin 追加到此 component 的 setup requirements，专用 `virtualenv` 则防止这些 pin 遮蔽控制器的 transformers 安装，或与同一 compose 文件中其他模型 component 产生冲突。
+Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`processing_bailingmm2.py` 等），没有打包元数据，也没有固定到特定 transformers 版本。driver 将这些文件打包并把所需的 transformers / diffusers pin 追加到此 component 的 setup requirements，专用 `virtualenv` 则防止这些 pin 遮蔽控制器的 transformers 安装，或与同一 compose 文件中其他模型 component 产生冲突。
 
 ### 环境配置
 
@@ -67,19 +68,9 @@ Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`proce
      -o edited.png
    ```
 
-   **API — 分层分解:**
-   ```bash
-   # 返回底图后跟 `num_layers` 个提取的图层。
-   curl -X POST http://localhost:8080/api/workflows/decompose/runs \
-     -F "output_only=true" \
-     -F "input[prompt]=分解为背景、产品和排版图层" \
-     -F "input[image]=@/path/to/design.png" \
-     -F "input[num_layers]=4"
-   ```
-
    **Web UI:**
    - 打开 Web UI: http://localhost:8081
-   - 选择 workflow 选项卡（`generate`、`edit` 或 `decompose`）。
+   - 选择 workflow 选项卡（`generate` 或 `edit`）。
    - 填写表单并点击 "Run Workflow"。
 
 ## 配置参考
@@ -91,7 +82,8 @@ Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`proce
 | `task`                | 必须为 `image-generation`。                                          | —                  |
 | `driver`              | 必须为 `custom`。                                                    | —                  |
 | `family`              | 必须为 `ming-image`。                                                | —                  |
-| `model`               | 检查点引用 (默认 `inclusionAI/Ming-Image-0.2-Design`)。              | 上游仓库           |
+| `preset`              | 检查点系列：`design`（generate + edit）或 `layer`（decompose）。     | `design`           |
+| `model`               | 可选的检查点覆盖；省略时由 `preset` 自动解析。                       | 上游仓库           |
 | `device`              | 计算设备。强烈建议 `cuda`。                                          | `auto`             |
 | `attn_implementation` | `eager` (默认)、`sdpa` 或 `flash_attention_2`。                      | `eager`            |
 | `cpu_offload`         | 将子模块分散到 GPU 和 CPU，以适配单 GPU 主机。                       | `false`            |
@@ -101,19 +93,17 @@ Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`proce
 | 字段                      | 说明                                                                | 默认值  |
 |---------------------------|---------------------------------------------------------------------|---------|
 | `prompt`                  | 文本提示（可为列表/流）。                                           | —       |
-| `image`                   | 参考图像（`edit` 与 `decompose` 必填）。                            | —       |
+| `image`                   | 参考图像（`edit` 必填）。                                           | —       |
 | `width` / `height`        | 输出分辨率。                                                         | `2048`  |
 | `num_return_images`       | 每个 prompt 返回的图像数（通过错开 seed 的循环生成）。              | `1`     |
 | `seed`                    | 随机 seed；未设置时每次调用产生新样本。                             | (无)    |
 | `batch_size`              | 输入为列表/流时每批 prompt 数。                                     | `1`     |
 | `params.inference_steps`  | 去噪步数。                                                           | `12`    |
 | `params.guidance_scale`   | Classifier-free guidance scale (Design 检查点以 1.0 蒸馏)。         | `1.0`   |
-| `params.num_layers`       | *(仅 decompose)* 与底图一起返回的分解图层数。                       | `1`     |
 
 ## 备注
 
-- **每次调用一张图**: Ming-Image 对 `generate` / `edit` 每次 `model.generate` 调用生成一张图。请求 `num_return_images > 1` 时 driver 会以错开的 seed（`seed`、`seed+1`、…）循环；每多一张图就多一次完整前向。
-- **分层分解输出形态**: `decompose` 返回 `num_layers + 1` 张图 — 第一张是底图合成，其后依次是每个提取出的图层。
+- **每次调用一张图**: Ming-Image 每次 `model.generate` 调用生成一张图。请求 `num_return_images > 1` 时 driver 会以错开的 seed（`seed`、`seed+1`、…）循环；每多一张图就多一次完整前向。
 - **许可**: Ming-Image 0.2 Design 以 MIT 许可发布。详见 https://huggingface.co/inclusionAI/Ming-Image-0.2-Design 的模型卡。
 - **多语言 prompt**: Bailing-MM2 骨干原生处理中文、英文和韩文 prompt。
 

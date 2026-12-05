@@ -1,0 +1,58 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Ming-Image Layer Decompose
+  description: Split a design image into its layered parts (background + N editable layers) using Ming-Image 0.2 Design-Layer.
+  job:
+    input: ${input}
+    output: ${output as image[]}
+
+component:
+  type: model
+  task: image-generation
+  driver: custom
+  family: ming-image
+  # `layer` selects the layer-decompose checkpoint
+  # (`inclusionAI/Ming-Image-0.2-Design-Layer`), a separate release from
+  # the base `design` checkpoint. Its `inference_profile.json` is
+  # validated at load time.
+  preset: layer
+  device: cuda
+  # Attention kernel passed through to `AutoModel.from_pretrained`:
+  #   eager              — portable default, works on every CUDA GPU.
+  #   sdpa               — PyTorch native scaled-dot-product attention.
+  #   flash_attention_2  — needs `pip install flash-attn`.
+  attn_implementation: eager
+  # Enable to spread submodules across GPU and CPU when a single GPU cannot
+  # hold the full 6B transformer + processor at bfloat16 (~12 GB). Adds some
+  # latency per forward pass.
+  cpu_offload: true
+  max_concurrent_count: 1
+  # The checkpoint ships repo-code modeling files that are not pinned to any
+  # released transformers version. Isolate the worker so the custom modules
+  # cannot shadow the controller's transformers install.
+  runtime:
+    type: virtualenv
+    driver: python
+  action:
+    method: decompose
+    prompt: ${input.prompt as text}
+    image: ${input.image as image}
+    # Upstream default for layer-decompose is 1024×1024.
+    width: ${input.width as integer | 1024}
+    height: ${input.height as integer | 1024}
+    seed: ${input.seed as integer}
+    params:
+      # The Design-Layer checkpoint is distilled at 12 denoising steps with
+      # guidance_scale=2.0 (different from the base Design checkpoint).
+      inference_steps: ${input.inference_steps as integer | 12}
+      guidance_scale: ${input.guidance_scale as number | 2.0}
+      # Base image + `num_layers` extracted layers are returned.
+      num_layers: ${input.num_layers as integer | 4}

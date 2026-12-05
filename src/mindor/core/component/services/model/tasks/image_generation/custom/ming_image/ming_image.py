@@ -48,17 +48,17 @@ class MingImageImageGenerationTaskAction(ImageGenerationTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        width             = await context.render_scalar(self.config.width, int)
-        height            = await context.render_scalar(self.config.height, int)
-        aspect_ratio      = width / height if width != height else None
+        width             = await context.render_scalar(self.config.width, int) if self.config.width is not None else None
+        height            = await context.render_scalar(self.config.height, int) if self.config.height is not None else None
         num_return_images = await context.render_scalar(self.config.num_return_images, int)
         seed              = await context.render_scalar(self.config.seed, int) if self.config.seed is not None else None
         inference_steps   = await context.render_scalar(self.config.params.inference_steps, int)
         guidance_scale    = await context.render_scalar(self.config.params.guidance_scale, float)
 
+        highres, aspect_ratio = self._resolve_image_size(width, height)
+
         params.update({
-            "width":             width,
-            "height":            height,
+            "highres":           highres,
             "aspect_ratio":      aspect_ratio,
             "num_return_images": num_return_images,
             "seed":              seed,
@@ -67,6 +67,23 @@ class MingImageImageGenerationTaskAction(ImageGenerationTaskAction):
         })
 
         return params
+
+    def _resolve_image_size(self, width: Optional[int], height: Optional[int]) -> Tuple[Optional[int], Optional[float]]:
+        if width is not None and height is not None:
+            if width != height:
+                aspect_ratio = width / height
+            else:
+                aspect_ratio = None
+
+            return max(width, height), aspect_ratio
+
+        if width is not None:
+            return width, None
+
+        if height is not None:
+            return height, None
+
+        return None, None
 
 class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction):
     config: MingImageImageGenerationModelGenerateActionConfig
@@ -110,7 +127,7 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
                         images=images_,
                         videos=videos_,
                         return_tensors="pt",
-                        image_gen_highres=max(params["width"], params["height"]),
+                        image_gen_highres=params["highres"] or 2048,
                         image_gen_aspect_ratio=params["aspect_ratio"],
                         image_gen_input_channels=self.profile.vae_input_channels,
                     ).to(self.model.device)
@@ -160,18 +177,18 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
         images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
-            reference_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
+            image_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
 
             results: List[PILImage.Image] = []
 
             # The upstream processor only accepts filesystem paths for `type: image`
             # entries, so reference images are materialized to a temp dir for the
             # duration of the call.
-            with tempfile.TemporaryDirectory() as tmp:
+            with tempfile.TemporaryDirectory() as temp_dir:
                 for prompt, images_ in zip(prompts, images):
-                    images_ = convert_images(images_, reference_mode)
+                    images_ = convert_images(images_, image_mode)
 
-                    image_path = os.path.join(tmp, "reference.png")
+                    image_path = os.path.join(temp_dir, "reference.png")
                     images_[0].save(image_path)
 
                     for index in range(max(1, params["num_return_images"])):
@@ -192,7 +209,7 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
                             images=images_,
                             videos=videos_,
                             return_tensors="pt",
-                            image_gen_highres=max(params["width"], params["height"]),
+                            image_gen_highres=params["highres"] or 1024,
                             image_gen_aspect_ratio=params["aspect_ratio"],
                             image_gen_ref_images=images_,
                             image_gen_input_channels=self.profile.vae_input_channels,
@@ -254,18 +271,18 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
         images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
-            reference_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
+            image_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
 
             results: List[PILImage.Image] = []
 
             # `layer-decompose` returns `num_layers + 1` images per prompt
             # (base composite first, then each extracted layer in order); the
             # whole stack is flattened into the batch output.
-            with tempfile.TemporaryDirectory() as tmp:
+            with tempfile.TemporaryDirectory() as temp_dir:
                 for prompt, images_ in zip(prompts, images):
-                    images_ = convert_images(images_, reference_mode)
+                    images_ = convert_images(images_, image_mode)
 
-                    image_path = os.path.join(tmp, "reference.png")
+                    image_path = os.path.join(temp_dir, "reference.png")
                     images_[0].save(image_path)
 
                     messages = [
@@ -285,7 +302,7 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                         images=images_,
                         videos=videos_,
                         return_tensors="pt",
-                        image_gen_highres=max(params["width"], params["height"]),
+                        image_gen_highres=params["highres"] or 1024,
                         image_gen_aspect_ratio=params["aspect_ratio"],
                         image_gen_ref_images=images_,
                         image_gen_input_channels=self.profile.vae_input_channels,

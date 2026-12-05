@@ -73,30 +73,15 @@ class SglangModelTaskDriver(ModelTaskDriver):
     async def _unload_model(self) -> None:
         if self.engine is not None:
             try:
-                shutdown = getattr(self.engine, "shutdown", None)
+                self.engine.shutdown()
+            except Exception as e:
+                logging.warning(f"Component '{self.id}': SGLang engine shutdown failed: {e}")
 
-                if callable(shutdown):
-                    shutdown()
-            except Exception:
-                pass
             self.engine = None
 
         self.tokenizer = None
 
-        try:
-            import gc
-
-            gc.collect()
-        except Exception:
-            pass
-
-        try:
-            import torch
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except Exception:
-            pass
+        await self._reclaim_device_memory()
 
     def _get_model_params(self, model: ModelConfig) -> Dict[str, Any]:
         params: Dict[str, Any] = {}

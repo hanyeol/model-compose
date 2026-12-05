@@ -84,32 +84,16 @@ class VllmModelTaskDriver(ModelTaskDriver):
     async def _unload_model(self) -> None:
         if self.engine is not None:
             try:
-                shutdown = getattr(self.engine, "shutdown_background_loop", None)
-
-                if callable(shutdown):
-                    shutdown()
-            except Exception:
-                pass
+                self.engine.shutdown()
+            except Exception as e:
+                logging.warning(f"Component '{self.id}': vLLM engine shutdown failed: {e}")
 
             self.engine = None
 
         self.engine_args = None
         self.tokenizer = None
 
-        try:
-            import gc
-
-            gc.collect()
-        except Exception:
-            pass
-
-        try:
-            import torch
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except Exception:
-            pass
+        await self._reclaim_device_memory()
 
     def _get_model_params(self, model: ModelConfig) -> Dict[str, Any]:
         params: Dict[str, Any] = {}

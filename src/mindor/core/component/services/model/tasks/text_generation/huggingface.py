@@ -129,7 +129,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
             stopping_criteria = self._build_stopping_criteria(params["stop_sequences"], cancellation_token)
             response_format = params["response_format"]
 
-            if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+            if response_format["type"] != ResponseFormatType.TEXT:
                 logits_processor = self._build_logits_processor(response_format, params.get("grammar_trigger"))
             else:
                 logits_processor = None
@@ -214,7 +214,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
 
         return StoppingCriteriaList(criteria) if criteria else None
 
-    def _build_logits_processor(self, response_format: Any, grammar_trigger: Optional[str]) -> Any:
+    def _build_logits_processor(self, response_format: Dict[str, Any], grammar_trigger: Optional[str]) -> Any:
         import xgrammar as xgr
         from transformers import LogitsProcessorList
 
@@ -222,26 +222,26 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
 
         if grammar_trigger is not None:
             compiled = compiler.compile_structural_tag(self._build_structural_tag(response_format, grammar_trigger))
-        elif response_format.type == ResponseFormatType.JSON_OBJECT:
+        elif response_format["type"] == ResponseFormatType.JSON_OBJECT:
             compiled = compiler.compile_builtin_json_grammar()
-        elif response_format.type == ResponseFormatType.JSON_SCHEMA:
-            compiled = compiler.compile_json_schema(response_format.schema_)
-        elif response_format.type == ResponseFormatType.GRAMMAR:
-            compiled = compiler.compile_grammar(response_format.grammar)
+        elif response_format["type"] == ResponseFormatType.JSON_SCHEMA:
+            compiled = compiler.compile_json_schema(response_format["schema"])
+        elif response_format["type"] == ResponseFormatType.GRAMMAR:
+            compiled = compiler.compile_grammar(response_format["grammar"])
         else:
-            raise ValueError(f"Unsupported response_format type: {response_format.type}")
+            raise ValueError(f"Unsupported response_format type: {response_format['type']}")
 
         return LogitsProcessorList([xgr.contrib.hf.LogitsProcessor(compiled)])
 
-    def _build_structural_tag(self, response_format: Any, grammar_trigger: str) -> Dict[str, Any]:
-        if response_format.type == ResponseFormatType.JSON_OBJECT:
+    def _build_structural_tag(self, response_format: Dict[str, Any], grammar_trigger: str) -> Dict[str, Any]:
+        if response_format["type"] == ResponseFormatType.JSON_OBJECT:
             response_element: Dict[str, Any] = { "type": "json_schema", "json_schema": {} }
-        elif response_format.type == ResponseFormatType.JSON_SCHEMA:
-            response_element = { "type": "json_schema", "json_schema": response_format.schema_ }
-        elif response_format.type == ResponseFormatType.GRAMMAR:
-            response_element = { "type": "grammar", "grammar": response_format.grammar }
+        elif response_format["type"] == ResponseFormatType.JSON_SCHEMA:
+            response_element = { "type": "json_schema", "json_schema": response_format["schema"] }
+        elif response_format["type"] == ResponseFormatType.GRAMMAR:
+            response_element = { "type": "grammar", "grammar": response_format["grammar"] }
         else:
-            raise ValueError(f"Unsupported response_format type: {response_format.type}")
+            raise ValueError(f"Unsupported response_format type: {response_format['type']}")
 
         return {
             "type": "structural_tag",

@@ -77,7 +77,7 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
         if stop_sequences:
             sampling_params["stop"] = stop_sequences if isinstance(stop_sequences, list) else [ stop_sequences ]
 
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+        if response_format["type"] != ResponseFormatType.TEXT:
             sampling_params["structured_outputs"] = self._resolve_structured_outputs(response_format)
 
         params.update({
@@ -280,19 +280,19 @@ class VllmTextGenerationTaskAction(TextGenerationTaskAction):
 
         return [ _stream(index, queue) for index, queue in enumerate(queues) ]
 
-    def _resolve_structured_outputs(self, response_format: Any) -> StructuredOutputsParams:
+    def _resolve_structured_outputs(self, response_format: Dict[str, Any]) -> StructuredOutputsParams:
         from vllm.sampling_params import StructuredOutputsParams
 
-        if response_format.type == ResponseFormatType.JSON_OBJECT:
+        if response_format["type"] == ResponseFormatType.JSON_OBJECT:
             return StructuredOutputsParams(json_object=True)
 
-        if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return StructuredOutputsParams(json=response_format.schema_)
+        if response_format["type"] == ResponseFormatType.JSON_SCHEMA:
+            return StructuredOutputsParams(json=response_format["schema"])
 
-        if response_format.type == ResponseFormatType.GRAMMAR:
-            return StructuredOutputsParams(grammar=response_format.grammar)
+        if response_format["type"] == ResponseFormatType.GRAMMAR:
+            return StructuredOutputsParams(grammar=response_format["grammar"])
 
-        raise ValueError(f"Unsupported response_format type: {response_format.type}")
+        raise ValueError(f"Unsupported response_format type: {response_format['type']}")
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.VLLM)
 class VllmTextGenerationTaskDriver(VllmModelTaskDriver):

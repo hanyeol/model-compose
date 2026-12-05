@@ -72,7 +72,7 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
         if stop_sequences:
             sampling_params["stop"] = stop_sequences if isinstance(stop_sequences, list) else [ stop_sequences ]
 
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+        if response_format["type"] != ResponseFormatType.TEXT:
             sampling_params.update(self._resolve_sampling_constraints(response_format))
 
         params.update({
@@ -236,17 +236,17 @@ class SglangTextGenerationTaskAction(TextGenerationTaskAction):
 
         return [ _stream(index, queue) for index, queue in enumerate(queues) ]
 
-    def _resolve_sampling_constraints(self, response_format: Any) -> Dict[str, Any]:
-        if response_format.type == ResponseFormatType.JSON_OBJECT:
+    def _resolve_sampling_constraints(self, response_format: Dict[str, Any]) -> Dict[str, Any]:
+        if response_format["type"] == ResponseFormatType.JSON_OBJECT:
             return { "json_schema": json.dumps({ "type": "object" }) }
 
-        if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return { "json_schema": json.dumps(response_format.schema_) }
+        if response_format["type"] == ResponseFormatType.JSON_SCHEMA:
+            return { "json_schema": json.dumps(response_format["schema"]) }
 
-        if response_format.type == ResponseFormatType.GRAMMAR:
-            return { "ebnf": response_format.grammar }
+        if response_format["type"] == ResponseFormatType.GRAMMAR:
+            return { "ebnf": response_format["grammar"] }
 
-        raise ValueError(f"Unsupported response_format type: {response_format.type}")
+        raise ValueError(f"Unsupported response_format type: {response_format['type']}")
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.SGLANG)
 class SglangTextGenerationTaskDriver(SglangModelTaskDriver):

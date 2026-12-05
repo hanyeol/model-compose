@@ -2,7 +2,7 @@ from typing import Union, Optional, Dict, List, TypeAlias, Any
 from pydantic import BaseModel, Field
 from mindor.dsl.schema.common.model.tool import ModelTool
 from ...common import CommonModelActionConfig
-from ...text_generation.impl.common import ResponseFormat
+from ...text_generation.impl.common import ResponseFormat, TextResponseFormat
 
 class ChatMessage(BaseModel):
     role: str = Field(..., description="Role of the message sender (e.g., user, assistant, system, tool).")
@@ -27,6 +27,6 @@ class CommonChatCompletionModelActionConfig(CommonModelActionConfig):
     max_input_length: Optional[Union[int, str]] = Field(default=None, description="Maximum number of tokens accepted per input message.")
     max_output_length: Optional[Union[int, str]] = Field(default=None, description="Maximum number of tokens generated; unset uses the model or backend's configured limit.")
     min_output_length: Union[int, str] = Field(default=1, description="Minimum number of tokens generated before generation may stop.")
-    response_format: Optional[ResponseFormat] = Field(default=None, description="Constrain generated output to a given shape. 'text' is a no-op; 'json-object' forces any valid JSON; 'json-schema' enforces a JSON Schema; 'grammar' enforces a raw GBNF (llamacpp and vllm only).")
+    response_format: ResponseFormat = Field(default_factory=TextResponseFormat, description="Constrain generated output to a given shape. 'text' is a no-op; 'json-object' forces any valid JSON; 'json-schema' enforces a JSON Schema; 'grammar' enforces a raw GBNF (llamacpp and vllm only).")
     batch_size: Union[int, str] = Field(default=1, description="Number of input messages processed per batch.")
     streaming: Union[bool, str] = Field(default=False, description="Whether generated tokens are emitted incrementally as they are produced.")

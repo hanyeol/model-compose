@@ -94,7 +94,7 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
         generation_params = params["generation"]
         response_format = params["response_format"]
 
-        if response_format is not None and response_format.type != ResponseFormatType.TEXT:
+        if response_format["type"] != ResponseFormatType.TEXT:
             grammar = await self._run_in_executor(self._build_grammar, response_format)
             generation_params = { **generation_params, "grammar": grammar }
 
@@ -154,19 +154,19 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
             if text:
                 yield text
 
-    def _build_grammar(self, response_format: Any) -> LlamaGrammar:
+    def _build_grammar(self, response_format: Dict[str, Any]) -> LlamaGrammar:
         from llama_cpp import LlamaGrammar
 
-        if response_format.type == ResponseFormatType.JSON_OBJECT:
+        if response_format["type"] == ResponseFormatType.JSON_OBJECT:
             return LlamaGrammar.from_json_schema(json.dumps({ "type": "object" }))
 
-        if response_format.type == ResponseFormatType.JSON_SCHEMA:
-            return LlamaGrammar.from_json_schema(json.dumps(response_format.schema_))
+        if response_format["type"] == ResponseFormatType.JSON_SCHEMA:
+            return LlamaGrammar.from_json_schema(json.dumps(response_format["schema"]))
 
-        if response_format.type == ResponseFormatType.GRAMMAR:
-            return LlamaGrammar.from_string(response_format.grammar)
+        if response_format["type"] == ResponseFormatType.GRAMMAR:
+            return LlamaGrammar.from_string(response_format["grammar"])
 
-        raise ValueError(f"Unsupported response_format type: {response_format.type}")
+        raise ValueError(f"Unsupported response_format type: {response_format['type']}")
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.LLAMACPP)
 class LlamaCppTextGenerationTaskDriver(LlamaCppModelTaskDriver):

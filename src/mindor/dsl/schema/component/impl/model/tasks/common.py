@@ -110,7 +110,7 @@ class OnDemandPriority(str, Enum):
     NORMAL = "normal"
     LOW    = "low"
 
-class ModelResourceSpec(BaseModel):
+class ModelRuntimeSpec(BaseModel):
     vram: Optional[int] = Field(default=None, description="Estimated VRAM usage in megabytes.")
     ram: Optional[int] = Field(default=None, description="Estimated system RAM usage in megabytes.")
 
@@ -241,7 +241,7 @@ class CommonModelComponentConfig(CommonComponentConfig):
     model: ModelConfig = Field(..., description="Model identifier — a HuggingFace repo ID or a local path.")
     device_mode: DeviceMode = Field(default=DeviceMode.AUTO, description="Strategy for allocating the model across available devices.")
     device: str = Field(default="auto", description="Compute device the model runs on (e.g., cpu, cuda, cuda:0, mps); \"auto\" selects the best available.")
-    resources: Optional[ModelResourceSpec] = Field(default=None, description="Resource usage estimates for scheduling. Reservation hints, not runtime-enforced limits.")
+    runtime_spec: Optional[ModelRuntimeSpec] = Field(default=None, description="Runtime resource hints used for scheduling.")
     precision: Optional[ModelPrecision] = Field(default=None, description="Numeric precision used for model weights and computation.")
     quantization: Optional[ModelQuantizationConfig] = Field(default=None, description="Quantization applied to model weights.")
     low_cpu_mem_usage: Union[bool, str] = Field(default=False, description="Whether to load the model with reduced CPU RAM usage.")

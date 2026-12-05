@@ -107,7 +107,6 @@ class ComponentService(AsyncService):
         self._runtime_manager = None
         self._active_counter: ActiveCounter = ActiveCounter(on_change=self._on_count_changed)
         self._executor: Optional[ThreadPoolExecutor] = None
-        self._start_lock: asyncio.Lock = asyncio.Lock()
 
         if self.config.max_concurrent_count > 0:
             self.work_queue = WorkQueue(

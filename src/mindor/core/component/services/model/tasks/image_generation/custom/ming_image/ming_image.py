@@ -24,28 +24,6 @@ from ...common import ImageGenerationTaskAction
 from PIL import Image as PILImage
 import os, sys, tempfile
 
-# Ming-Image ships its model/processor code as bare top-level modules at the repo
-# root (no setup.py / pyproject.toml / auto_map), so pip-install and
-# trust_remote_code are both off the table. We bundle the relevant files into a
-# single installable package next to `mindor`, then insert the bundle root onto
-# sys.path so the upstream modules can resolve each other with their original
-# flat `from modeling_bailing_moe_v2 import ...` imports.
-_MING_IMAGE_BUNDLE_SOURCES: List[str] = [
-    "bailingmm_utils.py",
-    "configuration_bailing_moe_v2.py",
-    "configuration_bailingmm2.py",
-    "diffusion",
-    "image_processing_bailingmm2.py",
-    "inference_profile.py",
-    "mllm_device_map.py",
-    "modeling_bailing_moe_v2.py",
-    "modeling_bailingmm2.py",
-    "modeling_utils.py",
-    "processing_bailingmm2.py",
-    "qwen2_5_vit.py",
-    "tokenization_bailing.py",
-]
-
 if TYPE_CHECKING:
     import torch
 
@@ -72,6 +50,7 @@ class MingImageImageGenerationTaskAction(ImageGenerationTaskAction):
 
         width             = await context.render_scalar(self.config.width, int)
         height            = await context.render_scalar(self.config.height, int)
+        aspect_ratio      = width / height if width != height else None
         num_return_images = await context.render_scalar(self.config.num_return_images, int)
         seed              = await context.render_scalar(self.config.seed, int) if self.config.seed is not None else None
         inference_steps   = await context.render_scalar(self.config.params.inference_steps, int)
@@ -80,6 +59,7 @@ class MingImageImageGenerationTaskAction(ImageGenerationTaskAction):
         params.update({
             "width":             width,
             "height":            height,
+            "aspect_ratio":      aspect_ratio,
             "num_return_images": num_return_images,
             "seed":              seed,
             "inference_steps":   inference_steps,
@@ -108,11 +88,6 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
         (prompts,) = inputs
 
         def _generate() -> List[PILImage.Image]:
-            if params["width"] != params["height"]:
-                aspect_ratio = params["width"] / params["height"]
-            else:
-                aspect_ratio = None
-
             results: List[PILImage.Image] = []
 
             # Ming-Image produces one image per `model.generate` call; replicate
@@ -136,7 +111,7 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
                         videos=videos_,
                         return_tensors="pt",
                         image_gen_highres=max(params["width"], params["height"]),
-                        image_gen_aspect_ratio=aspect_ratio,
+                        image_gen_aspect_ratio=params["aspect_ratio"],
                         image_gen_input_channels=self.profile.vae_input_channels,
                     ).to(self.model.device)
 
@@ -182,18 +157,10 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[PILImage.Image]:
         prompts, images = inputs
-        # `render_image_array(single_as_array=True)` returns an `ImageArrayValue`
-        # unit per batch item (each a PIL list after `collect()`); materialize
-        # them out of the async loop so the executor closure stays sync.
         images = await collect_images(images)
 
         def _generate() -> List[PILImage.Image]:
             reference_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
-
-            if params["width"] != params["height"]:
-                aspect_ratio = params["width"] / params["height"]
-            else:
-                aspect_ratio = None
 
             results: List[PILImage.Image] = []
 
@@ -226,7 +193,7 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
                             videos=videos_,
                             return_tensors="pt",
                             image_gen_highres=max(params["width"], params["height"]),
-                            image_gen_aspect_ratio=aspect_ratio,
+                            image_gen_aspect_ratio=params["aspect_ratio"],
                             image_gen_ref_images=images_,
                             image_gen_input_channels=self.profile.vae_input_channels,
                         ).to(self.model.device)
@@ -289,11 +256,6 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
         def _generate() -> List[PILImage.Image]:
             reference_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
 
-            if params["width"] != params["height"]:
-                aspect_ratio = params["width"] / params["height"]
-            else:
-                aspect_ratio = None
-
             results: List[PILImage.Image] = []
 
             # `layer-decompose` returns `num_layers + 1` images per prompt
@@ -324,7 +286,7 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                         videos=videos_,
                         return_tensors="pt",
                         image_gen_highres=max(params["width"], params["height"]),
-                        image_gen_aspect_ratio=aspect_ratio,
+                        image_gen_aspect_ratio=params["aspect_ratio"],
                         image_gen_ref_images=images_,
                         image_gen_input_channels=self.profile.vae_input_channels,
                     ).to(self.model.device)
@@ -395,13 +357,30 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
     async def _setup(self) -> None:
         if not is_package_installed("ming_image", revision="041945f5c36d"):
             # The upstream repo ships bare top-level modules without packaging
-            # metadata, so bundle them under a single `ming_image` package and
-            # rewrite cross-module imports to the new namespace.
+            # metadata (no setup.py / pyproject.toml / auto_map), so pip-install
+            # and trust_remote_code are both off the table. Bundle the relevant
+            # files under a single `ming_image` package; the loader inserts the
+            # bundle root onto sys.path so upstream's flat
+            # `from modeling_bailing_moe_v2 import ...` imports still resolve.
             await install_package_from_github(
                 module_name="ming_image",
                 repo_url="https://github.com/inclusionAI/Ming-Image.git",
                 revision="041945f5c36d",
-                bundle=("ming_image", _MING_IMAGE_BUNDLE_SOURCES),
+                bundle=("ming_image", [
+                    "bailingmm_utils.py",
+                    "configuration_bailing_moe_v2.py",
+                    "configuration_bailingmm2.py",
+                    "diffusion",
+                    "image_processing_bailingmm2.py",
+                    "inference_profile.py",
+                    "mllm_device_map.py",
+                    "modeling_bailing_moe_v2.py",
+                    "modeling_bailingmm2.py",
+                    "modeling_utils.py",
+                    "processing_bailingmm2.py",
+                    "qwen2_5_vit.py",
+                    "tokenization_bailing.py",
+                ]),
             )
 
     async def _load_model(self) -> None:

@@ -275,9 +275,6 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
 
             results: List[PILImage.Image] = []
 
-            # `layer-decompose` returns `num_layers + 1` images per prompt
-            # (base composite first, then each extracted layer in order); the
-            # whole stack is flattened into the batch output.
             with tempfile.TemporaryDirectory() as temp_dir:
                 for prompt, images_ in zip(prompts, images):
                     images_ = convert_images(images_, image_mode)
@@ -285,12 +282,18 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                     image_path = os.path.join(temp_dir, "reference.png")
                     images_[0].save(image_path)
 
+                    # The model conditions on the chat-template text; an empty
+                    # prompt would leave it without a layer count or role
+                    # guidance. Upstream's CLI inserts the same fallback.
+                    if not prompt:
+                        prompt = f"Decompose this image into {params['num_layers']} layers."
+
                     messages = [
                         {
                             "role": "HUMAN",
                             "content": [
                                 { "type": "image", "image": image_path },
-                                { "type": "text",  "text":  prompt or "" },
+                                { "type": "text",  "text":  prompt },
                             ],
                         }
                     ]
@@ -322,10 +325,10 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
 
                     output = self.model.generate(**generate_params)
 
-                    if isinstance(output, PILImage.Image):
-                        results.append(output)
-                    else:
-                        results.extend(output)
+                    # `layer-decompose` returns `num_layers + 1` frames per prompt;
+                    # the first frame is a composite preview that upstream drops
+                    # before saving, so skip it here to match that convention.
+                    results.extend(output[1:])
 
             return results
 

@@ -134,12 +134,12 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
 
             generate_params: Dict[str, Any] = {
                 **inputs_,
-                "image_gen":              True,
-                "image_gen_task":         "text-to-image",
-                "image_gen_steps":        params["inference_steps"],
-                "image_gen_cfg":          params["guidance_scale"],
+                "image_gen": True,
+                "image_gen_task": "text-to-image",
+                "image_gen_steps": params["inference_steps"],
+                "image_gen_cfg": params["guidance_scale"],
                 "image_gen_return_batch": True,
-                "num_frames_per_prompt":  1,
+                "num_frames_per_prompt": 1,
             }
 
             if params["seed"] is not None:
@@ -222,12 +222,12 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
 
                 generate_params: Dict[str, Any] = {
                     **inputs_,
-                    "image_gen":              True,
-                    "image_gen_task":         "image-edit",
-                    "image_gen_steps":        params["inference_steps"],
-                    "image_gen_cfg":          params["guidance_scale"],
+                    "image_gen": True,
+                    "image_gen_task": "image-edit",
+                    "image_gen_steps": params["inference_steps"],
+                    "image_gen_cfg": params["guidance_scale"],
                     "image_gen_return_batch": True,
-                    "num_frames_per_prompt":  1,
+                    "num_frames_per_prompt": 1,
                 }
 
                 if params["seed"] is not None:
@@ -328,10 +328,10 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                 num_frames = params["num_layers"] + 1
                 generate_params: Dict[str, Any] = {
                     **inputs_,
-                    "image_gen":             True,
-                    "image_gen_task":        "layer-decompose",
-                    "image_gen_steps":       params["inference_steps"],
-                    "image_gen_cfg":         params["guidance_scale"],
+                    "image_gen": True,
+                    "image_gen_task": "layer-decompose",
+                    "image_gen_steps": params["inference_steps"],
+                    "image_gen_cfg": params["guidance_scale"],
                     "num_frames_per_prompt": num_frames,
                 }
 

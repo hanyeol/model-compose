@@ -464,10 +464,10 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             # vae/, connector/, mlp/, scheduler/) — without it the base class
             # looks for a flat `model.safetensors` at the root and fails.
             load_params: Dict[str, Any] = {
-                "torch_dtype":         torch.bfloat16,
+                "torch_dtype": torch.bfloat16,
                 "attn_implementation": self.config.attn_implementation,
-                "load_image_gen":      True,
-                "image_gen_device":    str(self.device),
+                "load_image_gen": True,
+                "image_gen_device": str(self.device),
             }
 
             if self.config.cpu_offload:

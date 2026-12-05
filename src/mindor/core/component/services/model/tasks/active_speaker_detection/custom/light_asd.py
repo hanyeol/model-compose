@@ -122,7 +122,9 @@ class LightAsdActiveSpeakerDetectionTaskAction(ActiveSpeakerDetectionTaskAction)
         if face_crop_scale < 0.0:
             raise ValueError(f"'face_crop_scale' must be >= 0.0, got {face_crop_scale}")
 
-        params.update({ "face_crop_scale": face_crop_scale })
+        params.update({
+            "face_crop_scale": face_crop_scale
+        })
 
         return params
 

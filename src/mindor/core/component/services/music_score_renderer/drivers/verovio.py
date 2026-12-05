@@ -49,7 +49,7 @@ class VerovioMusicScoreRendererAction(MusicScoreRendererAction):
             "page_height": page_height,
             "scale":       scale,
             "margin":      margin,
-            "dpi":     dpi,
+            "dpi":         dpi,
         })
 
         return params

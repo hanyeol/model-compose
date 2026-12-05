@@ -48,8 +48,11 @@ class QwenTextToSpeechTaskAction(TextToSpeechTaskAction):
 
         language = await context.render_variable(self.config.language)
 
+        if language:
+            language = self._resolve_language(language)
+
         params.update({
-            "language": self._resolve_language(language) if language else None,
+            "language": language,
         })
 
         return params

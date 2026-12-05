@@ -99,7 +99,9 @@ class PiH3TextToVideoTaskAction(TextToVideoTaskAction):
         num_frames = await context.render_scalar(self.config.params.num_frames, int)
         num_frames = self._snap_num_frames(num_frames)
 
-        params.update({ "num_frames": num_frames })
+        params.update({
+            "num_frames": num_frames
+        })
 
         return params
 

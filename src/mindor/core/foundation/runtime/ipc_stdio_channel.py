@@ -60,7 +60,14 @@ class IpcStdioChannel:
             )
 
         worker = self.worker_factory(message, self.ipc_in, self.ipc_out)
-        asyncio.run(worker.run())
+
+        try:
+            asyncio.run(worker.run())
+        except KeyboardInterrupt:
+            # Parent forwards SIGINT to the process group on `model-compose down`
+            # / Ctrl+C; the dispatch loop already ran its shutdown in `finally`,
+            # so there's nothing left to report.
+            pass
 
     def _recv_message(self) -> IpcMessage:
         """Read one length-prefixed IPC frame from the channel."""

@@ -122,6 +122,12 @@ class IpcRuntimeWorker(ABC):
                     await self._dispatch_message(message)
                 except Exception as e:
                     await self._send_error(message.request_id, e)
+        except asyncio.CancelledError:
+            # SIGINT / KeyboardInterrupt in the subprocess surfaces here as a
+            # cancel on the dispatch-loop task. Fall through to the shutdown
+            # `finally` quietly so the parent sees a clean exit rather than a
+            # stray traceback.
+            pass
         except Exception as e:
             await self._notify_error(e)
         finally:

@@ -104,7 +104,13 @@ def main() -> None:
         channel,
     )
 
-    asyncio.run(worker.run())
+    try:
+        asyncio.run(worker.run())
+    except KeyboardInterrupt:
+        # Parent forwards SIGINT to the process group on `model-compose down`
+        # / Ctrl+C; the dispatch loop already ran its shutdown in `finally`,
+        # so there's nothing left to report.
+        pass
 
 if __name__ == "__main__":
     main()

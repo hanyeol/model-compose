@@ -105,51 +105,52 @@ class MingImageImageGenerationGenerateAction(MingImageImageGenerationTaskAction)
         (prompts,) = inputs
 
         def _generate() -> List[PILImage.Image]:
+            messages = [
+                [
+                    {
+                        "role": "HUMAN",
+                        "content": [
+                            { "type": "text", "text": prompt or "" }
+                        ]
+                    }
+                ]
+                for prompt in prompts
+            ]
+
+            texts = [
+                self.processor.apply_chat_template(message, add_generation_prompt=True)
+                for message in messages
+            ]
+
+            inputs_ = self.processor(
+                text=texts,
+                images=None,
+                videos=None,
+                return_tensors="pt",
+                image_gen_highres=params["highres"] or 2048,
+                image_gen_aspect_ratio=params["aspect_ratio"],
+                image_gen_input_channels=self.profile.vae_input_channels,
+            ).to(self.model.device)
+
+            generate_params: Dict[str, Any] = {
+                **inputs_,
+                "image_gen":              True,
+                "image_gen_task":         "text-to-image",
+                "image_gen_steps":        params["inference_steps"],
+                "image_gen_cfg":          params["guidance_scale"],
+                "image_gen_return_batch": True,
+                "num_frames_per_prompt":  1,
+            }
+
+            if params["seed"] is not None:
+                generate_params["image_gen_seed"] = params["seed"]
+
+            output = self.model.generate(**generate_params)
+
             results: List[PILImage.Image] = []
 
-            # Ming-Image produces one image per `model.generate` call; replicate
-            # the call per prompt and per `num_return_images` with staggered seeds.
-            for prompt in prompts:
-                for index in range(max(1, params["num_return_images"])):
-                    messages = [
-                        {
-                            "role": "HUMAN",
-                            "content": [
-                                { "type": "text", "text": prompt or "" }
-                            ]
-                        }
-                    ]
-                    text = self.processor.apply_chat_template(messages, add_generation_prompt=True)
-                    images_, videos_, _ = self.processor.process_vision_info(messages)
-
-                    inputs_ = self.processor(
-                        text=[ text ],
-                        images=images_,
-                        videos=videos_,
-                        return_tensors="pt",
-                        image_gen_highres=params["highres"] or 2048,
-                        image_gen_aspect_ratio=params["aspect_ratio"],
-                        image_gen_input_channels=self.profile.vae_input_channels,
-                    ).to(self.model.device)
-
-                    generate_params: Dict[str, Any] = {
-                        **inputs_,
-                        "image_gen":             True,
-                        "image_gen_task":        "text-to-image",
-                        "image_gen_steps":       params["inference_steps"],
-                        "image_gen_cfg":         params["guidance_scale"],
-                        "num_frames_per_prompt": 1,
-                    }
-
-                    if params["seed"] is not None:
-                        generate_params["image_gen_seed"] = params["seed"] + index
-
-                    output = self.model.generate(**generate_params)
-
-                    if isinstance(output, PILImage.Image):
-                        results.append(output)
-                    else:
-                        results.extend(output)
+            for image in output:
+                results.append(image)
 
             return results
 
@@ -179,62 +180,67 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
         def _generate() -> List[PILImage.Image]:
             image_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
 
-            results: List[PILImage.Image] = []
-
             # The upstream processor only accepts filesystem paths for `type: image`
             # entries, so reference images are materialized to a temp dir for the
             # duration of the call.
             with tempfile.TemporaryDirectory() as temp_dir:
-                for prompt, images_ in zip(prompts, images):
-                    images_ = convert_images(images_, image_mode)
+                images = [ convert_images(images_, image_mode)[0] for images_ in images ]
+                image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images)) ]
 
-                    image_path = os.path.join(temp_dir, "reference.png")
-                    images_[0].save(image_path)
+                for image, image_path in zip(images, image_paths):
+                    image.save(image_path)
 
-                    for index in range(max(1, params["num_return_images"])):
-                        messages = [
-                            {
-                                "role": "HUMAN",
-                                "content": [
-                                    { "type": "image", "image": image_path },
-                                    { "type": "text",  "text":  prompt or "" },
-                                ],
-                            }
-                        ]
-                        text = self.processor.apply_chat_template(messages, add_generation_prompt=True)
-                        images_, videos_, _ = self.processor.process_vision_info(messages)
-
-                        inputs_ = self.processor(
-                            text=[text],
-                            images=images_,
-                            videos=videos_,
-                            return_tensors="pt",
-                            image_gen_highres=params["highres"] or 1024,
-                            image_gen_aspect_ratio=params["aspect_ratio"],
-                            image_gen_ref_images=images_,
-                            image_gen_input_channels=self.profile.vae_input_channels,
-                        ).to(self.model.device)
-
-                        generate_params: Dict[str, Any] = {
-                            **inputs_,
-                            "image_gen":             True,
-                            "image_gen_task":        "image-edit",
-                            "image_gen_steps":       params["inference_steps"],
-                            "image_gen_cfg":         params["guidance_scale"],
-                            "num_frames_per_prompt": 1,
+                messages = [
+                    [
+                        {
+                            "role": "HUMAN",
+                            "content": [
+                                { "type": "image", "image": image_path },
+                                { "type": "text",  "text":  prompt or "" },
+                            ],
                         }
+                    ]
+                    for prompt, image_path in zip(prompts, image_paths)
+                ]
 
-                        if params["seed"] is not None:
-                            generate_params["image_gen_seed"] = params["seed"] + index
+                texts = [
+                    self.processor.apply_chat_template(message, add_generation_prompt=True)
+                    for message in messages
+                ]
+                images_, videos_, _ = self.processor.process_vision_info(messages)
 
-                        output = self.model.generate(**generate_params)
+                inputs_ = self.processor(
+                    text=texts,
+                    images=images_,
+                    videos=videos_,
+                    return_tensors="pt",
+                    image_gen_highres=params["highres"] or 1024,
+                    image_gen_aspect_ratio=params["aspect_ratio"],
+                    image_gen_ref_images=images,
+                    image_gen_input_channels=self.profile.vae_input_channels,
+                ).to(self.model.device)
 
-                        if isinstance(output, PILImage.Image):
-                            results.append(output)
-                        else:
-                            results.extend(output)
+                generate_params: Dict[str, Any] = {
+                    **inputs_,
+                    "image_gen":              True,
+                    "image_gen_task":         "image-edit",
+                    "image_gen_steps":        params["inference_steps"],
+                    "image_gen_cfg":          params["guidance_scale"],
+                    "image_gen_return_batch": True,
+                    "num_frames_per_prompt":  1,
+                }
 
-            return results
+                if params["seed"] is not None:
+                    generate_params["image_gen_seed"] = params["seed"]
+
+                output = self.model.generate(**generate_params)
+
+                results: List[PILImage.Image] = []
+
+                for image in output:
+                    results.append(image)
+
+                return results
 
         return await self._run_in_executor(_generate)
 
@@ -266,29 +272,31 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
         inputs: Any,
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
-    ) -> List[PILImage.Image]:
+    ) -> List[List[PILImage.Image]]:
         prompts, images = inputs
         images = await collect_images(images)
 
-        def _generate() -> List[PILImage.Image]:
+        def _generate() -> List[List[PILImage.Image]]:
             image_mode = "RGB" if self.profile.vae_input_channels == 3 else "RGBA"
 
-            results: List[PILImage.Image] = []
+            # The upstream processor only accepts filesystem paths for `type: image`
+            # entries, so reference images are materialized to a temp dir for the
+            # duration of the call.
+            # The model conditions on the chat-template text; an empty prompt
+            # would leave it without a layer count or role guidance. Upstream's
+            # CLI inserts the same fallback.
+            default_prompt = f"Decompose this image into {params['num_layers']} layers."
+            prompts_ = [ prompt or default_prompt for prompt in prompts ]
 
             with tempfile.TemporaryDirectory() as temp_dir:
-                for prompt, images_ in zip(prompts, images):
-                    images_ = convert_images(images_, image_mode)
+                images = [ convert_images(images_, image_mode)[0] for images_ in images ]
+                image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images)) ]
 
-                    image_path = os.path.join(temp_dir, "reference.png")
-                    images_[0].save(image_path)
+                for image, image_path in zip(images, image_paths):
+                    image.save(image_path)
 
-                    # The model conditions on the chat-template text; an empty
-                    # prompt would leave it without a layer count or role
-                    # guidance. Upstream's CLI inserts the same fallback.
-                    if not prompt:
-                        prompt = f"Decompose this image into {params['num_layers']} layers."
-
-                    messages = [
+                messages = [
+                    [
                         {
                             "role": "HUMAN",
                             "content": [
@@ -297,40 +305,56 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                             ],
                         }
                     ]
-                    text = self.processor.apply_chat_template(messages, add_generation_prompt=True)
-                    images_, videos_, _ = self.processor.process_vision_info(messages)
+                    for prompt, image_path in zip(prompts_, image_paths)
+                ]
 
-                    inputs_ = self.processor(
-                        text=[text],
-                        images=images_,
-                        videos=videos_,
-                        return_tensors="pt",
-                        image_gen_highres=params["highres"] or 1024,
-                        image_gen_aspect_ratio=params["aspect_ratio"],
-                        image_gen_ref_images=images_,
-                        image_gen_input_channels=self.profile.vae_input_channels,
-                    ).to(self.model.device)
+                texts = [
+                    self.processor.apply_chat_template(message, add_generation_prompt=True)
+                    for message in messages
+                ]
+                images_, videos_, _ = self.processor.process_vision_info(messages)
 
-                    generate_params: Dict[str, Any] = {
-                        **inputs_,
-                        "image_gen":             True,
-                        "image_gen_task":        "layer-decompose",
-                        "image_gen_steps":       params["inference_steps"],
-                        "image_gen_cfg":         params["guidance_scale"],
-                        "num_frames_per_prompt": params["num_layers"] + 1,
-                    }
+                inputs_ = self.processor(
+                    text=texts,
+                    images=images_,
+                    videos=videos_,
+                    return_tensors="pt",
+                    image_gen_highres=params["highres"] or 1024,
+                    image_gen_aspect_ratio=params["aspect_ratio"],
+                    image_gen_ref_images=images,
+                    image_gen_input_channels=self.profile.vae_input_channels,
+                ).to(self.model.device)
 
-                    if params["seed"] is not None:
-                        generate_params["image_gen_seed"] = params["seed"]
+                num_frames = params["num_layers"] + 1
+                generate_params: Dict[str, Any] = {
+                    **inputs_,
+                    "image_gen":             True,
+                    "image_gen_task":        "layer-decompose",
+                    "image_gen_steps":       params["inference_steps"],
+                    "image_gen_cfg":         params["guidance_scale"],
+                    "num_frames_per_prompt": num_frames,
+                }
 
-                    output = self.model.generate(**generate_params)
+                if params["seed"] is not None:
+                    generate_params["image_gen_seed"] = params["seed"]
 
-                    # `layer-decompose` returns `num_layers + 1` frames per prompt;
-                    # the first frame is a composite preview that upstream drops
-                    # before saving, so skip it here to match that convention.
-                    results.extend(output[1:])
+                output = self.model.generate(**generate_params)
 
-            return results
+                # `layer-decompose` returns `batch_size * num_frames` images in
+                # frame-major order: `output[frame * batch_size + batch]`. Frame
+                # 0 is a composite preview that upstream drops before saving.
+                results: List[List[PILImage.Image]] = []
+                batch_size = len(prompts)
+
+                for batch_index in range(batch_size):
+                    result: List[PILImage.Image] = []
+
+                    for frame_index in range(1, num_frames):
+                        result.append(output[frame_index * batch_size + batch_index])
+
+                    results.append(result)
+
+                return results
 
         return await self._run_in_executor(_generate)
 

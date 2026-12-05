@@ -73,8 +73,11 @@ component:
       method: edit
       prompt: ${input.prompt as text}
       image: ${input.image as image}
-      width: ${input.width as integer | 2048}
-      height: ${input.height as integer | 2048}
+      # Omit both to preserve the reference image's aspect ratio (upstream
+      # default highres is 1024). Set just one to keep the aspect and drive
+      # the longer side; set both to crop the reference to that aspect.
+      width: ${input.width as integer}
+      height: ${input.height as integer}
       seed: ${input.seed as integer}
       params:
         inference_steps: ${input.inference_steps as integer | 12}

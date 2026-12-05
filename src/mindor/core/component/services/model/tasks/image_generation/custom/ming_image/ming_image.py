@@ -183,11 +183,12 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
             # The upstream processor only accepts filesystem paths for `type: image`
             # entries, so reference images are materialized to a temp dir for the
             # duration of the call.
-            with tempfile.TemporaryDirectory() as temp_dir:
-                images = [ convert_images(images_, image_mode)[0] for images_ in images ]
-                image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images)) ]
+            images_ = [ convert_images(entry, image_mode)[0] for entry in images ]
 
-                for image, image_path in zip(images, image_paths):
+            with tempfile.TemporaryDirectory() as temp_dir:
+                image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images_)) ]
+
+                for image, image_path in zip(images_, image_paths):
                     image.save(image_path)
 
                 messages = [
@@ -207,16 +208,16 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
                     self.processor.apply_chat_template(message, add_generation_prompt=True)
                     for message in messages
                 ]
-                images_, videos_, _ = self.processor.process_vision_info(messages)
+                processed_images, processed_videos, _ = self.processor.process_vision_info(messages)
 
                 inputs_ = self.processor(
                     text=texts,
-                    images=images_,
-                    videos=videos_,
+                    images=processed_images,
+                    videos=processed_videos,
                     return_tensors="pt",
                     image_gen_highres=params["highres"] or 1024,
                     image_gen_aspect_ratio=params["aspect_ratio"],
-                    image_gen_ref_images=images,
+                    image_gen_ref_images=images_,
                     image_gen_input_channels=self.profile.vae_input_channels,
                 ).to(self.model.device)
 
@@ -288,11 +289,12 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
             default_prompt = f"Decompose this image into {params['num_layers']} layers."
             prompts_ = [ prompt or default_prompt for prompt in prompts ]
 
-            with tempfile.TemporaryDirectory() as temp_dir:
-                images = [ convert_images(images_, image_mode)[0] for images_ in images ]
-                image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images)) ]
+            images_ = [ convert_images(entry, image_mode)[0] for entry in images ]
 
-                for image, image_path in zip(images, image_paths):
+            with tempfile.TemporaryDirectory() as temp_dir:
+                image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images_)) ]
+
+                for image, image_path in zip(images_, image_paths):
                     image.save(image_path)
 
                 messages = [
@@ -312,16 +314,16 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
                     self.processor.apply_chat_template(message, add_generation_prompt=True)
                     for message in messages
                 ]
-                images_, videos_, _ = self.processor.process_vision_info(messages)
+                processed_images, processed_videos, _ = self.processor.process_vision_info(messages)
 
                 inputs_ = self.processor(
                     text=texts,
-                    images=images_,
-                    videos=videos_,
+                    images=processed_images,
+                    videos=processed_videos,
                     return_tensors="pt",
                     image_gen_highres=params["highres"] or 1024,
                     image_gen_aspect_ratio=params["aspect_ratio"],
-                    image_gen_ref_images=images,
+                    image_gen_ref_images=images_,
                     image_gen_input_channels=self.profile.vae_input_channels,
                 ).to(self.model.device)
 

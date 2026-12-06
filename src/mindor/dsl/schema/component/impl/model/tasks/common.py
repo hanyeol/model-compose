@@ -3,6 +3,7 @@ from enum import Enum
 from pydantic import BaseModel, Field
 from pydantic import field_validator, model_validator
 from mindor.dsl.utils.path import is_local_path
+from mindor.dsl.utils.url import is_url
 from mindor.dsl.schema.common.url import UrlFetchConfig
 from ...common import CommonComponentConfig, ComponentType
 import os
@@ -253,26 +254,49 @@ class CommonModelComponentConfig(CommonComponentConfig):
     def _default_model_provider(cls) -> Optional[ModelProvider]:
         return None
 
+    @classmethod
+    def _default_model_name(cls) -> Optional[str]:
+        return None
+
+    @classmethod
+    def _default_model_repository(cls) -> Optional[str]:
+        return None
+
     @model_validator(mode="before")
     def inflate_model(cls, values: Dict[str, Any]):
-        if values.get("model") is None:
-            default_provider = cls._default_model_provider()
-            if default_provider is not None:
-                values["model"] = { "provider": default_provider }
+        default_provider = cls._default_model_provider()
 
         model = values.get("model")
-        if isinstance(model, str):
-            if is_local_path(model):
-                values["model"] = { "provider": ModelProvider.LOCAL, "path": model }
+        if isinstance(model, str) or (model is None and default_provider is not None):
+            if default_provider == ModelProvider.NAMED:
+                values["model"] = {
+                    "provider": ModelProvider.NAMED,
+                    "name": model or cls._default_model_name()
+                }
+            elif isinstance(model, str) and is_url(model):
+                values["model"] = {
+                    "provider": ModelProvider.LOCAL,
+                    "url": model
+                }
+            elif isinstance(model, str) and is_local_path(model):
+                values["model"] = {
+                    "provider": ModelProvider.LOCAL,
+                    "path": model
+                }
+            elif isinstance(model, str) or default_provider == ModelProvider.HUGGINGFACE:
+                values["model"] = {
+                    "provider": ModelProvider.HUGGINGFACE,
+                    "repository": model or cls._default_model_repository()
+                }
             else:
-                values["model"] = { "provider": ModelProvider.HUGGINGFACE, "repository": model }
-
+                values["model"] = { "provider": ModelProvider.LOCAL }
+                
         model = values.get("model")
         if isinstance(model, dict) and "provider" not in model:
-            if "repository" in model:
-                model["provider"] = ModelProvider.HUGGINGFACE
-            elif "name" in model:
+            if "name" in model:
                 model["provider"] = ModelProvider.NAMED
+            elif "repository" in model:
+                model["provider"] = ModelProvider.HUGGINGFACE
             else:
                 model["provider"] = ModelProvider.LOCAL
 

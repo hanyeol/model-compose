@@ -1,12 +1,9 @@
-from typing import Any, Dict, Literal, Union, List, Annotated
-from pydantic import Field, model_validator
-from mindor.dsl.utils.path import is_local_path
+from typing import Literal, Union, List, Annotated
+from pydantic import Field
 from mindor.dsl.schema.action import TypedDecisionModelActionConfig
 from ..common import CommonTypedDecisionModelComponentConfig
 from .common import TypedDecisionModelFamily
 from ....common import ModelDriverType, ModelProvider, HuggingfaceModelConfig, LocalModelConfig
-
-_DEFAULT_MODEL_REPOSITORY = "Cloudflare/clef"
 
 ClefTypedDecisionModelConfig = Annotated[
     Union[
@@ -22,14 +19,10 @@ class ClefTypedDecisionModelComponentConfig(CommonTypedDecisionModelComponentCon
     model: ClefTypedDecisionModelConfig = Field(..., description="Clef checkpoint — a HuggingFace repo ID or a local directory bundling the joint_schema_model module.")
     actions: List[TypedDecisionModelActionConfig] = Field(default_factory=list, description="Actions this typed decision component exposes to workflows.")
 
-    @model_validator(mode="before")
-    def inflate_model(cls, values: Dict[str, Any]):
-        model = values.get("model")
-        if model is None:
-            model = _DEFAULT_MODEL_REPOSITORY
-        if isinstance(model, str):
-            if is_local_path(model):
-                values["model"] = { "provider": ModelProvider.LOCAL, "path": model }
-            else:
-                values["model"] = { "provider": ModelProvider.HUGGINGFACE, "repository": model }
-        return values
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.HUGGINGFACE
+
+    @classmethod
+    def _default_model_repository(cls) -> str:
+        return "Cloudflare/clef"

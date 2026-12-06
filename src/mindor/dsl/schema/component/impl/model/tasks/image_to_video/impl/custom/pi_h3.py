@@ -1,12 +1,10 @@
-from typing import Literal, List, Optional, Dict, Any
+from typing import Literal, List, Optional
 from pydantic import Field, model_validator
 from mindor.dsl.schema.action import PiH3ImageToVideoModelActionConfig
-from mindor.dsl.utils.path import is_local_path
 from ..common import CommonImageToVideoModelComponentConfig
 from .common import ImageToVideoModelFamily
 from ....common import ModelDriverType, ModelProvider, ModelSubmoduleConfig, ModelQuantizationConfig, ModelQuantizationType
 
-_DEFAULT_MODEL_REPOSITORY = "multimodalart/MiniMax-H3-Pruned"
 _DEFAULT_DISTILLATION_REPOSITORY = "Lakonik/pi-H3"
 
 class PiH3QuantizationConfig(ModelQuantizationConfig):
@@ -31,17 +29,13 @@ class PiH3ImageToVideoModelComponentConfig(CommonImageToVideoModelComponentConfi
     text_encoder: Optional[ModelSubmoduleConfig] = Field(default=None, description="Overrides the pipeline's bundled Qwen3-VL text encoder.")
     actions: List[PiH3ImageToVideoModelActionConfig] = Field(default_factory=list, description="Actions this image-to-video component exposes to workflows.")
 
-    @model_validator(mode="before")
-    def inflate_model(cls, values: Dict[str, Any]):
-        model = values.get("model")
-        if model is None:
-            model = _DEFAULT_MODEL_REPOSITORY
-        if isinstance(model, str):
-            if is_local_path(model):
-                values["model"] = { "provider": ModelProvider.LOCAL, "path": model }
-            else:
-                values["model"] = { "provider": ModelProvider.HUGGINGFACE, "repository": model }
-        return values
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.HUGGINGFACE
+
+    @classmethod
+    def _default_model_repository(cls) -> str:
+        return "multimodalart/MiniMax-H3-Pruned"
 
     @model_validator(mode="after")
     def reject_peft_adapter(self):

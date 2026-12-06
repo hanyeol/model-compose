@@ -1,8 +1,7 @@
-from typing import Literal, List, Optional, Dict, Any
+from typing import Literal, List, Optional
 from enum import Enum
 from pydantic import Field, model_validator
 from mindor.dsl.schema.action import MinimaxH3TextToVideoModelActionConfig
-from mindor.dsl.utils.path import is_local_path
 from ..common import CommonTextToVideoModelComponentConfig
 from .common import TextToVideoModelFamily
 from ....common import ModelDriverType, ModelProvider, ModelSubmoduleConfig, PeftAdapterType
@@ -10,8 +9,6 @@ from ....common import ModelDriverType, ModelProvider, ModelSubmoduleConfig, Pef
 class MinimaxH3Backend(str, Enum):
     TORCH = "torch"
     SOL   = "sol"
-
-_DEFAULT_MODEL_REPOSITORY = "MiniMaxAI/MiniMax-H3"
 
 class MinimaxH3TextToVideoModelComponentConfig(CommonTextToVideoModelComponentConfig):
     driver: Literal[ModelDriverType.CUSTOM] = Field(default=ModelDriverType.CUSTOM)
@@ -21,17 +18,13 @@ class MinimaxH3TextToVideoModelComponentConfig(CommonTextToVideoModelComponentCo
     text_encoder: Optional[ModelSubmoduleConfig] = Field(default=None, description="Overrides the pipeline's bundled Qwen3-VL text encoder; set this to swap in a different checkpoint (e.g. quantized or fine-tuned).")
     actions: List[MinimaxH3TextToVideoModelActionConfig] = Field(default_factory=list, description="Actions this text-to-video component exposes to workflows.")
 
-    @model_validator(mode="before")
-    def inflate_model(cls, values: Dict[str, Any]):
-        model = values.get("model")
-        if model is None:
-            model = _DEFAULT_MODEL_REPOSITORY
-        if isinstance(model, str):
-            if is_local_path(model):
-                values["model"] = { "provider": ModelProvider.LOCAL, "path": model }
-            else:
-                values["model"] = { "provider": ModelProvider.HUGGINGFACE, "repository": model }
-        return values
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.HUGGINGFACE
+
+    @classmethod
+    def _default_model_repository(cls) -> str:
+        return "MiniMaxAI/MiniMax-H3"
 
     @model_validator(mode="after")
     def validate_lora_peft_adapter(self):

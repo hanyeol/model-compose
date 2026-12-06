@@ -3,7 +3,7 @@ from pydantic import Field, model_validator
 from mindor.dsl.schema.action import HSEmotionFaceEmotionClassificationModelActionConfig
 from ..common import CommonFaceEmotionClassificationModelComponentConfig
 from .common import FaceEmotionClassificationModelFamily
-from ....common import ModelDriverType, HuggingfaceModelConfig, LocalModelConfig
+from ....common import ModelDriverType, ModelProvider, HuggingfaceModelConfig, LocalModelConfig
 
 _DEFAULT_MODEL_URL = "https://github.com/av-savchenko/face-emotion-recognition/raw/main/models/affectnet_emotions/onnx/enet_b0_8_best_afew.onnx"
 
@@ -30,3 +30,7 @@ class HSEmotionFaceEmotionClassificationModelComponentConfig(CommonFaceEmotionCl
     family: Literal[FaceEmotionClassificationModelFamily.HSEMOTION]
     model: HSEmotionFaceEmotionClassificationModelConfig = Field(..., description="HSEmotion ONNX model identifier — a HuggingFace repo ID or a local .onnx path.")
     actions: List[HSEmotionFaceEmotionClassificationModelActionConfig] = Field(default_factory=list, description="Actions this face emotion classification component exposes to workflows.")
+
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.LOCAL

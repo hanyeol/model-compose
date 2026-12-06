@@ -3,7 +3,7 @@ from pydantic import Field, model_validator
 from mindor.dsl.schema.action import YoloFaceDetectionModelActionConfig
 from ..common import CommonFaceDetectionModelComponentConfig
 from .common import FaceDetectionModelFamily
-from ....common import ModelDriverType, HuggingfaceModelConfig, LocalModelConfig
+from ....common import ModelDriverType, ModelProvider, HuggingfaceModelConfig, LocalModelConfig
 
 _DEFAULT_MODEL_URL = "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8n.pt"
 
@@ -30,3 +30,7 @@ class YoloFaceDetectionModelComponentConfig(CommonFaceDetectionModelComponentCon
     family: Literal[FaceDetectionModelFamily.YOLO]
     model: YoloFaceDetectionModelConfig = Field(..., description="YOLO face detector weights identifier — a HuggingFace repo ID or a local .pt path.")
     actions: List[YoloFaceDetectionModelActionConfig] = Field(default_factory=list, description="Actions this face detection component exposes to workflows.")
+
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.LOCAL

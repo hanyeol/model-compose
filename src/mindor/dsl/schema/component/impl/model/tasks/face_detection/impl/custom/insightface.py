@@ -3,7 +3,7 @@ from pydantic import Field, model_validator
 from mindor.dsl.schema.action import InsightfaceFaceDetectionModelActionConfig
 from ..common import CommonFaceDetectionModelComponentConfig
 from .common import FaceDetectionModelFamily
-from ....common import ModelDriverType, HuggingfaceModelConfig, LocalModelConfig
+from ....common import ModelDriverType, ModelProvider, HuggingfaceModelConfig, LocalModelConfig
 
 _DEFAULT_MODEL_URL = "https://github.com/deepinsight/insightface/releases/download/v0.7/antelopev2.zip"
 
@@ -33,3 +33,7 @@ class InsightfaceFaceDetectionModelComponentConfig(CommonFaceDetectionModelCompo
     family: Literal[FaceDetectionModelFamily.INSIGHTFACE]
     model: InsightfaceFaceDetectionModelConfig = Field(..., description="InsightFace detection pack identifier — a HuggingFace repo ID or a local pack path.")
     actions: List[InsightfaceFaceDetectionModelActionConfig] = Field(default_factory=list, description="Actions this face detection component exposes to workflows.")
+
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.LOCAL

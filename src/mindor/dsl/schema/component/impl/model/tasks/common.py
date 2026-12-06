@@ -249,8 +249,17 @@ class CommonModelComponentConfig(CommonComponentConfig):
     preload: bool = Field(default=True, description="Whether to load the model at controller startup.")
     on_demand: Union[bool, OnDemandConfig] = Field(default=False, description="Whether to load and unload the model on demand; accepts a config object for fine-tuning.")
 
+    @classmethod
+    def _default_model_provider(cls) -> Optional[ModelProvider]:
+        return None
+
     @model_validator(mode="before")
     def inflate_model(cls, values: Dict[str, Any]):
+        if values.get("model") is None:
+            default_provider = cls._default_model_provider()
+            if default_provider is not None:
+                values["model"] = { "provider": default_provider }
+
         model = values.get("model")
         if isinstance(model, str):
             if is_local_path(model):

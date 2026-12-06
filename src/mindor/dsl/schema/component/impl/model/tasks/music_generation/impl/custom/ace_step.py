@@ -10,7 +10,7 @@ class AceStepMusicGenerationModelComponentConfig(CommonMusicGenerationModelCompo
     family: Literal[MusicGenerationModelFamily.ACE_STEP]
     preset: str = Field(default="acestep-v15-turbo", description="ACE-Step preset selecting the model variant (e.g., acestep-v15-turbo, acestep-v15-base, acestep-v15-sft).")
     thinking_model: Optional[str] = Field(default=None, description="ACE-Step 5Hz LM used for thinking (e.g., acestep-5Hz-lm-0.6B, acestep-5Hz-lm-1.7B, acestep-5Hz-lm-4B); when unset, thinking is disabled.")
-    thinking_scope: List[Literal[ "metas", "caption", "language", "codes" ]] = Field(default_factory=lambda: ["metas"], description="Contributions the thinking model makes when enabled, as a single value or a list; `full` expands to all four.")
+    thinking_scope: List[Literal[ "metas", "caption", "language", "codes" ]] = Field(default_factory=lambda: [ "metas" ], description="Contributions the thinking model makes when enabled, as a single value or a list; `full` expands to all four.")
     actions: List[MusicGenerationModelActionConfig] = Field(default_factory=list, description="Actions this music generation component exposes to workflows.")
 
     @model_validator(mode="before")

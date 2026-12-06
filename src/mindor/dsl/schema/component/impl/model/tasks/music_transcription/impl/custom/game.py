@@ -1,4 +1,4 @@
-from typing import Literal, Optional, List, Dict, Any
+from typing import Literal, List, Dict, Any
 from pydantic import Field, model_validator
 from mindor.dsl.schema.action import GameMusicTranscriptionModelActionConfig
 from ..common import CommonMusicTranscriptionModelComponentConfig

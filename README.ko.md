@@ -233,7 +233,7 @@ component:
     output: ${response[].choices[0].delta.content}
 ```
 
-실시간 TTS, video-to-frames, 라이브 채팅 예제는 [data-streaming/](examples/data-streaming/)과 [showcase/](examples/showcase/)에 있습니다.
+실시간 TTS, video-to-frames, 라이브 채팅 예제는 [data-streaming/](examples/data-streaming/)과 [showcases/](examples/showcases/)에 있습니다.
 
 ### 🌐 MCP 서버
 
@@ -327,7 +327,7 @@ controller:
 | 카테고리 | 담긴 내용 |
 |---|---|
 | [`agents/`](examples/agents/) | 코드 리뷰어, RAG 어시스턴트, 웹 리서처, 웹 페이지 분석기, ... |
-| [`showcase/`](examples/showcase/) | end-to-end 파이프라인: 디스크 분석, 얼굴 기반 장면 검색, 실시간 TTS |
+| [`showcases/`](examples/showcases/) | end-to-end 파이프라인: 디스크 분석, 얼굴 기반 장면 검색, 실시간 TTS |
 | [`model-providers/`](examples/model-providers/) | OpenAI, Anthropic, xAI, Google, ElevenLabs, vLLM |
 | [`model-tasks/`](examples/model-tasks/) | 로컬 챗, 임베딩, TTS, VLM, 얼굴 임베딩, ... |
 | [`media-processing/`](examples/media-processing/) | 오디오/비디오/이미지 처리: 추출, 변환, 장면 감지 |

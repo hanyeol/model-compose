@@ -233,7 +233,7 @@ component:
     output: ${response[].choices[0].delta.content}
 ```
 
-实时 TTS、video-to-frames、实时聊天等示例位于 [data-streaming/](examples/data-streaming/) 和 [showcase/](examples/showcase/)。
+实时 TTS、video-to-frames、实时聊天等示例位于 [data-streaming/](examples/data-streaming/) 和 [showcases/](examples/showcases/)。
 
 ### 🌐 MCP 服务器
 
@@ -327,7 +327,7 @@ controller:
 | 分类 | 内容 |
 |---|---|
 | [`agents/`](examples/agents/) | 代码审查、RAG 助手、网络研究员、网页分析等 |
-| [`showcase/`](examples/showcase/) | 端到端管道：磁盘分析、基于人脸的场景搜索、实时 TTS |
+| [`showcases/`](examples/showcases/) | 端到端管道：磁盘分析、基于人脸的场景搜索、实时 TTS |
 | [`model-providers/`](examples/model-providers/) | OpenAI、Anthropic、xAI、Google、ElevenLabs、vLLM |
 | [`model-tasks/`](examples/model-tasks/) | 本地聊天、嵌入、TTS、VLM、人脸嵌入等 |
 | [`media-processing/`](examples/media-processing/) | 音频/视频/图像处理：提取、转换、场景检测 |

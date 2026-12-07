@@ -20,7 +20,7 @@ class HuggingfaceModelDownloader:
         local_files_only: Union[bool, str] = False,
         token: Optional[str] = None,
     ) -> str:
-        if filename:
+        if filename and not allow_patterns:
             from huggingface_hub import hf_hub_download
 
             return await asyncio.to_thread(
@@ -35,7 +35,7 @@ class HuggingfaceModelDownloader:
         else:
             from huggingface_hub import snapshot_download
 
-            return await asyncio.to_thread(
+            snapshot_dir = await asyncio.to_thread(
                 snapshot_download,
                 repo_id=repo_id,
                 revision=revision,
@@ -44,6 +44,11 @@ class HuggingfaceModelDownloader:
                 local_files_only=local_files_only,
                 token=token,
             )
+
+            if filename:
+                return os.path.join(snapshot_dir, filename)
+
+            return snapshot_dir
 
 class LocalModelDownloader:
     async def download(

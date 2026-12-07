@@ -32,10 +32,10 @@ class YoloFaceTrackingModelComponentConfig(CommonFaceTrackingModelComponentConfi
     actions: List[YoloFaceTrackingModelActionConfig] = Field(default_factory=list, description="Actions this face tracking component exposes to workflows.")
 
     @classmethod
-    def _default_model_provider(cls) -> ModelProvider:
-        return ModelProvider.LOCAL
-
-    @classmethod
     def is_supported_precision(cls, precision: ModelPrecision) -> bool:
         # Ultralytics `track(half=True)` only accepts fp16; bfloat16 and fp8 are not wired in.
         return precision in (ModelPrecision.FLOAT32, ModelPrecision.FLOAT16)
+
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.LOCAL

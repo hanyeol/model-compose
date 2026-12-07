@@ -250,18 +250,6 @@ class CommonModelComponentConfig(CommonComponentConfig):
     preload: bool = Field(default=True, description="Whether to load the model at controller startup.")
     on_demand: Union[bool, OnDemandConfig] = Field(default=False, description="Whether to load and unload the model on demand; accepts a config object for fine-tuning.")
 
-    @classmethod
-    def _default_model_provider(cls) -> Optional[ModelProvider]:
-        return None
-
-    @classmethod
-    def _default_model_name(cls) -> Optional[str]:
-        return None
-
-    @classmethod
-    def _default_model_repository(cls) -> Optional[str]:
-        return None
-
     @model_validator(mode="before")
     def inflate_model(cls, values: Dict[str, Any]):
         default_provider = cls._default_model_provider()
@@ -290,7 +278,7 @@ class CommonModelComponentConfig(CommonComponentConfig):
                 }
             else:
                 values["model"] = { "provider": ModelProvider.LOCAL }
-                
+
         model = values.get("model")
         if isinstance(model, dict) and "provider" not in model:
             if "name" in model:
@@ -345,6 +333,18 @@ class CommonModelComponentConfig(CommonComponentConfig):
         (e.g. ONNX drivers that only accept AUTO).
         """
         return True
+
+    @classmethod
+    def _default_model_provider(cls) -> Optional[ModelProvider]:
+        return None
+
+    @classmethod
+    def _default_model_name(cls) -> Optional[str]:
+        return None
+
+    @classmethod
+    def _default_model_repository(cls) -> Optional[str]:
+        return None
 
 class LanguageModelComponentConfig(CommonModelComponentConfig):
     fast_tokenizer: Union[bool, str] = Field(default=True, description="Whether to use the fast Rust-backed tokenizer when available.")

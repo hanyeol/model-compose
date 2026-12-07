@@ -38,7 +38,7 @@ class Yue2ArAdapterConfig(ModelSubmoduleConfig):
 class Yue2MusicGenerationModelComponentConfig(CommonMusicGenerationModelComponentConfig):
     driver: Literal[ModelDriverType.CUSTOM] = Field(default=ModelDriverType.CUSTOM)
     family: Literal[MusicGenerationModelFamily.YUE2]
-    vae: Yue2VaeConfig = Field(default_factory=lambda: Yue2VaeConfig(model=_DEFAULT_VAE_MODEL_REPOSITORY), description="VAE decoder used to render audio; defaults to the m-a-p/YuE2-Vae Hub repository.")
+    vae: Yue2VaeConfig = Field(..., description="VAE decoder used to render audio; defaults to the m-a-p/YuE2-Vae Hub repository.")
     ar_adapter: Optional[List[Yue2ArAdapterConfig]] = Field(default=None, description="AR LoRA adapter(s) merged into the AR path; accepts a single entry or a list for stacking.")
     nar_adapter: Optional[ModelSubmoduleConfig] = Field(default=None, description="Optional LoRA + I/O projection patch applied to the NAR path; None keeps the stock NAR that ships inside the AR checkpoint.")
     backend: Yue2Backend = Field(default=Yue2Backend.TORCH, description="Inference backend for autoregressive generation (torch, torch-eager, vllm).")

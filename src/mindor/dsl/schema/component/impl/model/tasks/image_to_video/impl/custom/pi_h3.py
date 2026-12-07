@@ -1,4 +1,4 @@
-from typing import Literal, List, Optional
+from typing import Literal, List, Dict, Optional, Any
 from pydantic import Field, model_validator
 from mindor.dsl.schema.action import PiH3ImageToVideoModelActionConfig
 from ..common import CommonImageToVideoModelComponentConfig
@@ -23,11 +23,23 @@ class PiH3ImageToVideoModelComponentConfig(CommonImageToVideoModelComponentConfi
     family: Literal[ImageToVideoModelFamily.PI_H3]
     step_count: Literal[2, 4] = Field(default=4, description="Sampling step count baked into the distilled adapter (2 or 4).")
     dwd: bool = Field(default=True, description="Use the Decoding Without a Decoder adapter; disables the video VAE on the final step.")
-    distillation: ModelSubmoduleConfig = Field(default_factory=lambda: ModelSubmoduleConfig.model_validate(_DEFAULT_DISTILLATION_REPOSITORY), description="pi-H3 distillation adapter bundle (LoRA + DWD head); a HuggingFace repo ID or a local path.")
+    distillation: ModelSubmoduleConfig = Field(..., description="pi-H3 distillation adapter bundle (LoRA + DWD head); a HuggingFace repo ID or a local path.")
     quantization: Optional[PiH3QuantizationConfig] = Field(default=None, description="LakonLab FP8 weight quantization applied to frozen linears; None disables quantization.")
     cpu_offload: bool = Field(default=False, description="Offload submodules to CPU during generation to save VRAM.")
     text_encoder: Optional[ModelSubmoduleConfig] = Field(default=None, description="Overrides the pipeline's bundled Qwen3-VL text encoder.")
     actions: List[PiH3ImageToVideoModelActionConfig] = Field(default_factory=list, description="Actions this image-to-video component exposes to workflows.")
+
+    @model_validator(mode="before")
+    def apply_default_distillation(cls, values: Dict[str, Any]):
+        if values.get("distillation") is None:
+            values["distillation"] = _DEFAULT_DISTILLATION_REPOSITORY
+        return values
+
+    @model_validator(mode="after")
+    def reject_peft_adapter(self):
+        if self.peft_adapter:
+            raise ValueError("pi-h3 does not support `peft_adapter`; the distilled adapter owns the LoRA slot.")
+        return self
 
     @classmethod
     def _default_model_provider(cls) -> ModelProvider:
@@ -36,9 +48,3 @@ class PiH3ImageToVideoModelComponentConfig(CommonImageToVideoModelComponentConfi
     @classmethod
     def _default_model_repository(cls) -> str:
         return "multimodalart/MiniMax-H3-Pruned"
-
-    @model_validator(mode="after")
-    def reject_peft_adapter(self):
-        if self.peft_adapter:
-            raise ValueError("pi-h3 does not support `peft_adapter`; the distilled adapter owns the LoRA slot.")
-        return self

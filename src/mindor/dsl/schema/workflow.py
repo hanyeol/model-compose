@@ -91,6 +91,12 @@ class WorkflowConfig(BaseModel):
            cls.fill_missing_delay_job_mode(values["jobs"])
         return values
 
+    @field_validator("id")
+    def validate_id(cls, value):
+        if value == "__default__":
+            raise ValueError("Workflow id cannot be '__default__'")
+        return value
+
     @classmethod
     def inflate_single_job(cls, values: Dict[str, Any]):
         if "jobs" not in values:
@@ -110,9 +116,3 @@ class WorkflowConfig(BaseModel):
         for job in jobs:
             if job["type"] == "delay" and "mode" not in job:
                 job["mode"] = DelayJobMode.TIME_INTERVAL
-
-    @field_validator("id")
-    def validate_id(cls, value):
-        if value == "__default__":
-            raise ValueError("Workflow id cannot be '__default__'")
-        return value

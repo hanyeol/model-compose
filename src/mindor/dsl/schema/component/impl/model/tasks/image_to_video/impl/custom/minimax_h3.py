@@ -18,14 +18,6 @@ class MinimaxH3ImageToVideoModelComponentConfig(CommonImageToVideoModelComponent
     text_encoder: Optional[ModelSubmoduleConfig] = Field(default=None, description="Overrides the pipeline's bundled Qwen3-VL text encoder; set this to swap in a different checkpoint (e.g. quantized or fine-tuned).")
     actions: List[MinimaxH3ImageToVideoModelActionConfig] = Field(default_factory=list, description="Actions this image-to-video component exposes to workflows.")
 
-    @classmethod
-    def _default_model_provider(cls) -> ModelProvider:
-        return ModelProvider.HUGGINGFACE
-
-    @classmethod
-    def _default_model_repository(cls) -> str:
-        return "MiniMaxAI/MiniMax-H3"
-
     @model_validator(mode="after")
     def validate_lora_peft_adapter(self):
         for index, adapter in enumerate(self.peft_adapter or []):
@@ -35,3 +27,11 @@ class MinimaxH3ImageToVideoModelComponentConfig(CommonImageToVideoModelComponent
                     f"minimax-h3 only supports type={PeftAdapterType.LORA.value!r}."
                 )
         return self
+
+    @classmethod
+    def _default_model_provider(cls) -> ModelProvider:
+        return ModelProvider.HUGGINGFACE
+
+    @classmethod
+    def _default_model_repository(cls) -> str:
+        return "MiniMaxAI/MiniMax-H3"

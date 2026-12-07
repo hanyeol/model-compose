@@ -28,12 +28,6 @@ class PestoMusicPitchEstimationModelComponentConfig(CommonMusicPitchEstimationMo
     streaming: Optional[PestoStreamingConfig] = Field(default=None, description="Enable chunked inference; required for onnx backend.")
     actions: List[PestoMusicPitchEstimationModelActionConfig] = Field(default_factory=list, description="Actions this music pitch estimation component exposes to workflows.")
 
-    @classmethod
-    def is_supported_precision(cls, precision: ModelPrecision) -> bool:
-        # PESTO exposes a float16 toggle on the torch path; onnxruntime bakes
-        # dtype into the serialized graph so precision is advisory there.
-        return precision in (ModelPrecision.FLOAT32, ModelPrecision.FLOAT16)
-
     @model_validator(mode="before")
     def inflate_model(cls, values: Dict[str, Any]):
         model = values.get("model") or _DEFAULT_MODEL
@@ -78,3 +72,9 @@ class PestoMusicPitchEstimationModelComponentConfig(CommonMusicPitchEstimationMo
         if self.backend == PestoBackend.TORCH and self.streaming is None and self.step_size is None:
             self.step_size = _DEFAULT_STEP_SIZE
         return self
+
+    @classmethod
+    def is_supported_precision(cls, precision: ModelPrecision) -> bool:
+        # PESTO exposes a float16 toggle on the torch path; onnxruntime bakes
+        # dtype into the serialized graph so precision is advisory there.
+        return precision in (ModelPrecision.FLOAT32, ModelPrecision.FLOAT16)

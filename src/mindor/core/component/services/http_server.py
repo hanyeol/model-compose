@@ -117,7 +117,6 @@ class HttpServerAction(ComponentAction):
                         context.register_source("response[]", self._convert_stream_chunk(chunk, self.config.stream_format), scope=scope)
                         yield (await context.render_variable(self.config.output, scope=scope)) if not is_direct_output else chunk
                 finally:
-                    # Stopped early (a client closed the stream), the request ends too.
                     await response.close()
 
             return _stream_chunk_generator()

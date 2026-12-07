@@ -131,19 +131,23 @@ class SshClient:
         working_dir: Optional[str] = None,
         env: Optional[Dict[str, str]] = None,
         timeout: Optional[float] = None,
+        pty: bool = False,
     ) -> Tuple[bytes, bytes, int]:
         """Execute a command on the remote host and return (stdout, stderr, exit_code).
 
         argv is joined with shlex.quote; working_dir and env are applied by
         prefixing `cd ... && VAR=... exec ...` since paramiko's exec_command
         runs a single shell command string. `stdin` is an optional async
-        byte stream fed to the remote process's standard input.
+        byte stream fed to the remote process's standard input. `pty=True`
+        allocates a pseudo-terminal, which merges stderr into stdout and
+        enables tty-mode output.
         """
         remote_command = self._build_remote_command(command, working_dir, env)
         remote_stdin, remote_stdout, remote_stderr = await asyncio.to_thread(
             self.client.exec_command,
             remote_command,
-            timeout=timeout
+            timeout=timeout,
+            get_pty=pty,
         )
 
         stdin_feeder = asyncio.create_task(self._feed_remote_stdin(remote_stdin, stdin)) if stdin is not None else None
@@ -173,18 +177,25 @@ class SshClient:
         working_dir: Optional[str] = None,
         env: Optional[Dict[str, str]] = None,
         timeout: Optional[float] = None,
+        pty: bool = False,
     ) -> AsyncIterator[str]:
         """Yield stdout lines from a remote command as they are produced.
 
         `timeout` acts as a per-line idle timeout, matching the local shell
         driver's semantics. `stdin` is an optional async byte stream fed to
-        the remote process's standard input.
+        the remote process's standard input. `pty=True` allocates a
+        pseudo-terminal so the remote process receives SIGHUP when the
+        channel closes — useful for long-running commands that would survive
+        a bare channel close — at the cost of stderr being merged into
+        stdout and programs switching to tty-mode output (ANSI colors, block
+        buffering, etc.).
         """
         remote_command = self._build_remote_command(command, working_dir, env)
         remote_stdin, remote_stdout, remote_stderr = await asyncio.to_thread(
             self.client.exec_command,
             remote_command,
-            timeout=timeout
+            timeout=timeout,
+            get_pty=pty,
         )
 
         logging.debug(f"Streaming remote command on {self.params.host}:{self.params.port}: {remote_command}")

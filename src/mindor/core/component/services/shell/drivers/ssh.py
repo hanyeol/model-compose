@@ -34,11 +34,16 @@ class SshShellAction(ShellAction):
 
         self.client: SshClient = client
 
-    def _resolve_working_directory(self, working_dir: Optional[str]) -> str:
-        # Remote paths are interpreted by the login shell; no local expansion.
-        if working_dir and self.base_dir and not working_dir.startswith("/"):
-            return f"{self.base_dir.rstrip('/')}/{working_dir}"
-        return working_dir or self.base_dir or ""
+    async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
+        params = await super()._resolve_params(context)
+
+        pty = await context.render_variable(self.config.pty)
+
+        params.update({
+            "pty": pty
+        })
+
+        return params
 
     async def _run_command(
         self,
@@ -58,6 +63,7 @@ class SshShellAction(ShellAction):
             working_dir=params["working_dir"] or None,
             env=params["env"],
             timeout=params["timeout"],
+            pty=params["pty"],
         )
 
         logging.debug("[shell] Remote command exited with code %d", exit_code)
@@ -86,6 +92,7 @@ class SshShellAction(ShellAction):
             working_dir=params["working_dir"] or None,
             env=params["env"],
             timeout=params["timeout"],
+            pty=params["pty"],
         )
 
         # Watch the cancellation token and interrupt our own readline wait when
@@ -121,6 +128,13 @@ class SshShellAction(ShellAction):
                     pass
 
             await stream.aclose()
+
+    def _resolve_working_directory(self, working_dir: Optional[str]) -> str:
+        # Remote paths are interpreted by the login shell; no local expansion.
+        if working_dir and self.base_dir and not working_dir.startswith("/"):
+            return f"{self.base_dir.rstrip('/')}/{working_dir}"
+
+        return working_dir or self.base_dir or ""
 
 @register_shell_driver(ShellDriverType.SSH)
 class SshShellDriver(ShellDriver):

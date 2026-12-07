@@ -97,24 +97,6 @@ class ShellAction(ComponentAction):
             "timeout":     timeout,
         }
 
-    def _resolve_working_directory(self, working_dir: Optional[str]) -> Optional[str]:
-        return working_dir
-
-    def _as_stdin_stream(self, stdin: Any) -> Optional[AsyncIterable[bytes]]:
-        if isinstance(stdin, str):
-            stdin = stdin.encode("utf-8")
-
-        if isinstance(stdin, (bytes, bytearray)):
-            async def _once() -> AsyncIterator[bytes]:
-                yield bytes(stdin)
-
-            return _once()
-
-        if isinstance(stdin, AsyncIterable):
-            return stdin
-
-        raise TypeError(f"shell stdin must be bytes, str, or an async byte stream; got {type(stdin).__name__}")
-
     async def _process_batch(
         self,
         commands: List[ArrayValue],
@@ -142,6 +124,24 @@ class ShellAction(ComponentAction):
             return self._stream_command(command, stdin=stdin, params=params, cancellation_token=cancellation_token)
 
         return await self._run_command(command, stdin=stdin, params=params, cancellation_token=cancellation_token)
+
+    def _resolve_working_directory(self, working_dir: Optional[str]) -> Optional[str]:
+        return working_dir
+
+    def _as_stdin_stream(self, stdin: Any) -> Optional[AsyncIterable[bytes]]:
+        if isinstance(stdin, str):
+            stdin = stdin.encode("utf-8")
+
+        if isinstance(stdin, (bytes, bytearray)):
+            async def _once() -> AsyncIterator[bytes]:
+                yield bytes(stdin)
+
+            return _once()
+
+        if isinstance(stdin, AsyncIterable):
+            return stdin
+
+        raise TypeError(f"shell stdin must be bytes, str, or an async byte stream; got {type(stdin).__name__}")
 
     @abstractmethod
     async def _run_command(

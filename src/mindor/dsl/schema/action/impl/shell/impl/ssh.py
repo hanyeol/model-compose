@@ -1,4 +1,6 @@
+from typing import Union
+from pydantic import Field
 from .common import CommonShellActionConfig
 
 class SshShellActionConfig(CommonShellActionConfig):
-    pass
+    pty: Union[bool, str] = Field(default=False, description="Whether to allocate a pseudo-terminal.")

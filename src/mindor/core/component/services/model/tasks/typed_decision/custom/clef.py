@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ClefTypedDecisionModelComponentConfig
@@ -7,6 +6,7 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, TypedDecisionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import TypedDecisionTaskAction
 import sys
@@ -33,20 +33,27 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
     async def _score_batch(
         self,
         texts: List[str],
+        images: List[Optional[ImageArrayValue]],
         schema: Dict[str, Any],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
+        images = await collect_images(images)
+
         def _score() -> List[Dict[str, Any]]:
-            import torch
             from joint_schema_model import collate_records, encode_record
+            import torch
 
             device = torch.device(self.device) if self.device not in (None, "auto") else next(self.model.parameters()).device
 
             results: List[Dict[str, Any]] = []
 
-            for text in texts:
-                record = { "state": text, "questions": schema }
+            for text, images_ in zip(texts, images):
+                record: Dict[str, Any] = { "state": text, "questions": schema }
+
+                if images_:
+                    record["images"] = images_
+
                 record = encode_record(self.processor.tokenizer, record, processor=self.processor)
                 records = collate_records([ record ], self.processor.tokenizer.pad_token_id, device)
 
@@ -65,10 +72,10 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
         decision: Dict[str, Any] = {}
         fields: Dict[str, Any] = {}
 
-        for question, question_logits in zip(record.questions, logits):
+        for question, logits_ in zip(record.questions, logits):
             question_id = question.question_id
             option_ids = list(question.option_ids)
-            probabilities = question_logits.float().softmax(-1).tolist()
+            probabilities = logits_.float().softmax(-1).tolist()
             scores = dict(zip(option_ids, probabilities))
 
             question_type = (schema.get(question_id) or {}).get("type")
@@ -87,7 +94,7 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
                 field["scores"] = scores
 
             if params["return_logits"]:
-                field["logits"] = dict(zip(option_ids, question_logits.float().tolist()))
+                field["logits"] = dict(zip(option_ids, logits_.float().tolist()))
 
             if field:
                 fields[question_id] = field

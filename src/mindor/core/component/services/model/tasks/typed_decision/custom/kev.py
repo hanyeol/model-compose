@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import KevTypedDecisionModelComponentConfig
@@ -8,6 +7,7 @@ from mindor.dsl.schema.action import ModelActionConfig, TypedDecisionModelAction
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed
+from mindor.core.foundation.variable.image import ImageArrayValue
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import TypedDecisionTaskAction
 import os, sys, platform
@@ -34,6 +34,7 @@ class KevTypedDecisionTaskAction(TypedDecisionTaskAction):
     async def _score_batch(
         self,
         texts: List[str],
+        images: List[Optional[ImageArrayValue]],
         schema: Dict[str, Any],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,

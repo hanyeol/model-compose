@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import HuggingfaceImageTextToTextModelArchitecture
 from mindor.dsl.schema.action import ModelActionConfig, ImageTextToTextModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.foundation.variable.image import ImageArrayValue
+from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.foundation.package.installer import remove_requirement
 from mindor.core.utils.streamer import SyncGeneratorStreamer
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
@@ -121,7 +121,7 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Union[List[List[str]], List[List[AsyncIterator[str]]]]:
-        images = [ (await item.collect() if item is not None else []) for item in images ]
+        images = await collect_images(images)
         num_return_sequences = params["num_return_sequences"] or 1
 
         def _generate() -> Union[List[List[str]], List[Any]]:

@@ -5,7 +5,7 @@ from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.action import ModelActionConfig, ImageTextToTextModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.foundation.variable.image import ImageArrayValue
+from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import VllmModelTaskDriver, ComponentActionContext
@@ -90,7 +90,7 @@ class VllmImageTextToTextTaskAction(ImageTextToTextTaskAction):
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Union[List[List[str]], List[List[AsyncIterator[str]]]]:
         num_return_sequences = params["num_return_sequences"] or 1
-        images = [ (await item.collect() if item is not None else []) for item in images ]
+        images = await collect_images(images)
 
         if streaming:
             return [

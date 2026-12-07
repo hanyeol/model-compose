@@ -7,6 +7,7 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component import LayaTypedDecisionModelComponentConfig, LayaPreset
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.variable.image import ImageArrayValue
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import TypedDecisionTaskAction
 import sys, platform
@@ -34,6 +35,7 @@ class LayaTypedDecisionTaskAction(TypedDecisionTaskAction):
     async def _score_batch(
         self,
         texts: List[str],
+        images: List[Optional[PILImage.Image]],
         schema: Dict[str, Any],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,

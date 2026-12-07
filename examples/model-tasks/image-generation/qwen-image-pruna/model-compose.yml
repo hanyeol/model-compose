@@ -20,11 +20,8 @@ component:
   driver: huggingface
   architecture: qwen-image
   device: cuda
-  # `Qwen/Qwen-Image-2.1` is gated. Accept the license on HuggingFace and export `HF_TOKEN` before running.
-  model:
-    provider: huggingface
-    repository: Qwen/Qwen-Image-2.1
-    token: ${env.HF_TOKEN}
+  # `Qwen/Qwen-Image-2.1` is gated — accept the license at https://huggingface.co/Qwen/Qwen-Image-2.1 before running.
+  model: Qwen/Qwen-Image-2.1
   # PrunaAI's distilled LoRA ships four variants (5-step v0.1, 6-step v0.2, 6-step upsampled v0.2, 8-step v0.1); switch `filename` to trade quality for speed.
   peft_adapter:
     - type: lora

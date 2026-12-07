@@ -24,7 +24,7 @@ RUNPOD_VOLUME_ID=your-volume-id
 HF_TOKEN=your-huggingface-token
 ```
 
-`HF_TOKEN` 由宿主机通过 `${env.HF_TOKEN}` 解析，并通过 compose 文件中的 `component.model.token` 传入 Pod。Pod 的模型 provisioner 使用它将受门控的权重下载到网络卷缓存中。宿主机环境变量 **不会** 自动转发进 Pod，因此宿主机上单独的 `HF_TOKEN` 不会到达 Pod 内部的 `huggingface_hub`。
+`HF_TOKEN` 由宿主机通过 `${env.HF_TOKEN}` 解析，并通过 compose 文件中的 `component.runtime.environment.HF_TOKEN` 转发进 Pod。Pod 内部的 HuggingFace 模型配置会自动从环境变量读取该令牌，用于将受门控的权重下载到网络卷缓存中。宿主机环境变量 **不会** 自动转发进 Pod，因此若没有这项显式转发，宿主机上单独的 `HF_TOKEN` 不会到达 Pod 内部的 `huggingface_hub`。
 
 ## 试运行
 

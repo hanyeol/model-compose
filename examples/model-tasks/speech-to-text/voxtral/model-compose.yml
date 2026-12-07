@@ -20,12 +20,8 @@ component:
   task: speech-to-text
   driver: huggingface
   architecture: voxtral
-  # Voxtral Small 24B is gated on HuggingFace. Accept the license at
-  # https://huggingface.co/mistralai/Voxtral-Small-24B-2507, then export HF_TOKEN.
-  model:
-    provider: huggingface
-    repository: mistralai/Voxtral-Small-24B-2507
-    token: ${env.HF_TOKEN}
+  # Voxtral Small 24B is gated — accept the license at https://huggingface.co/mistralai/Voxtral-Small-24B-2507 before running.
+  model: mistralai/Voxtral-Small-24B-2507
   device: cuda
   max_concurrent_count: 1
   action:

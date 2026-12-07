@@ -22,11 +22,8 @@ component:
   driver: custom
   family: anigen
   device: cuda
-  # Accept the license on HuggingFace and export `HF_TOKEN` before starting the controller if the repo becomes gated.
-  model:
-    provider: huggingface
-    repository: VAST-AI/AniGen
-    token: ${env.HF_TOKEN}
+  # If the repo becomes gated, accept the license at https://huggingface.co/VAST-AI/AniGen before running.
+  model: VAST-AI/AniGen
   # SS-Flow variants: solo (accurate geometry, default), epic (balanced), duet (detailed skeleton including fingers).
   ss_variant: solo
   # SLAT-Flow variants: auto (default; the network picks joint count), control (respects `params.joints_density`).

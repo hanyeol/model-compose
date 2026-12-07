@@ -36,7 +36,7 @@ Each adapter can be weighted independently, allowing fine-grained control over t
 
 2. Set up HuggingFace authentication for gated models:
    ```bash
-   export HUGGINGFACE_TOKEN=your_huggingface_token
+   export HF_TOKEN=your_huggingface_token
    ```
 
    Alternatively, log in via CLI:

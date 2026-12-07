@@ -19,12 +19,8 @@ component:
   task: image-generation
   driver: huggingface
   architecture: flux
-  # FLUX.1-dev is gated on HuggingFace. Accept the license at
-  # https://huggingface.co/black-forest-labs/FLUX.1-dev, then export HF_TOKEN.
-  model:
-    provider: huggingface
-    repository: black-forest-labs/FLUX.1-dev
-    token: ${env.HF_TOKEN}
+  # FLUX.1-dev is gated — accept the license at https://huggingface.co/black-forest-labs/FLUX.1-dev before running.
+  model: black-forest-labs/FLUX.1-dev
   device: cuda
   # The 12B FLUX.1-dev transformer plus its T5 text encoder peak around ~28GB
   # in bfloat16; keep the text encoder on CPU to fit a single 24GB GPU.

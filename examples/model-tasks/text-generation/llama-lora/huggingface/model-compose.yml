@@ -18,10 +18,7 @@ workflow:
 component:
   type: model
   task: text-generation
-  model:
-    provider: huggingface
-    repository: meta-llama/Llama-2-7b-hf
-    token: ${env.HUGGINGFACE_TOKEN}
+  model: meta-llama/Llama-2-7b-hf
   peft_adapter:
     - type: lora
       name: alpaca

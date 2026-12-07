@@ -18,7 +18,8 @@ workflow:
 component:
   type: model
   task: chat-completion
-  model: meta-llama/Llama-4-Scout-17B-16E-Instruct  # requires HF_TOKEN
+  # Llama 4 Scout is gated — accept the license at https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct before running.
+  model: meta-llama/Llama-4-Scout-17B-16E-Instruct
   max_concurrent_count: 1
   action:
     messages:

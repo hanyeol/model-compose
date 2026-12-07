@@ -159,20 +159,16 @@ components:
     task: speaker-diarization
     driver: custom
     family: pyannote
-    model:
-      provider: huggingface
-      repository: pyannote/speaker-diarization-3.1
-      token: ${env.HF_TOKEN}
+    # `model:` is omitted — the driver defaults to `pyannote/speaker-diarization-3.1`
+    # and authenticates via the `HF_TOKEN` environment variable.
 
   - id: pyannote-embedder
     type: model
     task: voice-embedding
     driver: custom
     family: pyannote
-    model:
-      provider: huggingface
-      repository: pyannote/embedding
-      token: ${env.HF_TOKEN}
+    # `model:` is omitted — the driver defaults to `pyannote/embedding`
+    # and authenticates via the same `HF_TOKEN` environment variable.
 ```
 
 ## Troubleshooting

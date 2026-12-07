@@ -24,7 +24,7 @@ RUNPOD_VOLUME_ID=your-volume-id
 HF_TOKEN=your-huggingface-token
 ```
 
-`HF_TOKEN` is resolved on the host via `${env.HF_TOKEN}` and passed into the pod through `component.model.token` in the compose file. The pod's model provisioner then uses it to download the gated weights into the network-volume cache. Host env vars are **not** auto-forwarded into the pod, so a bare `HF_TOKEN` on the host would not reach `huggingface_hub` inside the pod.
+`HF_TOKEN` is resolved on the host via `${env.HF_TOKEN}` and forwarded into the pod through `component.runtime.environment.HF_TOKEN` in the compose file. Inside the pod, the HuggingFace model config picks it up automatically from the environment when downloading the gated weights into the network-volume cache. Host env vars are **not** auto-forwarded into the pod, so a bare `HF_TOKEN` on the host would not reach `huggingface_hub` inside the pod without this explicit forwarding.
 
 ## Try it
 

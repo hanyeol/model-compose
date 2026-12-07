@@ -21,11 +21,8 @@ component:
   family: pixal3d-mv
   device: cuda
   # The MV branch loads `pipeline_mv.json` which points at the `ckpts/*_mv` checkpoints.
-  # Export `HF_TOKEN` after accepting the license (rembg model `briaai/RMBG-2.0` is also gated).
-  model:
-    provider: huggingface
-    repository: TencentARC/Pixal3D
-    token: ${env.HF_TOKEN}
+  # The pipeline's rembg step pulls `briaai/RMBG-2.0` (gated); accept its license at https://huggingface.co/briaai/RMBG-2.0 before running.
+  model: TencentARC/Pixal3D
   # Pipeline resolution: 1024 or 1536. Unset defaults to 1024 in low-VRAM mode, else 1536.
   # resolution: 1024
   low_vram: false

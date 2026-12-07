@@ -24,7 +24,7 @@ RUNPOD_VOLUME_ID=your-volume-id
 HF_TOKEN=your-huggingface-token
 ```
 
-`HF_TOKEN`은 호스트에서 `${env.HF_TOKEN}`으로 해석되어 compose 파일의 `component.model.token`을 통해 파드로 전달됩니다. 파드의 모델 프로비저너가 이 토큰으로 게이트된 가중치를 네트워크 볼륨 캐시에 다운로드합니다. 호스트 환경 변수는 파드로 **자동 전달되지 않으므로**, 호스트에 `HF_TOKEN`만 있어도 파드 내부의 `huggingface_hub`에는 도달하지 않습니다.
+`HF_TOKEN`은 호스트에서 `${env.HF_TOKEN}`으로 해석되어 compose 파일의 `component.runtime.environment.HF_TOKEN`을 통해 파드로 전달됩니다. 파드 내부의 HuggingFace 모델 설정이 환경 변수에서 이 토큰을 자동으로 읽어 게이트된 가중치를 네트워크 볼륨 캐시에 다운로드합니다. 호스트 환경 변수는 파드로 **자동 전달되지 않으므로**, 이 명시적 전달이 없으면 호스트의 `HF_TOKEN`은 파드 내부의 `huggingface_hub`에 도달하지 않습니다.
 
 ## 실행
 

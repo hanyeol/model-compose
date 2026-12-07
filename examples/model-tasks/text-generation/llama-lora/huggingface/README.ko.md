@@ -36,7 +36,7 @@
 
 2. 제한된 모델을 위한 HuggingFace 인증 설정:
    ```bash
-   export HUGGINGFACE_TOKEN=your_huggingface_token
+   export HF_TOKEN=your_huggingface_token
    ```
 
    또는 CLI를 통해 로그인:

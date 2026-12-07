@@ -1,0 +1,32 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Typed Decision (D3)
+  description: One-shot typed decisions from a state (with optional images) against a per-question schema (noul/choice/score); returns the chosen value plus per-candidate probabilities per question, without generating any free-form text.
+  job:
+    input: ${input}
+    output: ${output as json}
+
+component:
+  type: model
+  task: typed-decision
+  driver: custom
+  family: d3
+  max_concurrent_count: 1
+  runtime:
+    type: virtualenv
+    driver: python                               # default; uses `python -m venv`
+    path: .venv/d3                               # relative to cwd; created on first run
+  action:
+    text: ${input.text as text}                  # the state (unstructured text) the model judges
+    image: ${input.image as image}               # optional image(s) paired with the state; one list per state when text is a list
+    schema: ${input.schema as json}              # per-question map keyed by qid; each { type: noul|choice|score, instructions?, criteria? }
+    return_probabilities: true                   # include per-candidate scores per question
+    return_logits: false                         # d3 returns probabilities directly; raw logits are not surfaced

@@ -20,11 +20,8 @@ component:
   driver: huggingface
   architecture: qwen-image
   device: cuda
-  # Released under the Qwen Research License (non-commercial); accept the terms on HuggingFace and export `HF_TOKEN`.
-  model:
-    provider: huggingface
-    repository: Qwen/Qwen-Image-2.1
-    token: ${env.HF_TOKEN}
+  # Released under the Qwen Research License (non-commercial); accept the terms at https://huggingface.co/Qwen/Qwen-Image-2.1 before running.
+  model: Qwen/Qwen-Image-2.1
   # Offloading the ~7B text encoder to CPU keeps the transformer resident on GPU at full speed and fits
   # the pipeline into a single 24GB GPU. Swap to `cpu_offload: model` for lower peak VRAM at latency cost.
   cpu_offload: model

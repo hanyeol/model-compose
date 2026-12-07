@@ -20,10 +20,6 @@ component:
   task: voice-embedding
   driver: custom
   family: pyannote
-  model:
-    provider: huggingface
-    repository: pyannote/embedding
-    token: ${env.HF_TOKEN}
   device: cpu
   max_concurrent_count: 1
   action:

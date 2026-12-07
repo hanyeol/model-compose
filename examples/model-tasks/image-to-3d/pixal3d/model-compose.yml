@@ -20,11 +20,8 @@ component:
   driver: custom
   family: pixal3d
   device: cuda
-  # The token also authenticates the pipeline's rembg step against `briaai/RMBG-2.0` (a gated HF repo); export `HF_TOKEN` after accepting the license.
-  model:
-    provider: huggingface
-    repository: TencentARC/Pixal3D
-    token: ${env.HF_TOKEN}
+  # The pipeline's rembg step pulls `briaai/RMBG-2.0` (gated); accept its license at https://huggingface.co/briaai/RMBG-2.0 before running.
+  model: TencentARC/Pixal3D
   # Pipeline resolution: 1024 or 1536. Unset defaults to 1024 in low-VRAM mode, else 1536.
   # resolution: 1024
   # Low-VRAM mode keeps stage models on CPU and moves them to GPU on demand, reducing peak VRAM from ~18 GB to ~10-12 GB at the cost of slower inference.

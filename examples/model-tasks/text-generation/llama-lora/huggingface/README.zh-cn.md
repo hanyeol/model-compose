@@ -36,7 +36,7 @@
 
 2. 为门控模型设置 HuggingFace 身份验证：
    ```bash
-   export HUGGINGFACE_TOKEN=your_huggingface_token
+   export HF_TOKEN=your_huggingface_token
    ```
 
    或者，通过 CLI 登录：

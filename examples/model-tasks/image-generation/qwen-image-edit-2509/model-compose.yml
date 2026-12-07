@@ -20,11 +20,8 @@ component:
   driver: huggingface
   architecture: qwen-image-edit
   device: cuda
-  # Released under the Qwen Research License (non-commercial); accept the terms on HuggingFace and export `HF_TOKEN`.
-  model:
-    provider: huggingface
-    repository: Qwen/Qwen-Image-Edit-2509
-    token: ${env.HF_TOKEN}
+  # Released under the Qwen Research License (non-commercial); accept the terms at https://huggingface.co/Qwen/Qwen-Image-Edit-2509 before running.
+  model: Qwen/Qwen-Image-Edit-2509
   # The 20B transformer plus ~7B Qwen2.5-VL text encoder exceeds 24 GB when both resident; `cpu_offload: model`
   # fits it into 24 GB. Drop for 48 GB+ cards, or use `cpu_offload: sequential` for layer-level offload.
   cpu_offload: model

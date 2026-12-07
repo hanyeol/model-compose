@@ -173,10 +173,8 @@ components:
     task: speaker-diarization
     driver: custom
     family: pyannote
-    model:
-      provider: huggingface
-      repository: pyannote/speaker-diarization-3.1
-      token: ${env.HF_TOKEN}
+    # `model:`을 생략하면 드라이버가 기본값인 `pyannote/speaker-diarization-3.1`을 사용하고,
+    # `HF_TOKEN` 환경 변수로 인증합니다.
 
   - id: whisper
     type: model

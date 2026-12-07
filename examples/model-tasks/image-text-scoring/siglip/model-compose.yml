@@ -1,0 +1,60 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflows:
+  - id: score-pair
+    default: true
+    title: SigLIP score (pairwise)
+    description: Score a single image against a single caption and return cosine similarity.
+    job:
+      component: scorer
+      action: score
+      input:
+        image: ${input.image as image}
+        text: ${input.text as text}
+      output:
+        cosine: ${output.cosine}
+
+  # Scoring mode is picked automatically from input lengths:
+  #   - one image + many captions  -> `texts_to_image` (rank the captions)
+  #   - many images + one caption  -> `images_to_text` (rank the images)
+  - id: rank-candidates
+    title: Rank candidates (broadcast)
+    description: Rank many candidates on one side against a single counterpart on the other.
+    job:
+      component: scorer
+      action: rank
+      input:
+        image: ${input.image as image[]}
+        text: ${input.text as text[]}
+      output:
+        cosine: ${output.cosine}
+        softmax: ${output.softmax}
+
+components:
+  # Swap for `google/siglip-large-patch16-384` for higher accuracy or `google/siglip2-base-patch16-256` for SigLIP 2.
+  - id: scorer
+    type: model
+    task: image-text-scoring
+    driver: huggingface
+    architecture: siglip
+    model: google/siglip-base-patch16-256
+    max_concurrent_count: 1
+    actions:
+      - id: score
+        image: ${input.image}
+        text: ${input.text}
+        output: ${result}
+
+      - id: rank
+        image: ${input.image}
+        text: ${input.text}
+        params:
+          return_softmax: true
+        output: ${result}

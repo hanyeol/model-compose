@@ -22,60 +22,47 @@ component:
   type: model
   task: text-to-video
   driver: custom
-  # pi-H3 ships as LakonLab adapters on top of the pruned MiniMax-H3 base.
-  # The driver loads the base pipeline (workflow t2va), then splices in the
-  # DWD head and distilled weights from `distillation`.
   family: pi-h3
   device: cuda
-  # The base is the pruned MiniMax-H3 (~40% smaller than the full 70 GB release)
-  # distributed by multimodalart specifically for the pi-H3 recipe. Override
-  # `model:` to point at a fork or a local path.
+  # Base is the pruned MiniMax-H3 (~40% smaller than the 70 GB release)
+  # distributed by multimodalart for the pi-H3 recipe.
   # model:
   #   provider: huggingface
   #   repository: multimodalart/MiniMax-H3-Pruned
-  # Adapter selection:
-  #   step_count: 2 — fastest; slightly weaker structural coherence
-  #   step_count: 4 — recommended default; closer to the 50-step base
-  #   dwd: true     — predicts pixels directly on the last step (skips VAE)
-  #   dwd: false    — standard path via the video VAE (slower, more familiar)
+  # step_count: 2 — fastest; weaker structural coherence.
+  # step_count: 4 — recommended; closer to the 50-step base.
+  # dwd: true  — predicts pixels directly on the last step (skips VAE).
+  # dwd: false — standard path via the video VAE (slower).
   step_count: 4
   dwd: true
-  # pi-H3 distillation adapter bundle (LoRA on the transformer + DWD head).
-  # The driver auto-picks the subfolder (`pi_h3_<step_count>step[_dwd]_adapter`)
-  # from the fields above; override to pin a specific revision or a local path.
+  # Driver auto-picks the adapter subfolder from `step_count` + `dwd`.
   distillation: Lakonik/pi-H3
   # distillation:
   #   provider: huggingface
   #   repository: Lakonik/pi-H3
   #   revision: main
-  # LakonLab FP8 weight quantization on the Omni-Transformer frozen linears.
-  # Matches the upstream reference run on Blackwell-class GPUs (B200 / H200);
-  # consumer-class 24 GB GPUs should leave this unset and keep `cpu_offload: true`.
+  # FP8 matches the upstream reference run on Blackwell-class GPUs (B200/H200);
+  # consumer 24 GB GPUs should leave this unset and keep cpu_offload on.
   # quantization:
   #   type: fp8
-  # Offload submodules to CPU during generation to fit on single-GPU hosts
-  # (the Omni-Transformer alone is ~33B parameters). Disable when all VRAM is
-  # available for the active submodules.
+  # Omni-Transformer alone is ~33B params; offload is required on single-GPU
+  # hosts. Disable when all VRAM is free for the active submodules.
   cpu_offload: true
   max_concurrent_count: 1
-  # pi-H3 needs LakonLab v0.3.0 (installed from GitHub) + diffusers==0.40.0 +
-  # mmcv==1.6.1. Isolate the worker to keep those hard pins (and the mmcv build)
-  # from shadowing the controller's install.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/pi-h3
+  # Needs LakonLab v0.3.0 (GitHub) + diffusers==0.40.0 + mmcv==1.6.1; isolate
+  # the worker to keep those hard pins (and the mmcv build) from shadowing the
+  # controller's install.
+  runtime: virtualenv
   action:
     prompt: ${input.prompt}
-    # Short-side 768 is the model's default; 2K generation needs the
-    # separate H3-Regenerate-2K stage not wired up in this example.
+    # Short-side 768 is the model default; 2K needs the separate
+    # H3-Regenerate-2K stage, not wired here.
     width: ${input.width as integer | 1344}
     height: ${input.height as integer | 768}
-    # Native output is 24 fps. The model was trained at this frame rate;
-    # changing frame_rate re-encodes the mp4 but does not resample frames.
+    # Model was trained at 24 fps; changing frame_rate re-encodes the mp4 but
+    # does not resample frames.
     frame_rate: ${input.frame_rate as integer | 24}
     seed: ${input.seed as integer}
     params:
-      # 24 fps × 4-15 s window → 96..360 frames. The driver snaps upward to
-      # the nearest 17*n+5 count the video VAE can decode (124..345).
+      # Driver snaps upward to the nearest 17*n+5 count the video VAE decodes.
       num_frames: ${input.num_frames as integer | 128}

@@ -1,0 +1,93 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Face Tracking (YOLO)
+  description: |
+    Sample frames from an uploaded video at a fixed interval, run a YOLO face
+    detector plus an Ultralytics tracker (ByteTrack / BoT-SORT) across the
+    sampled sequence, and return a per-person segment report — one entry per
+    track with timecoded segments in which that face appears on screen.
+
+    Pipeline:
+      1. Extract frames from the video with ffmpeg at a fixed interval and
+         stream them out as bare images (the extractor's per-chunk dict is
+         projected down to the `image` field before leaving the component).
+      2. Feed the frame stream into face-tracking as a single input. YOLO
+         emits bounding boxes per frame; the Ultralytics tracker assigns
+         persistent track IDs by spatial/motion association, so there are
+         no identity embeddings and no cross-shot re-identification.
+      3. Emit `{tracks, frame_count}` — each track carrying its segments
+         in H:MM:SS.mmm timecode form.
+  jobs:
+    - id: extract-frames
+      component: frame-extractor
+      input:
+        video: ${input.video as video}
+        frame_interval: ${input.frame_interval | 15}
+
+    - id: track
+      component: face-tracker
+      depends_on: [ extract-frames ]
+      input:
+        frames: ${jobs.extract-frames.output}
+        frame_rate: ${input.sampled_frame_rate | 2.0}
+        min_frame_count: ${input.min_frame_count | 2}
+        merge_gap: ${input.merge_gap | 0.5}
+        crop_margin_ratio: ${input.crop_margin_ratio | 0.2}
+        return_track_image: ${input.return_track_image as boolean | true}
+        return_detection_image: ${input.return_detection_image as boolean | false}
+        min_confidence: ${input.min_confidence | 0.5}
+        detection_size: ${input.detection_size | 640}
+        iou_threshold: ${input.iou_threshold | 0.45}
+        tracker: ${input.tracker | bytetrack}
+      output: ${output}
+  output: ${jobs.track.output as json}
+
+components:
+  - id: frame-extractor
+    type: video-frame-extractor
+    driver: ffmpeg
+    action:
+      video: ${input.video}
+      frame_interval: ${input.frame_interval}
+      streaming: true
+      output: ${result[].image}
+
+  - id: face-tracker
+    type: model
+    task: face-tracking
+    driver: custom
+    family: yolo
+    max_concurrent_count: 1
+    # Default `face_yolov8n.pt` from the adetailer hub (fetched on first
+    # use). Swap for `face_yolov8s.pt`, `face_yolov8m.pt`, or a local
+    # path for higher accuracy / smaller boxes. Local .pt also works:
+    # model:
+    #   provider: local
+    #   path: ./models/face_yolov8n.pt
+    model: Bingsu/adetailer/face_yolov8n.pt
+    action:
+      frames: ${input.frames}
+      frame_rate: ${input.frame_rate}
+      time_offset: 0.0
+      return_track_image: ${input.return_track_image}
+      return_detection_image: ${input.return_detection_image}
+      return_detections: true
+      crop_margin_ratio: ${input.crop_margin_ratio}
+      max_detection_count_per_frame: 0
+      params:
+        min_confidence: ${input.min_confidence}
+        detection_size: ${input.detection_size}
+        iou_threshold: ${input.iou_threshold}
+        # ByteTrack is lighter and the Ultralytics default; BoT-SORT adds
+        # a ReID-light appearance cue that helps across brief occlusions.
+        tracker: ${input.tracker}
+        min_frame_count: ${input.min_frame_count}
+        merge_gap: ${input.merge_gap}

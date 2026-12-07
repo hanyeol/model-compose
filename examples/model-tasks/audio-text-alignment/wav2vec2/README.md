@@ -40,7 +40,7 @@ Speech-to-text produces the transcript from scratch. Forced alignment takes an *
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/audio-text-alignment
+   cd examples/model-tasks/audio-text-alignment/wav2vec2
    ```
 
 2. No additional environment configuration required — model and dependencies are managed automatically.

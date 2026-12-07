@@ -1,0 +1,28 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Text Embedding
+  description: Generate a text embedding vector using a Stella model.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: text-embedding
+  driver: huggingface
+  model:
+    provider: huggingface
+    repository: NovaSearch/stella_en_400M_v5
+    trust_remote_code: true
+  max_concurrent_count: 1
+  action:
+    text: ${input.text}

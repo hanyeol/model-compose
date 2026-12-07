@@ -38,7 +38,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/talking-head-float
+   cd examples/model-tasks/talking-head/float
    ```
 
 2. 无需额外的环境配置 — Float 检查点包（`yuvraj108c/float`）在首次运行时从 Hugging Face 自动下载并缓存。

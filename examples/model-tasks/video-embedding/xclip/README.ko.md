@@ -24,7 +24,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/video-embedding
+   cd examples/model-tasks/video-embedding/xclip
    ```
 
 2. 추가 환경 구성 불필요 — X-CLIP 체크포인트는 첫 실행 시 HuggingFace에서 다운로드됩니다.

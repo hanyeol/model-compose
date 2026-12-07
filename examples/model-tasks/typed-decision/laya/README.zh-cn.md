@@ -46,7 +46,7 @@
 
 1. 导航到本示例目录：
    ```bash
-   cd examples/model-tasks/typed-decision-laya
+   cd examples/model-tasks/typed-decision/laya
    ```
 
 2. 无需额外的环境配置 — Laya 检查点和依赖项自动管理。

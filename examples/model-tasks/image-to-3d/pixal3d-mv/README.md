@@ -59,7 +59,7 @@ transform_matrix:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-3d-pixal3d-mv
+   cd examples/model-tasks/image-to-3d/pixal3d-mv
    ```
 
 2. Accept the license for `briaai/RMBG-2.0` at https://huggingface.co/briaai/RMBG-2.0, then create `.env` from the sample:

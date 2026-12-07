@@ -37,7 +37,8 @@ components:
     task: music-source-separation
     driver: custom
     family: demucs
-    model: htdemucs_ft
+    # Default checkpoint; uncomment to pick another (e.g. htdemucs, mdx_extra).
+    # model: htdemucs_ft
     device: cpu   # switch to 'cuda' on NVIDIA GPUs; MPS is unsupported for htdemucs_ft (see README)
     max_concurrent_count: 1
     action:

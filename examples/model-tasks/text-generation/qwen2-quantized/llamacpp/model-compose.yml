@@ -20,9 +20,9 @@ component:
   task: text-generation
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: Qwen/Qwen2-1.5B-Instruct-GGUF
+    filename: qwen2-1_5b-instruct-q4_k_m.gguf
   device: cpu
   context_length: 4096
   n_batch: 512

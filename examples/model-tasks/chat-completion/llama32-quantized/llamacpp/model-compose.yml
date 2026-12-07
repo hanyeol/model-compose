@@ -20,9 +20,9 @@ component:
   task: chat-completion
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF
+    filename: llama-3.2-1b-instruct-q4_k_m.gguf
   context_length: 4096
   n_batch: 512
   preload: true

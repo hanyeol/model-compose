@@ -9,7 +9,7 @@ controller:
 
 workflow:
   title: Load a 3D Model
-  description: Load a 3D model file (GLB, OBJ, PLY, STL, GLTF) into the pipeline as a `Model3DStreamResource`. Uses trimesh for parsing and re-export.
+  description: Load a 3D model file (GLB, OBJ, PLY, STL, GLTF, STEP) into the pipeline as a `Model3DStreamResource`. Uses trimesh for parsing and re-export; STEP inputs are tessellated through the bundled `cascadio` dependency.
   job:
     input: ${input}
     output: ${output as model-3d}

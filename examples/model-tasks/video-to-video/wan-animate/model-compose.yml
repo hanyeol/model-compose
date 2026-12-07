@@ -1,0 +1,74 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Wan-Animate Video-to-Video
+  description: |
+    Retarget a driving video onto a reference character using Wan 2.2 Animate.
+    Supply a driving clip (motion source) and a reference image (target
+    character); the pipeline extracts 2D pose and body boxes from the driving
+    clip, then synthesizes a new video of the reference character following
+    the extracted motion.
+  job:
+    input: ${input}
+    output: ${output as video/mp4}
+
+component:
+  type: model
+  task: video-to-video
+  driver: custom
+  family: wan
+  preset: animate-14b
+  device: cuda
+  model: Wan-AI/Wan2.2-Animate-14B
+  pose2d_model:
+    provider: huggingface
+    repository: Wan-AI/Wan2.2-Animate-14B
+    filename: process_checkpoint/pose2d/vitpose_h_wholebody.onnx
+  det_model:
+    provider: huggingface
+    repository: Wan-AI/Wan2.2-Animate-14B
+    filename: process_checkpoint/det/yolov10m.onnx
+  # Uncomment to enable character replacement (`replace_flag: true`).
+  # sam2_model:
+  #   provider: huggingface
+  #   repository: Wan-AI/Wan2.2-Animate-14B
+  #   filename: process_checkpoint/sam2/sam2_hiera_large.pt
+  # Uncomment to enable pose editing (`use_flux: true`).
+  # flux_kontext_model:
+  #   provider: huggingface
+  #   repository: black-forest-labs/FLUX.1-Kontext-dev
+  # 24 GB recipe: `offload_model`, `t5_cpu`, and `convert_model_dtype` must be
+  # on together. Drop any of the three and a 24 GB board OOMs. Disable on
+  # H100-class boards where the full pipeline fits.
+  cpu_offload: true
+  max_concurrent_count: 1
+  runtime: virtualenv
+  action:
+    video: ${input.video as video}
+    reference_image: ${input.reference_image as image}
+    prompt: ${input.prompt}
+    negative_prompt: ${input.negative_prompt}
+    width: ${input.width as integer}
+    height: ${input.height as integer}
+    frame_rate: ${input.frame_rate as integer | 24}
+    seed: ${input.seed as integer}
+    params:
+      # Wan-Animate generates in 77-frame clips (4n+1 constraint); the driver
+      # chains clips to cover the driving video's length.
+      clip_len: ${input.clip_len as integer | 77}
+      inference_steps: ${input.inference_steps as integer | 20}
+      guidance_scale: ${input.guidance_scale as number | 1.0}
+      shift: ${input.shift as number | 5.0}
+      preprocess_fps: ${input.preprocess_fps as integer | 30}
+      resolution_width: ${input.resolution_width as integer | 1280}
+      resolution_height: ${input.resolution_height as integer | 720}
+      retarget_flag: ${input.retarget_flag as boolean | false}
+      # Needs `sam2_model` uncommented above.
+      replace_flag: ${input.replace_flag as boolean | false}

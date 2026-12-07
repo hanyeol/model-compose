@@ -1,0 +1,35 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# Helsinki-NLP's Marian ("opus-mt-*") checkpoints are strict bilingual
+# translators — one language pair per checkpoint. This example wires up the
+# English -> French variant; swap the `model:` line for any other opus-mt-*
+# repository to retarget the direction (e.g. opus-mt-en-de, opus-mt-fr-en).
+
+workflow:
+  title: Translate Text (Marian)
+  description: Translate English input into French with a Helsinki-NLP MarianMT model.
+  job:
+    input: ${input}
+    output:
+      translated: ${output}
+
+component:
+  type: model
+  task: text-to-text
+  driver: huggingface
+  architecture: marian
+  model: Helsinki-NLP/opus-mt-en-fr
+  max_concurrent_count: 1
+  action:
+    text: ${input.text as text}
+    max_input_length: 512
+    params:
+      do_sample: false
+      num_beams: 4

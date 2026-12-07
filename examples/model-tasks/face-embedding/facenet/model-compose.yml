@@ -1,0 +1,35 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Extract Face Embedding
+  description: Extract a FaceNet 512-d face identity embedding from an input image using `facenet-pytorch` InceptionResnetV1 pretrained on VGGFace2.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: face-embedding
+  driver: custom
+  family: facenet
+  max_concurrent_count: 1
+  # `facenet-pytorch` fetches the vggface2 weights on first use and caches them
+  # under the user's torch hub cache. Set `version: casia-webface` to switch
+  # pretraining corpus.
+  version: vggface2
+  action:
+    image: ${input.face_image as image}
+    params:
+      image_size: 160
+      prewhiten: true
+      detection_threshold: [ 0.6, 0.7, 0.7 ]
+      scale_factor: 0.709
+      normalize_embeddings: ${input.normalize_embeddings as boolean | true}

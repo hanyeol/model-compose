@@ -44,7 +44,7 @@ Pixal3D 系列是根据图像的暗示*生成*形状，而 WorldMirror 则是*�
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-to-3d-world-mirror
+   cd examples/model-tasks/image-to-3d/world-mirror
    ```
 
 2. 从模板复制 `.env` 并填入具有 `tencent/HY-World-2.0` 访问权限的 HuggingFace 令牌：

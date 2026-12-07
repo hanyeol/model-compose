@@ -52,7 +52,7 @@ After this step the directory layout should be:
 
 Navigate to this example directory:
 ```bash
-cd examples/model-tasks/shot-boundary-detection
+cd examples/model-tasks/shot-boundary-detection/transnetv2
 ```
 
 ## How to Run

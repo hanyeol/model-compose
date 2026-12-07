@@ -24,7 +24,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/depth-estimation
+   cd examples/model-tasks/depth-estimation/depth-anything
    ```
 
 2. 无需额外配置 — 模型和依赖项自动管理。

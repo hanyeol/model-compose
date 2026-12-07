@@ -25,7 +25,7 @@ This workflow turns a flat MusicXML score into a human-like MIDI performance tha
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/music-performance-virtuoso-net
+   cd examples/model-tasks/music-performance/virtuoso-net
    ```
 
 2. No additional environment configuration required — the pretrained checkpoint is downloaded automatically from the HuggingFace Hub on first run.

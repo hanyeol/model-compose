@@ -32,7 +32,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-to-speech-generate-supertonic
+   cd examples/model-tasks/text-to-speech/supertonic
    ```
 
 2. 无需额外的环境配置。

@@ -51,7 +51,7 @@ cd examples/web-scraper
    curl -X POST http://localhost:8080/api/workflows/runs \
      -H "Content-Type: application/json" \
      -d '{
-       "workflow": "basic-scraping",
+       "workflow": "extract-text",
        "input": {
          "url": "https://example.com",
          "selector": "h1"
@@ -78,7 +78,7 @@ cd examples/web-scraper
    **使用 CLI：**
    ```bash
    # 基本抓取
-   model-compose run basic-scraping --input '{
+   model-compose run extract-text --input '{
      "url": "https://example.com",
      "selector": "h1"
    }'
@@ -108,7 +108,7 @@ cd examples/web-scraper
 
 ### 1. Basic Scraping 工作流
 
-**ID**：`basic-scraping`
+**ID**：`extract-text`
 **描述**：使用 CSS 选择器从网页提取文本内容
 
 #### 输入参数
@@ -170,7 +170,7 @@ cd examples/web-scraper
 
 ### 4. Form Submission 工作流
 
-**ID**：`form-submission`
+**ID**：`submit-form`
 **描述**：填写并提交网页表单，然后提取结果内容
 
 #### 输入参数
@@ -194,7 +194,7 @@ cd examples/web-scraper
 
 ### 5. Multiple Elements 工作流
 
-**ID**：`multiple-elements`
+**ID**：`extract-elements`
 **描述**：从匹配选择器的多个元素提取文本
 
 #### 输入参数
@@ -216,7 +216,7 @@ cd examples/web-scraper
 
 ### 6. XPath Extraction 工作流
 
-**ID**：`xpath-extraction`
+**ID**：`extract-xpath`
 **描述**：使用 XPath 表达式从网页提取特定内容
 
 #### 输入参数
@@ -236,7 +236,7 @@ cd examples/web-scraper
 
 ### 7. HTML Extraction 工作流
 
-**ID**：`html-extraction`
+**ID**：`extract-html`
 **描述**：提取特定元素的 HTML 标记以供进一步处理
 
 #### 输入参数

@@ -66,8 +66,9 @@ HUGGINGFACE_TOKEN=your-token-here
 |---|---|
 | [`model-providers/`](./model-providers/) | 외부 모델 API (OpenAI, Anthropic, xAI, Google, ElevenLabs, vLLM) |
 | [`model-tasks/`](./model-tasks/) | 로컬 모델 태스크 (chat, embedding, TTS, vision 등) — HuggingFace / llama.cpp / vLLM |
+| [`model-pipelines/`](./model-pipelines/) | 멀티 태스크 모델 파이프라인 (예: TTS → STT 왕복) |
 | [`agents/`](./agents/) | ReAct 루프와 도구 사용을 활용한 자율 에이전트 |
-| [`showcase/`](./showcase/) | 여러 컴포넌트를 조합한 end-to-end 파이프라인 |
+| [`showcases/`](./showcases/) | 여러 컴포넌트를 조합한 end-to-end 파이프라인 |
 | [`media-processing/`](./media-processing/) | 오디오, 비디오, 이미지 처리 컴포넌트 |
 | [`media-broadcast/`](./media-broadcast/) | 라이브 방송 파이프라인 (RTMP, YouTube Live) |
 | [`web-automation/`](./web-automation/) | 웹 스크래핑과 브라우저 자동화 |
@@ -116,98 +117,293 @@ HTTP 클라이언트를 통해 접근하는 외부 모델 API.
 
 ### 로컬 모델 태스크
 
-HuggingFace, llama.cpp, vLLM을 통한 로컬 모델 실행.
+HuggingFace, llama.cpp, vLLM, SGLang 또는 커스텀 드라이버를 통한 로컬 모델 실행. 각 예제는 `model-tasks/<task>/<family>[/<driver>]/` 경로에 위치합니다. 체크포인트, 하드웨어, 라이선스를 포함한 전체 아키텍처/패밀리 매트릭스는 [docs/supported-models.md](../docs/supported-models.md)를 참고하세요.
 
-#### 채팅 및 텍스트 생성
-- [chat-completion/huggingface](./model-tasks/chat-completion/huggingface/) — HuggingFace LLM 채팅
-- [chat-completion/llamacpp](./model-tasks/chat-completion/llamacpp/) — llama.cpp로 GGUF 모델 채팅
-- [text-generation](./model-tasks/text-generation/) — 텍스트 생성
-- [text-generation-lora](./model-tasks/text-generation-lora/) — LoRA 어댑터 기반 텍스트 생성
-- [text-generation-llamacpp](./model-tasks/text-generation-llamacpp/) — llama.cpp로 텍스트 생성
+#### chat-completion
+- [beam/huggingface](./model-tasks/chat-completion/beam/huggingface/) — Reflection Beam 1.0
+- [command-a/huggingface](./model-tasks/chat-completion/command-a/huggingface/) — Cohere Command A (CC-BY-NC-4.0)
+- [deepseek-v4/vllm](./model-tasks/chat-completion/deepseek-v4/vllm/) — DeepSeek V4.1 Flash
+- [flint/huggingface](./model-tasks/chat-completion/flint/huggingface/) — Recursive Flint
+- [gemma4/huggingface](./model-tasks/chat-completion/gemma4/huggingface/) — Google Gemma 4
+- [glm/huggingface](./model-tasks/chat-completion/glm/huggingface/) — Z.ai GLM 4.5 Air
+- [gpt-oss/huggingface](./model-tasks/chat-completion/gpt-oss/huggingface/) — OpenAI gpt-oss
+- [granite4/huggingface](./model-tasks/chat-completion/granite4/huggingface/) — IBM Granite 4.2
+- [hermes4/huggingface](./model-tasks/chat-completion/hermes4/huggingface/) — Nous Hermes 4 (405B)
+- [hy3/huggingface](./model-tasks/chat-completion/hy3/huggingface/) — Tencent Hy3
+- [inkling/vllm](./model-tasks/chat-completion/inkling/vllm/) — Thinking Machines Inkling-Small
+- [kimi-k2/vllm](./model-tasks/chat-completion/kimi-k2/vllm/) — MoonshotAI Kimi K2.6
+- [lfm2/huggingface](./model-tasks/chat-completion/lfm2/huggingface/) — LiquidAI LFM2.5
+- [ling/huggingface](./model-tasks/chat-completion/ling/huggingface/) — inclusionAI Ling 3.0 Flash
+- [llama32-quantized/llamacpp](./model-tasks/chat-completion/llama32-quantized/llamacpp/) — Llama 3.2 (GGUF, llama.cpp)
+- [llama4/huggingface](./model-tasks/chat-completion/llama4/huggingface/) — Meta Llama 4 Scout (게이트)
+- [longcat/huggingface](./model-tasks/chat-completion/longcat/huggingface/) — Meituan LongCat 2.0
+- [mimo/vllm](./model-tasks/chat-completion/mimo/vllm/) — Xiaomi MiMo V2.6
+- [minimax-m3/vllm](./model-tasks/chat-completion/minimax-m3/vllm/) — MiniMax M3
+- [mistral-large/vllm](./model-tasks/chat-completion/mistral-large/vllm/) — Mistral Large 4
+- [muse-spark/vllm](./model-tasks/chat-completion/muse-spark/vllm/) — Meta Muse Spark Open
+- [nemotron3/huggingface](./model-tasks/chat-completion/nemotron3/huggingface/) — NVIDIA Nemotron 3 Super FP8
+- [nex/huggingface](./model-tasks/chat-completion/nex/huggingface/) — Nex AGI Nex-N2.5 mini
+- [phi4/huggingface](./model-tasks/chat-completion/phi4/huggingface/) — Microsoft Phi 4
+- [qwen25/sglang](./model-tasks/chat-completion/qwen25/sglang/) — SGLang 기반 Qwen2.5
+- [qwen25/sglang-stream](./model-tasks/chat-completion/qwen25/sglang-stream/) — Qwen2.5 스트리밍 (SGLang)
+- [qwen25/vllm](./model-tasks/chat-completion/qwen25/vllm/) — vLLM 기반 Qwen2.5
+- [qwen25/vllm-stream](./model-tasks/chat-completion/qwen25/vllm-stream/) — Qwen2.5 스트리밍 (vLLM)
+- [qwen36-fp8/vllm-stream-vastai](./model-tasks/chat-completion/qwen36-fp8/vllm-stream-vastai/) — Vast.ai 상의 Qwen3.6 FP8
+- [qwen36/huggingface-stream-vastai](./model-tasks/chat-completion/qwen36/huggingface-stream-vastai/) — Vast.ai 상의 Qwen3.6 HF
+- [reka-flash/huggingface](./model-tasks/chat-completion/reka-flash/huggingface/) — Reka Flash 3
+- [smollm3/huggingface](./model-tasks/chat-completion/smollm3/huggingface/) — SmolLM3 채팅
+- [step/vllm](./model-tasks/chat-completion/step/vllm/) — StepFun Step 3.7 Flash
+- [ternary-bonsai-quantized/llamacpp](./model-tasks/chat-completion/ternary-bonsai-quantized/llamacpp/) — Ternary Bonsai 2 (Q2_0 GGUF)
+- [xing/huggingface](./model-tasks/chat-completion/xing/huggingface/) — XingChen Xing4.0
 
-#### 텍스트 처리
-- [summarization](./model-tasks/summarization/) — 텍스트 요약
-- [summarization-stream](./model-tasks/summarization-stream/) — 스트리밍 요약
-- [translation](./model-tasks/translation/) — 텍스트 번역
-- [translation-stream](./model-tasks/translation-stream/) — 스트리밍 번역
-- [text-classification](./model-tasks/text-classification/) — 텍스트 분류
-- [text-reranking](./model-tasks/text-reranking/) — 쿼리 대비 문서 재랭킹
-- [typed-decision-nimble](./model-tasks/typed-decision-nimble/) — 후보별 확률과 함께 타입 지정 결정 (Bespoke Nimble-9B)
-- [typed-decision-kev](./model-tasks/typed-decision-kev/) — 후보별 확률과 함께 원샷 타입 지정 결정 (Kev-4B)
+#### text-generation
+- [llama-lora/huggingface](./model-tasks/text-generation/llama-lora/huggingface/) — LoRA 어댑터 기반 텍스트 생성
+- [qwen2-quantized/llamacpp](./model-tasks/text-generation/qwen2-quantized/llamacpp/) — Qwen2 GGUF (llama.cpp)
+- [qwen3/huggingface](./model-tasks/text-generation/qwen3/huggingface/) — HuggingFace 기반 Qwen3
+- [qwen3/sglang](./model-tasks/text-generation/qwen3/sglang/) — SGLang 기반 Qwen3
+- [qwen3/vllm](./model-tasks/text-generation/qwen3/vllm/) — vLLM 기반 Qwen3
+- [smollm3/huggingface](./model-tasks/text-generation/smollm3/huggingface/) — HuggingFace 기반 SmolLM3
+- [smollm3/sglang](./model-tasks/text-generation/smollm3/sglang/) — SGLang 기반 SmolLM3
+- [smollm3/vllm](./model-tasks/text-generation/smollm3/vllm/) — vLLM 기반 SmolLM3
 
-#### 임베딩
-- [text-embedding](./model-tasks/text-embedding/) — 텍스트 임베딩
-- [text-embedding-llamacpp](./model-tasks/text-embedding-llamacpp/) — llama.cpp 임베딩
-- [text-embedding-lfm2](./model-tasks/text-embedding-lfm2/) — LFM2.5-Encoder-350M 기반 다국어 임베딩
-- [face-embedding](./model-tasks/face-embedding/) — InsightFace 얼굴 임베딩
-- [voice-embedding](./model-tasks/voice-embedding/) — pyannote.audio 화자 임베딩
-- [music-embedding-sampleid](./model-tasks/music-embedding-sampleid/) — Sony Sample ID 음악 임베딩
-- [video-embedding](./model-tasks/video-embedding/) — X-CLIP 기반 비디오 레벨 임베딩
+#### text-to-text
+- [bart](./model-tasks/text-to-text/bart/) — 텍스트 요약 (BART)
+- [bart-stream](./model-tasks/text-to-text/bart-stream/) — 스트리밍 텍스트 요약 (BART)
+- [m2m100](./model-tasks/text-to-text/m2m100/) — 텍스트 번역 (M2M100)
+- [m2m100-stream](./model-tasks/text-to-text/m2m100-stream/) — 스트리밍 텍스트 번역 (M2M100)
+- [marian](./model-tasks/text-to-text/marian/) — 텍스트 번역 (Marian)
+- [mbart](./model-tasks/text-to-text/mbart/) — 텍스트 번역 (mBART-50)
+- [pegasus](./model-tasks/text-to-text/pegasus/) — 텍스트 요약 (PEGASUS)
+- [t5](./model-tasks/text-to-text/t5/) — 지시 기반 텍스트-투-텍스트 (FLAN-T5)
 
-#### 비전
-- [image-to-text](./model-tasks/image-to-text/) — 이미지 캡셔닝
-- [image-text-to-text/huggingface](./model-tasks/image-text-to-text/huggingface/) — HuggingFace VLM (Qwen2.5-VL)
-- [image-text-to-text/vllm](./model-tasks/image-text-to-text/vllm/) — vLLM 기반 VLM OCR (olmOCR)
-- [image-text-scoring](./model-tasks/image-text-scoring/) — CLIPScore + 캡션 랭킹 (CLIP)
-- [video-text-scoring](./model-tasks/video-text-scoring/) — Text-to-video 스코어링 + 제로샷 비디오 분류 (X-CLIP)
-- [image-generation-qwen-image](./model-tasks/image-generation-qwen-image/) — Qwen-Image 2.1로 이미지 생성
-- [image-upscaling](./model-tasks/image-upscaling/) — 이미지 업스케일
-- [image-background-removal](./model-tasks/image-background-removal/) — 배경 제거
-- [image-segmentation](./model-tasks/image-segmentation/) — SAM 기반 세그멘테이션 마스크
-- [face-swap](./model-tasks/face-swap/) — 얼굴 스왑
-- [pose-detection](./model-tasks/pose-detection/) — 인체 포즈 감지
-- [object-detection](./model-tasks/object-detection/) — YOLO 기반 객체 감지
+#### text-embedding
+- [arctic](./model-tasks/text-embedding/arctic/) — Snowflake Arctic Embed
+- [bge](./model-tasks/text-embedding/bge/) — BAAI BGE
+- [clip](./model-tasks/text-embedding/clip/) — CLIP (텍스트 쪽)
+- [e5](./model-tasks/text-embedding/e5/) — Intfloat E5
+- [granite](./model-tasks/text-embedding/granite/) — IBM Granite Embedding
+- [gte](./model-tasks/text-embedding/gte/) — Alibaba GTE
+- [jina](./model-tasks/text-embedding/jina/) — Jina v2
+- [lfm2](./model-tasks/text-embedding/lfm2/) — LiquidAI LFM2.5 Encoder
+- [modernbert](./model-tasks/text-embedding/modernbert/) — ModernBERT
+- [nomic](./model-tasks/text-embedding/nomic/) — Nomic
+- [nv-embed](./model-tasks/text-embedding/nv-embed/) — NVIDIA NV-Embed v2
+- [qwen3-embedding](./model-tasks/text-embedding/qwen3-embedding/) — Qwen3-Embedding
+- [sbert](./model-tasks/text-embedding/sbert/) — Sentence-Transformers (all-MiniLM)
+- [sbert-quantized/llamacpp](./model-tasks/text-embedding/sbert-quantized/llamacpp/) — SBERT GGUF (llama.cpp)
+- [sfr](./model-tasks/text-embedding/sfr/) — Salesforce SFR-Embedding-Mistral
+- [siglip](./model-tasks/text-embedding/siglip/) — SigLIP (텍스트 쪽)
+- [stella](./model-tasks/text-embedding/stella/) — NovaSearch Stella
 
-#### 3D 복원
-- [image-to-3d-anigen](./model-tasks/image-to-3d-anigen/) — 단일 이미지에서 리깅된 3D 메시 생성 (AniGen)
-- [image-to-3d-pixal3d](./model-tasks/image-to-3d-pixal3d/) — 단일 이미지에서 텍스처 3D 메시 생성 (Pixal3D)
-- [image-to-3d-pixal3d-mv](./model-tasks/image-to-3d-pixal3d-mv/) — 멀티뷰 이미지에서 텍스처 3D 메시 생성 (Pixal3D MV)
-- [image-to-3d-world-mirror](./model-tasks/image-to-3d-world-mirror/) — HunyuanWorld-Mirror 2.0 기반 3D 씬 복원
+#### text-classification
+- [toxic-comment](./model-tasks/text-classification/toxic-comment/) — 유해 댓글 분류기
+- [zero-shot-nli](./model-tasks/text-classification/zero-shot-nli/) — 제로샷 NLI 분류
 
-#### 비디오
-- [video-to-video-animatediff](./model-tasks/video-to-video-animatediff/) — AnimateDiff(SD 1.5)로 프롬프트 기반 비디오 리스타일링
-- [shot-boundary-detection](./model-tasks/shot-boundary-detection/) — TransNetV2 기반 샷 경계 감지
-- [object-tracking](./model-tasks/object-tracking/) — 비디오 프레임 간 객체 추적 (YOLO + ByteTrack/BoT-SORT)
-- [face-tracking](./model-tasks/face-tracking/) — 비디오 프레임 간 얼굴 추적 (InsightFace)
-- [pose-tracking](./model-tasks/pose-tracking/) — 비디오 프레임 간 인체 포즈 추적 (YOLOv8-pose)
+#### text-reranking
+- [bge-reranker](./model-tasks/text-reranking/bge-reranker/) — BGE reranker v2-m3
+- [cross-encoder-marco](./model-tasks/text-reranking/cross-encoder-marco/) — MS MARCO 크로스-인코더
+- [gte-reranker](./model-tasks/text-reranking/gte-reranker/) — Alibaba GTE reranker
+- [jina-reranker](./model-tasks/text-reranking/jina-reranker/) — Jina reranker v2
+- [qwen3-reranker](./model-tasks/text-reranking/qwen3-reranker/) — Qwen3 reranker
 
-#### Talking Head / 립싱크
-- [talking-head-sadtalker](./model-tasks/talking-head-sadtalker/) — SadTalker 기반 포트레이트 토킹헤드
-- [talking-head-echomimic](./model-tasks/talking-head-echomimic/) — EchoMimic 기반 포트레이트/반신 토킹헤드
-- [talking-head-float](./model-tasks/talking-head-float/) — Float 기반 감정 조건 토킹헤드
-- [talking-head-hallo2](./model-tasks/talking-head-hallo2/) — Hallo2 기반 고해상도 장시간 토킹헤드
-- [talking-head-hallo3](./model-tasks/talking-head-hallo3/) — Hallo3 기반 DiT 토킹헤드 (CogVideoX-5B)
-- [talking-head-sonic](./model-tasks/talking-head-sonic/) — Sonic 기반 포트레이트 토킹헤드
-- [lip-sync-wav2lip](./model-tasks/lip-sync-wav2lip/) — Wav2Lip 립싱크
-- [lip-sync-latentsync](./model-tasks/lip-sync-latentsync/) — LatentSync 립싱크
-- [lip-sync-musetalk](./model-tasks/lip-sync-musetalk/) — MuseTalk 립싱크
+#### typed-decision
+- [clef](./model-tasks/typed-decision/clef/) — Cloudflare Clef
+- [kev](./model-tasks/typed-decision/kev/) — Jared Palmer Kev-4B
+- [laya](./model-tasks/typed-decision/laya/) — Convai Laya
+- [nimble](./model-tasks/typed-decision/nimble/) — Bespoke Nimble-9B
 
-#### 음성 / 오디오
-- [speech-to-text](./model-tasks/speech-to-text/) — 음성 인식
-- [speech-to-text-crisper-whisper](./model-tasks/speech-to-text-crisper-whisper/) — CrisperWhisper 2.0 기반 축어식 전사
-- [speech-to-text-vibevoice](./model-tasks/speech-to-text-vibevoice/) — VibeVoice-ASR 기반 장시간 전사
-- [speech-to-text-vibevoice-streaming](./model-tasks/speech-to-text-vibevoice-streaming/) — VibeVoice-ASR-Streaming 기반 스트리밍 전사
-- [text-to-speech-generate](./model-tasks/text-to-speech-generate/) — 기본 TTS
-- [text-to-speech-design](./model-tasks/text-to-speech-design/) — 음성 디자인 기반 TTS
-- [text-to-speech-design-fireredtts3](./model-tasks/text-to-speech-design-fireredtts3/) — FireRedTTS3-Instruct 기반 음성 디자인
-- [text-to-speech-edit-fireredtts3](./model-tasks/text-to-speech-edit-fireredtts3/) — FireRedTTS3-Instruct 기반 음성 편집
-- [text-to-speech-clone](./model-tasks/text-to-speech-clone/) — 음성 클로닝 TTS
-- [text-to-speech-clone-cosyvoice](./model-tasks/text-to-speech-clone-cosyvoice/) — CosyVoice2 기반 제로샷 음성 클로닝
-- [text-to-speech-clone-fireredtts3](./model-tasks/text-to-speech-clone-fireredtts3/) — FireRedTTS3-Base 기반 제로샷 음성 클로닝
-- [text-to-speech-clone-luxtts](./model-tasks/text-to-speech-clone-luxtts/) — LuxTTS(ZipVoice) 기반 제로샷 음성 클로닝
-- [text-to-speech-clone-tada](./model-tasks/text-to-speech-clone-tada/) — HumeAI TADA 기반 음성 클로닝
-- [text-to-speech-to-text](./model-tasks/text-to-speech-to-text/) — TTS → STT 왕복
-- [audio-text-alignment](./model-tasks/audio-text-alignment/) — 단어 단위 강제 정렬 (Wav2Vec2 CTC)
-- [voice-activity-detection](./model-tasks/voice-activity-detection/) — Silero VAD 기반 발화 구간 감지
-- [speaker-diarization](./model-tasks/speaker-diarization/) — pyannote.audio로 "누가 언제 말했는지" 분석
+#### audio-text-alignment
+- [wav2vec2](./model-tasks/audio-text-alignment/wav2vec2/) — Wav2Vec2 CTC 강제 정렬
 
-#### 음악
-- [music-generation](./model-tasks/music-generation/) — 음악 생성
-- [music-generation-yue2](./model-tasks/music-generation-yue2/) — YuE2 기반 전곡 생성 (스코어 + 음향 합성)
-- [music-source-separation](./model-tasks/music-source-separation/) — Demucs v4 기반 보컬 스템 분리
-- [music-source-separation-mdx23c-drumsep](./model-tasks/music-source-separation-mdx23c-drumsep/) — MDX23C DrumSep 기반 드럼 파트별 스템 분리
-- [music-transcription](./model-tasks/music-transcription/) — Spotify Basic Pitch 기반 노트/MIDI 전사
-- [music-beat-tracking-beat-this](./model-tasks/music-beat-tracking-beat-this/) — Beat This!로 비트 및 다운비트 검출
+#### image-generation
+- [flux](./model-tasks/image-generation/flux/) — FLUX.1-dev
+- [flux-2](./model-tasks/image-generation/flux-2/) — FLUX.2-dev (게이트)
+- [flux-2-klein](./model-tasks/image-generation/flux-2-klein/) — FLUX.2 Klein
+- [hunyuan-image](./model-tasks/image-generation/hunyuan-image/) — Tencent Hunyuan-Image
+- [ming-image-design](./model-tasks/image-generation/ming-image-design/) — Ming-Image 레이아웃 디자인
+- [ming-image-layer](./model-tasks/image-generation/ming-image-layer/) — Ming-Image 멀티-레이어 분해
+- [qwen-image](./model-tasks/image-generation/qwen-image/) — Qwen-Image 2.1
+- [qwen-image-edit-2509](./model-tasks/image-generation/qwen-image-edit-2509/) — Qwen-Image-Edit 2509
+- [qwen-image-pruna](./model-tasks/image-generation/qwen-image-pruna/) — Qwen-Image 2.1 + Pruna LoRA
+- [sdxl](./model-tasks/image-generation/sdxl/) — Stable Diffusion XL
+
+#### image-text-to-text
+- [glm-ocr](./model-tasks/image-text-to-text/glm-ocr/) — GLM-OCR 문서 VLM
+- [idefics3](./model-tasks/image-text-to-text/idefics3/) — HuggingFaceM4 Idefics3
+- [internvl](./model-tasks/image-text-to-text/internvl/) — OpenGVLab InternVL
+- [lighton-ocr](./model-tasks/image-text-to-text/lighton-ocr/) — LightOnOCR-2
+- [llava](./model-tasks/image-text-to-text/llava/) — LLaVA 1.5
+- [llava-next](./model-tasks/image-text-to-text/llava-next/) — LLaVA-NeXT
+- [muse-glimmer](./model-tasks/image-text-to-text/muse-glimmer/) — Meta Muse-Glimmer
+- [olm-ocr/vllm](./model-tasks/image-text-to-text/olm-ocr/vllm/) — vLLM 기반 olmOCR
+- [qwen2-vl](./model-tasks/image-text-to-text/qwen2-vl/) — Qwen2-VL
+- [qwen25-vl/huggingface](./model-tasks/image-text-to-text/qwen25-vl/huggingface/) — Qwen2.5-VL
+- [qwen3-27b](./model-tasks/image-text-to-text/qwen3-27b/) — Qwen3.6-27B 멀티모달
+- [reka-edge](./model-tasks/image-text-to-text/reka-edge/) — Reka Edge VLM
+- [ui-tars](./model-tasks/image-text-to-text/ui-tars/) — ByteDance UI-TARS GUI 에이전트
+
+#### image-to-text
+- [blip](./model-tasks/image-to-text/blip/) — BLIP 캡셔닝
+- [blip2](./model-tasks/image-to-text/blip2/) — BLIP-2 Q-Former VQA
+- [donut](./model-tasks/image-to-text/donut/) — Donut 문서 VQA
+- [git](./model-tasks/image-to-text/git/) — Microsoft GIT 캡셔닝
+- [kosmos2](./model-tasks/image-to-text/kosmos2/) — Kosmos-2 그라운디드 디스크립션
+- [pix2struct](./model-tasks/image-to-text/pix2struct/) — Pix2Struct 스크린샷-투-텍스트
+- [rapidocr](./model-tasks/image-to-text/rapidocr/) — RapidOCR ONNX
+
+#### image-embedding
+- [clip](./model-tasks/image-embedding/clip/) — CLIP 이미지 임베딩
+- [dinov2](./model-tasks/image-embedding/dinov2/) — DINOv2 자기지도 학습
+- [nemotron-embed-vl](./model-tasks/image-embedding/nemotron-embed-vl/) — NVIDIA Llama Nemotron VL
+- [siglip](./model-tasks/image-embedding/siglip/) — SigLIP 이미지 임베딩
+
+#### image-background-removal
+- [ben2](./model-tasks/image-background-removal/ben2/) — BEN2 ONNX
+- [birefnet](./model-tasks/image-background-removal/birefnet/) — BiRefNet Lite ONNX
+- [birefnet-full](./model-tasks/image-background-removal/birefnet-full/) — BiRefNet full HF
+
+#### image-segmentation
+- [sam](./model-tasks/image-segmentation/sam/) — Segment Anything (SAM 2)
+
+#### image-upscaling
+- [esrgan](./model-tasks/image-upscaling/esrgan/) — ESRGAN
+- [hat](./model-tasks/image-upscaling/hat/) — HAT Sharper ONNX
+- [ldsr](./model-tasks/image-upscaling/ldsr/) — Latent Diffusion SR
+- [real-esrgan](./model-tasks/image-upscaling/real-esrgan/) — Real-ESRGAN
+- [swinir](./model-tasks/image-upscaling/swinir/) — SwinIR
+
+#### image-edge-detection
+- [hed](./model-tasks/image-edge-detection/hed/) — HED 소프트-엣지
+- [lineart](./model-tasks/image-edge-detection/lineart/) — Lineart (realistic/coarse)
+- [pidinet](./model-tasks/image-edge-detection/pidinet/) — PiDiNet 소프트-엣지
+
+#### image-deblurring
+- [hi-diff](./model-tasks/image-deblurring/hi-diff/) — HI-Diff 디퓨전 디블러링
+- [misc-filter](./model-tasks/image-deblurring/misc-filter/) — 고전 필터 디블러링
+
+#### image-text-scoring
+- [clip](./model-tasks/image-text-scoring/clip/) — CLIPScore 페어와이즈/랭킹
+- [siglip](./model-tasks/image-text-scoring/siglip/) — SigLIP 페어와이즈/랭킹 스코어링
+
+#### image-to-3d
+- [anigen](./model-tasks/image-to-3d/anigen/) — AniGen 리깅 메시
+- [hi3d](./model-tasks/image-to-3d/hi3d/) — Hi3D v1.0 리파인먼트
+- [pixal3d](./model-tasks/image-to-3d/pixal3d/) — Pixal3D 단일 이미지
+- [pixal3d-mv](./model-tasks/image-to-3d/pixal3d-mv/) — Pixal3D 멀티뷰
+- [triposplat](./model-tasks/image-to-3d/triposplat/) — TripoSplat 가우시안 스플랫
+- [world-mirror](./model-tasks/image-to-3d/world-mirror/) — HunyuanWorld-Mirror 2.0
+
+#### depth-estimation
+- [depth-anything](./model-tasks/depth-estimation/depth-anything/) — Depth Anything V2
+- [dpt](./model-tasks/depth-estimation/dpt/) — Intel DPT
+
+#### object-detection / object-tracking
+- [object-detection/yolo](./model-tasks/object-detection/yolo/) — YOLO 객체 감지
+- [object-tracking/yolo](./model-tasks/object-tracking/yolo/) — YOLO + ByteTrack/BoT-SORT
+
+#### face-detection
+- [blazeface](./model-tasks/face-detection/blazeface/) — MediaPipe BlazeFace
+- [insightface](./model-tasks/face-detection/insightface/) — InsightFace antelopev2
+- [yolo](./model-tasks/face-detection/yolo/) — YOLO 얼굴 감지기
+
+#### face-embedding
+- [dlib](./model-tasks/face-embedding/dlib/) — dlib ResNet (스키마 전용)
+- [facenet](./model-tasks/face-embedding/facenet/) — facenet-pytorch (스키마 전용)
+- [insightface](./model-tasks/face-embedding/insightface/) — InsightFace antelopev2
+
+#### face-swap / face-tracking / face-emotion
+- [face-swap/insightface](./model-tasks/face-swap/insightface/) — InsightFace 기반 InSwapper
+- [face-tracking/insightface](./model-tasks/face-tracking/insightface/) — InsightFace 얼굴 추적
+- [face-tracking/yolo](./model-tasks/face-tracking/yolo/) — YOLO 얼굴 추적
+- [face-emotion-classification/hsemotion](./model-tasks/face-emotion-classification/hsemotion/) — HSEmotion
+
+#### pose / hand
+- [pose-detection/blazepose](./model-tasks/pose-detection/blazepose/) — MediaPipe BlazePose
+- [pose-detection/yolo](./model-tasks/pose-detection/yolo/) — YOLO 포즈
+- [pose-tracking/yolo](./model-tasks/pose-tracking/yolo/) — YOLOv8-pose + ByteTrack
+- [hand-detection/blazehand](./model-tasks/hand-detection/blazehand/) — MediaPipe Hand Landmarker
+
+#### active-speaker-detection / human-mesh-recovery
+- [active-speaker-detection/light-asd](./model-tasks/active-speaker-detection/light-asd/) — Light-ASD
+- [human-mesh-recovery/gvhmr](./model-tasks/human-mesh-recovery/gvhmr/) — GVHMR 시간적 SMPL-X
+- [human-mesh-recovery/hmr2](./model-tasks/human-mesh-recovery/hmr2/) — HMR2 단일 이미지 SMPL
+
+#### speech-to-text
+- [crisper-whisper](./model-tasks/speech-to-text/crisper-whisper/) — CrisperWhisper 2.0 축어식
+- [faster-whisper](./model-tasks/speech-to-text/faster-whisper/) — Faster-Whisper CT2
+- [fun-asr](./model-tasks/speech-to-text/fun-asr/) — VAD + 구두점 처리를 포함한 Fun-ASR
+- [vibevoice](./model-tasks/speech-to-text/vibevoice/) — VibeVoice-ASR 장시간 전사
+- [vibevoice-streaming](./model-tasks/speech-to-text/vibevoice-streaming/) — VibeVoice-ASR 스트리밍
+- [voxtral](./model-tasks/speech-to-text/voxtral/) — Mistral Voxtral (게이트)
+- [whisper](./model-tasks/speech-to-text/whisper/) — Whisper large-v3-turbo
+
+#### text-to-speech
+- [chatterbox](./model-tasks/text-to-speech/chatterbox/) — ResembleAI Chatterbox TTS
+- [cosyvoice-clone](./model-tasks/text-to-speech/cosyvoice-clone/) — CosyVoice2 제로샷 클로닝
+- [fireredtts3-clone](./model-tasks/text-to-speech/fireredtts3-clone/) — FireRedTTS3-Base 클로닝
+- [fireredtts3-design](./model-tasks/text-to-speech/fireredtts3-design/) — FireRedTTS3-Instruct 음성 디자인
+- [fireredtts3-edit](./model-tasks/text-to-speech/fireredtts3-edit/) — FireRedTTS3-Instruct 음성 편집
+- [kokoro](./model-tasks/text-to-speech/kokoro/) — Kokoro 82M
+- [luxtts-clone](./model-tasks/text-to-speech/luxtts-clone/) — LuxTTS ZipVoice 클로닝
+- [qwen-tts-clone](./model-tasks/text-to-speech/qwen-tts-clone/) — Qwen3-TTS 음성 클로닝
+- [qwen-tts-design](./model-tasks/text-to-speech/qwen-tts-design/) — Qwen3-TTS 음성 디자인
+- [qwen-tts-generate](./model-tasks/text-to-speech/qwen-tts-generate/) — Qwen3-TTS 프리셋 음성
+- [supertonic](./model-tasks/text-to-speech/supertonic/) — Supertonic 3
+- [tada-clone](./model-tasks/text-to-speech/tada-clone/) — HumeAI TADA 클로닝
+
+#### voice / speaker
+- [voice-activity-detection/silero](./model-tasks/voice-activity-detection/silero/) — Silero VAD
+- [voice-embedding/pyannote](./model-tasks/voice-embedding/pyannote/) — pyannote.audio 화자 임베딩
+- [speaker-diarization/pyannote](./model-tasks/speaker-diarization/pyannote/) — pyannote diarization 3.1
+- [speaker-diarization/nemotron](./model-tasks/speaker-diarization/nemotron/) — NVIDIA Nemotron 3 Diarization
+- [audio-source-separation/sam-audio](./model-tasks/audio-source-separation/sam-audio/) — SAM-Audio 세그멘테이션
+
+#### music
+- [music-generation/ace-step](./model-tasks/music-generation/ace-step/) — ACE-Step 1.5
+- [music-generation/midi-ddsp](./model-tasks/music-generation/midi-ddsp/) — MIDI-DDSP 합성
+- [music-generation/minimax-music3](./model-tasks/music-generation/minimax-music3/) — MiniMax-Music3
+- [music-generation/yue2](./model-tasks/music-generation/yue2/) — YuE2 전곡 생성
+- [music-source-separation/demucs](./model-tasks/music-source-separation/demucs/) — Demucs v4
+- [music-source-separation/mdx-net](./model-tasks/music-source-separation/mdx-net/) — UVR-MDX-Net
+- [music-source-separation/mdx23c-drumsep](./model-tasks/music-source-separation/mdx23c-drumsep/) — MDX23C drumsep
+- [music-source-separation/mel-band-roformer](./model-tasks/music-source-separation/mel-band-roformer/) — Mel-Band RoFormer 보컬
+- [music-transcription/basic-pitch](./model-tasks/music-transcription/basic-pitch/) — Spotify Basic Pitch
+- [music-transcription/game](./model-tasks/music-transcription/game/) — openvpi GAME 보컬 전사
+- [music-transcription/piano-transcription](./model-tasks/music-transcription/piano-transcription/) — 고해상도 피아노 전사
+- [music-beat-tracking/beat-this](./model-tasks/music-beat-tracking/beat-this/) — Beat This!
+- [music-embedding/sampleid](./model-tasks/music-embedding/sampleid/) — Sony Sample ID
+- [music-pitch-estimation/pesto](./model-tasks/music-pitch-estimation/pesto/) — PESTO 자기지도 피치 추정
+- [music-performance/virtuoso-net](./model-tasks/music-performance/virtuoso-net/) — VirtuosoNet 표현력 있는 피아노
+
+#### video
+- [video-embedding/videomae](./model-tasks/video-embedding/videomae/) — VideoMAE
+- [video-embedding/xclip](./model-tasks/video-embedding/xclip/) — X-CLIP
+- [video-text-scoring/xclip](./model-tasks/video-text-scoring/xclip/) — X-CLIP 비디오-텍스트 스코어링
+- [video-to-video/animatediff](./model-tasks/video-to-video/animatediff/) — AnimateDiff (SD 1.5)
+- [video-to-video/minimax-h3](./model-tasks/video-to-video/minimax-h3/) — MiniMax-H3 ref2va
+- [video-to-video/wan-animate](./model-tasks/video-to-video/wan-animate/) — Wan-Animate 14B
+- [image-to-video/minimax-h3](./model-tasks/image-to-video/minimax-h3/) — MiniMax-H3 I2V
+- [image-to-video/minimax-h3-runpod](./model-tasks/image-to-video/minimax-h3-runpod/) — RunPod 상의 MiniMax-H3 I2V
+- [image-to-video/pi-h3](./model-tasks/image-to-video/pi-h3/) — pi-H3 I2V
+- [image-to-video/wan](./model-tasks/image-to-video/wan/) — Wan 2.2 I2V
+- [text-to-video/minimax-h3](./model-tasks/text-to-video/minimax-h3/) — MiniMax-H3 T2V
+- [text-to-video/minimax-h3-runpod](./model-tasks/text-to-video/minimax-h3-runpod/) — RunPod 상의 MiniMax-H3 T2V
+- [text-to-video/minimax-h3-turbo](./model-tasks/text-to-video/minimax-h3-turbo/) — MiniMax-H3 T2V turbo
+- [text-to-video/pi-h3](./model-tasks/text-to-video/pi-h3/) — pi-H3 T2V
+- [text-to-video/wan](./model-tasks/text-to-video/wan/) — Wan 2.2 T2V
+- [shot-boundary-detection/transnetv2](./model-tasks/shot-boundary-detection/transnetv2/) — TransNetV2 샷 경계
+
+#### avatar / lip sync
+- [lip-sync/latentsync](./model-tasks/lip-sync/latentsync/) — LatentSync
+- [lip-sync/musetalk](./model-tasks/lip-sync/musetalk/) — MuseTalk
+- [lip-sync/wav2lip](./model-tasks/lip-sync/wav2lip/) — Wav2Lip
+- [talking-head/echomimic](./model-tasks/talking-head/echomimic/) — EchoMimic 포트레이트/반신
+- [talking-head/float](./model-tasks/talking-head/float/) — Float 감정 조건
+- [talking-head/hallo2](./model-tasks/talking-head/hallo2/) — Hallo2 고해상도
+- [talking-head/hallo3](./model-tasks/talking-head/hallo3/) — Hallo3 DiT (CogVideoX-5B)
+- [talking-head/sadtalker](./model-tasks/talking-head/sadtalker/) — SadTalker
+- [talking-head/sonic](./model-tasks/talking-head/sonic/) — Sonic
+- [motion-generation/kimodo](./model-tasks/motion-generation/kimodo/) — Kimodo 모션 생성
 
 ### Agents
 
@@ -228,12 +424,12 @@ ReAct 루프와 도구 사용을 활용한 자율 에이전트.
 
 여러 컴포넌트를 조합한 end-to-end 파이프라인.
 
-- [analyze-disk-usage](./showcase/analyze-disk-usage/) — 디스크 사용량 수집 → GPT-4o 분석
-- [make-inspiring-quote-voice](./showcase/make-inspiring-quote-voice/) — 명언 생성 → 음성 변환
-- [find-person-scenes](./showcase/find-person-scenes/) — 얼굴 임베딩으로 비디오 내 인물 등장 장면 검색
-- [vibevoice-realtime-tts](./showcase/vibevoice-realtime-tts/) — Microsoft VibeVoice 기반 실시간 WebSocket TTS
-- [upscale-video](./showcase/upscale-video/) — 비디오를 프레임 단위 슈퍼레졸루션으로 업스케일 (오디오 보존)
-- [echo-server](./showcase/echo-server/) — 최소 HTTP 에코 서버
+- [analyze-disk-usage](./showcases/analyze-disk-usage/) — 디스크 사용량 수집 → GPT-4o 분석
+- [make-inspiring-quote-voice](./showcases/make-inspiring-quote-voice/) — 명언 생성 → 음성 변환
+- [find-person-scenes](./showcases/find-person-scenes/) — 얼굴 임베딩으로 비디오 내 인물 등장 장면 검색
+- [vibevoice-realtime-tts](./showcases/vibevoice-realtime-tts/) — Microsoft VibeVoice 기반 실시간 WebSocket TTS
+- [upscale-video](./showcases/upscale-video/) — 비디오를 프레임 단위 슈퍼레졸루션으로 업스케일 (오디오 보존)
+- [echo-server](./showcases/echo-server/) — 최소 HTTP 에코 서버
 
 ### Media Processing
 

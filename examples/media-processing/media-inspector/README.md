@@ -52,7 +52,7 @@ exiftool -ver
    }'
 
    # Compact summary — format/duration/size + primary streams
-   model-compose run summary --input '{
+   model-compose run summarize --input '{
      "media": "/path/to/input.mp4"
    }'
 
@@ -65,7 +65,7 @@ exiftool -ver
    **Using API:**
    ```bash
    curl -X POST http://localhost:8080/api/workflows/runs \
-     -F "workflow=summary" \
+     -F "workflow=summarize" \
      -F "media=@/path/to/input.mp4"
    ```
 

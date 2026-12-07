@@ -30,6 +30,7 @@ component:
     path: .venv/clef                             # relative to cwd; created on first run
   action:
     text: ${input.text as text}                  # the state (unstructured text) the model judges
+    image: ${input.image as image}               # optional image paired with the state; list of images when text is a list (same length)
     schema: ${input.schema as json}              # per-question map keyed by qid; each { type: noul|choice|score, instructions?, criteria? }
     return_probabilities: true                   # include per-candidate scores per question
     return_logits: false                         # include per-candidate raw logits per question

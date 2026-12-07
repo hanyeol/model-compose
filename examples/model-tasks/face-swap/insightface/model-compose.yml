@@ -19,9 +19,10 @@ component:
   task: face-swap
   driver: custom
   family: insightface
-  model:
-    provider: local
-    url: https://huggingface.co/ezioruan/inswapper_128.onnx/resolve/main/inswapper_128.onnx
+  # Default model (downloaded on first use); uncomment and edit to override.
+  # model:
+  #   provider: local
+  #   url: https://huggingface.co/ezioruan/inswapper_128.onnx/resolve/main/inswapper_128.onnx
   detector_model: buffalo_l
   max_concurrent_count: 1
   action:

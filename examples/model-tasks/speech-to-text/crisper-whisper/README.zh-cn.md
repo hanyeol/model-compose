@@ -43,7 +43,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/speech-to-text-crisper-whisper
+   cd examples/model-tasks/speech-to-text/crisper-whisper
    ```
 
 2. 无需额外的环境配置 - 模型和依赖项自动管理。

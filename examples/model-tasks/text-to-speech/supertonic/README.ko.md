@@ -32,7 +32,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-to-speech-generate-supertonic
+   cd examples/model-tasks/text-to-speech/supertonic
    ```
 
 2. 추가 환경 구성이 필요 없습니다.

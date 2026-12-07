@@ -1,0 +1,52 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Vocal Separation (Mel-Band RoFormer)
+  description: Extract the vocal stem from a music track using a Mel-Band RoFormer checkpoint.
+  jobs:
+    - id: separate
+      component: separator
+      input:
+        audio: ${input.audio as audio}
+      output: ${output.vocals as audio/wav}
+
+# Any Mel-Band RoFormer checkpoint whose architecture hyperparameters match the `params:` block will load;
+# mismatches fail with a state_dict shape error at startup.
+components:
+  - id: separator
+    type: model
+    task: music-source-separation
+    driver: custom
+    family: mel-band-roformer
+    model:
+      provider: huggingface
+      repository: KimberleyJensen/Mel-Band-Roformer-Vocal-Model
+      filename: MelBandRoformer.ckpt
+    stems: [ vocals ]
+    # Architecture hyperparameters must match the checkpoint's training config.
+    params:
+      dim: 384
+      depth: 12
+      stereo: true
+      num_stems: 1
+      time_transformer_depth: 1
+      freq_transformer_depth: 1
+      num_bands: 60
+      sample_rate: 44100
+      stft_n_fft: 2048
+      stft_hop_length: 441
+      stft_win_length: 2048
+      flash_attn: false   # set true if `flash-attn` is installed
+    max_concurrent_count: 1
+    action:
+      audio: ${input.audio as audio}
+      params:
+        # chunk_duration: 8.0   # seconds per inference window; default 8.0
+        # overlap: 0.25         # fraction of chunk overlap for the cross-fade stitch

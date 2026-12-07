@@ -117,7 +117,7 @@ components:
         min_duration: ${input.min_duration as string | 0.3s}
         level: ${input.level as number | 0.35}
 
-      - id: key
+      - id: detect-key
         metric: key
         audio: ${input.audio as file}
 

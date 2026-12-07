@@ -23,30 +23,25 @@ components:
     task: audio-source-separation
     driver: custom
     family: sam-audio
-    # Request access on HuggingFace first: https://huggingface.co/facebook/sam-audio-small
-    # The -large variant does not fit on a single 24 GB GPU; -small needs
-    # `precision: float16` on a 24 GB card and still leaves little headroom.
+    # Request access first: https://huggingface.co/facebook/sam-audio-small. The -large variant does not fit a single 24 GB GPU.
     model: facebook/sam-audio-small
-    device: cuda   # SAM-Audio requires a CUDA GPU in practice
-    precision: float16  # fp16 weights are required to fit SAM-Audio on a single 24 GB GPU
-    preload: true  # load at startup for warm-start; set false for lazy load
+    device: cuda
+    # fp16 is required to fit SAM-Audio on a single 24 GB GPU.
+    precision: float16
+    preload: true
     max_concurrent_count: 1
     runtime:
-      # SAM-Audio pins `huggingface_hub<2`, `transformers<5`, `torch<=2.11`
-      # against the current ecosystem; the deps conflict with the global
-      # site-packages on most hosts. Keep it isolated in its own venv.
+      # SAM-Audio pins `huggingface_hub<2`, `transformers<5`, `torch<=2.11`; isolate the worker.
       type: virtualenv
       driver: python
       path: .venv/sam-audio
       env:
-        # Expandable CUDA allocator noticeably reduces peak memory during
-        # separation; without it SAM-Audio OOMs on a 24 GB card.
+        # Without the expandable allocator SAM-Audio OOMs on a 24 GB card.
         PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
     action:
       audio: ${input.audio as audio}
       prompt: ${input.prompt}
       params:
-        # `predict_spans` + higher `reranking_candidates` improves quality at
-        # the cost of latency and VRAM. Keep both low for interactive use.
+        # Enabling `predict_spans` and raising `reranking_candidates` costs latency and VRAM.
         predict_spans: ${input.predict_spans | false}
         reranking_candidates: ${input.reranking_candidates | 1}

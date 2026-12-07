@@ -21,10 +21,7 @@ component:
   driver: vllm
   model: Qwen/Qwen2.5-0.5B-Instruct
   max_concurrent_count: 1
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/vllm
+  runtime: virtualenv
   options:
     max_model_len: 2048
     gpu_memory_utilization: 0.9

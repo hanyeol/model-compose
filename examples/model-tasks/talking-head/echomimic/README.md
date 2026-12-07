@@ -38,7 +38,7 @@ Unlike cloud talking-head services, running EchoMimic locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/talking-head-echomimic
+   cd examples/model-tasks/talking-head/echomimic
    ```
 
 2. No additional environment configuration required — the EchoMimic checkpoint bundle (`BadToBest/EchoMimic` for v1, `BadToBest/EchoMimicV2` for v2) is downloaded from Hugging Face and cached automatically on first run.

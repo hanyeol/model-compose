@@ -24,16 +24,11 @@ component:
   # The official fudan-generative-ai/hallo2 HF repo bundles every checkpoint
   # Hallo2 needs (SD 1.5 base, motion module, wav2vec, face analysis, audio
   # separator) under one snapshot.
-  model:
-    provider: huggingface
-    repository: fudan-generative-ai/hallo2
+  model: fudan-generative-ai/hallo2
   max_concurrent_count: 1
   # Hallo2 pulls in a large diffusers/transformers stack and hand-rolled
   # helpers; isolate it in its own venv so it can't disturb the controller.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/hallo2
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     audio: ${input.audio as audio}

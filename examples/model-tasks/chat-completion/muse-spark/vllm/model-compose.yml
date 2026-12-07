@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Chat Completion (vLLM)
+  description: Generate chat responses locally using Meta Muse Spark Open served by vLLM.
+  job:
+    input: ${input}
+    output:
+      generated: ${output}
+
+component:
+  type: model
+  task: chat-completion
+  driver: vllm
+  model: meta-models/Muse-Spark-Open-816B-A42B
+  max_concurrent_count: 1
+  runtime: virtualenv
+  options:
+    max_model_len: 2048
+    gpu_memory_utilization: 0.9
+  action:
+    messages:
+      - role: system
+        content: ${input.system_prompt}
+      - role: user
+        content: ${input.user_prompt}
+    max_output_length: 256
+    params:
+      temperature: 0.7
+      do_sample: true

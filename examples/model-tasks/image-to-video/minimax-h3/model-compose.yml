@@ -1,0 +1,73 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: MiniMax-H3 Image-to-Video
+  description: |
+    Animate a still image into a short clip with native stereo audio using the
+    MiniMax-H3 Omni-Transformer. Provide a first-frame image, optionally a
+    last-frame image for keyframe interpolation (fl2va), and a prompt
+    describing the motion.
+  job:
+    input: ${input}
+    output: ${output as video/mp4}
+
+component:
+  type: model
+  task: image-to-video
+  driver: custom
+  family: minimax-h3
+  device: cuda
+  # Defaults to `MiniMaxAI/MiniMax-H3`. Weights are large (~70 GB total
+  # across base transformer, Qwen3-VL text encoder, VAE, audio VAE).
+  # Override to point at a fork or local path.
+  # model:
+  #   provider: huggingface
+  #   repository: MiniMaxAI/MiniMax-H3
+  # Attention backend. `sol` (Sol-Attn sparse attention) is validated
+  # only on NVIDIA Blackwell SM120 (RTX 5090 / RTX PRO 6000); non-SM120
+  # hosts fall back to dense per call.
+  # backend: sol
+  # Offload submodules to CPU to fit on single-GPU hosts (Omni-Transformer
+  # alone is ~33B params).
+  cpu_offload: true
+  max_concurrent_count: 1
+  # Requires diffusers >= 0.36 for MiniMaxH3Transformer3DModel — the
+  # driver pins it in setup requirements; isolate the worker so it does
+  # not shadow the controller's install.
+  runtime: virtualenv
+  action:
+    image: ${input.image as image}
+    # When set, fl2va interpolates smoothly from `image` to
+    # `last_image`. Omit to animate from `image` with the prompt alone.
+    last_image: ${input.last_image as image}
+    prompt: ${input.prompt}
+    negative_prompt: ${input.negative_prompt}
+    # Default to input image dimensions when unset. Short-side 768 is
+    # the model's default; 2K generation needs the separate
+    # H3-Regenerate-2K stage, not wired up here.
+    width: ${input.width as integer}
+    height: ${input.height as integer}
+    # Model was trained at 24 fps; changing this re-encodes the mp4 but
+    # does not resample frames.
+    frame_rate: ${input.frame_rate as integer | 24}
+    seed: ${input.seed as integer}
+    params:
+      # 24 fps × 4-15 s window → 96..360 frames. Attention cost grows
+      # quadratically in sequence length.
+      num_frames: ${input.num_frames as integer | 124}
+      inference_steps: ${input.inference_steps as integer | 50}
+      guidance_scale: ${input.guidance_scale as number | 1.0}
+      # Only consulted when `backend: sol`. Values below are the
+      # defaults applied when omitted.
+      # sol_attn:
+      #   tau: 1.0            # routing threshold scale; higher skips more KV blocks
+      #   thresh_type: diag   # `diag` is faster, `exact` is more precise
+      #   dense_steps: 1      # last N denoising steps run fully dense
+      #   step_off: 0.0       # alternative to dense_steps: dense fraction at the tail

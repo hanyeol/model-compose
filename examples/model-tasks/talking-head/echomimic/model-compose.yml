@@ -26,16 +26,11 @@ component:
   # Set preset: v2 to switch to half-body EchoMimicV2 with the
   # BadToBest/EchoMimicV2 checkpoint bundle.
   preset: v1
-  model:
-    provider: huggingface
-    repository: BadToBest/EchoMimic
+  model: BadToBest/EchoMimic
   max_concurrent_count: 1
   # EchoMimic upstream lives under `src/` and expects to be imported that way.
   # The install step renames it in place, so isolate the model worker.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/echomimic
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     audio: ${input.audio as audio}

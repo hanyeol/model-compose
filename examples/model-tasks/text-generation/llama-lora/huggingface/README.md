@@ -31,7 +31,7 @@ Each adapter can be weighted independently, allowing fine-grained control over t
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-generation-lora
+   cd examples/model-tasks/text-generation/llama-lora
    ```
 
 2. Set up HuggingFace authentication for gated models:

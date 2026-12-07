@@ -44,7 +44,7 @@ Compared to cloud-hosted reconstruction services:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-3d-world-mirror
+   cd examples/model-tasks/image-to-3d/world-mirror
    ```
 
 2. Create `.env` from the sample and paste in a HuggingFace access token that can read `tencent/HY-World-2.0`:

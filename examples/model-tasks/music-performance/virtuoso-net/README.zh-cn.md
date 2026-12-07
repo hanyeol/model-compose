@@ -25,7 +25,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/music-performance-virtuoso-net
+   cd examples/model-tasks/music-performance/virtuoso-net
    ```
 
 2. 无需额外的环境配置 — 预训练检查点将在首次运行时从 HuggingFace Hub 自动下载。

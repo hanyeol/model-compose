@@ -26,7 +26,7 @@ workflow:
       3. Emit `{tracks, frame_count}` — each track carrying its segments
          in H:MM:SS.mmm timecode form.
   jobs:
-    - id: frames
+    - id: extract-frames
       component: frame-extractor
       input:
         video: ${input.video as video}
@@ -34,9 +34,9 @@ workflow:
 
     - id: track
       component: face-tracker
-      depends_on: [ frames ]
+      depends_on: [ extract-frames ]
       input:
-        frames: ${jobs.frames.output}
+        frames: ${jobs.extract-frames.output}
         frame_rate: ${input.sampled_frame_rate | 2.0}
         similarity_threshold: ${input.similarity_threshold | 0.4}
         min_frame_count: ${input.min_frame_count | 2}
@@ -65,9 +65,11 @@ components:
     driver: custom
     family: insightface
     max_concurrent_count: 1
-    model:
-      provider: local
-      path: ./models/antelopev2
+    # Default `antelopev2` pack (downloaded on first use); uncomment and
+    # edit `path` to use a pre-downloaded local copy instead.
+    # model:
+    #   provider: local
+    #   path: ./models/antelopev2
     action:
       frames: ${input.frames}
       frame_rate: ${input.frame_rate}

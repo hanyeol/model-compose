@@ -69,7 +69,7 @@ Without the matching `scheduler.options`, the pipeline's default `FlowMatchEuler
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-generation-qwen-image-pruna
+   cd examples/model-tasks/image-generation/qwen-image-pruna
    ```
 
 2. Accept the Qwen Research License at https://huggingface.co/Qwen/Qwen-Image-2.1, then create `.env` from the sample and paste in an access token that has access to it:

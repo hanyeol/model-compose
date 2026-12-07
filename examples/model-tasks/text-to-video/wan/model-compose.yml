@@ -1,0 +1,49 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Wan 2.2 Text-to-Video
+  description: |
+    Generate a short clip from a text prompt using Wan 2.2's T2V-A14B
+    text-to-video diffusion pipeline. The pipeline uses the T5 text encoder
+    and the Wan DiT backbone from the Wan-Video repository.
+  job:
+    input: ${input}
+    output: ${output as video/mp4}
+
+component:
+  type: model
+  task: text-to-video
+  driver: custom
+  family: wan
+  # Preset selects the Wan 2.2 T2V variant:
+  #   t2v-a14b (default) — Wan-AI/Wan2.2-T2V-A14B, 14B DiT, higher fidelity.
+  #   ti2v-5b            — Wan-AI/Wan2.2-TI2V-5B, 5B DiT, dual text + image conditioning.
+  preset: t2v-a14b
+  device: cuda
+  # Expect ~30-60 GB of weights for this family; point `model:` at the checkpoint matching the preset above.
+  model: Wan-AI/Wan2.2-T2V-A14B
+  # 24 GB recipe: enables `offload_model`, `t5_cpu`, and `convert_model_dtype` together in the Wan pipeline. Drop any of the three and a 24 GB board OOMs.
+  cpu_offload: true
+  max_concurrent_count: 1
+  # Wan 2.2 pins specific torch / flash-attn builds and pulls `wan` from GitHub; isolate the worker so those pins don't clash with the controller's environment.
+  runtime: virtualenv
+  action:
+    prompt: ${input.prompt}
+    negative_prompt: ${input.negative_prompt}
+    width: ${input.width as integer | 1280}
+    height: ${input.height as integer | 720}
+    frame_rate: ${input.frame_rate as integer | 24}
+    seed: ${input.seed as integer}
+    params:
+      # Wan 2.2 trains with 81-frame clips at 24 fps (~3.4 s). Longer windows grow DiT cost roughly linearly in frame count.
+      num_frames: ${input.num_frames as integer | 81}
+      inference_steps: ${input.inference_steps as integer | 50}
+      guidance_scale: ${input.guidance_scale as number | 5.0}
+      shift: ${input.shift as number | 5.0}

@@ -41,7 +41,7 @@ Unlike cloud face-swap services, running InsightFace locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/face-swap
+   cd examples/model-tasks/face-swap/insightface
    ```
 
 2. No additional environment configuration required — both the swapper model and the `buffalo_l` detector pack are downloaded and cached automatically on first run.

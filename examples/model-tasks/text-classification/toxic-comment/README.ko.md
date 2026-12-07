@@ -42,7 +42,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-classification
+   cd examples/model-tasks/text-classification/toxic-comment
    ```
 
 2. 추가 환경 구성 불필요 - 모델과 의존성은 자동으로 관리됩니다.

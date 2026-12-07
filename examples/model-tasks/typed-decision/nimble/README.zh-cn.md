@@ -45,7 +45,7 @@
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/typed-decision-nimble
+   cd examples/model-tasks/typed-decision/nimble
    ```
 
 2. 无需额外环境配置 —— 模型、适配器和依赖项均自动管理。

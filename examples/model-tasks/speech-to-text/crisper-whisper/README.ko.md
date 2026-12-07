@@ -43,7 +43,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/speech-to-text-crisper-whisper
+   cd examples/model-tasks/speech-to-text/crisper-whisper
    ```
 
 2. 추가 환경 구성 불필요 - 모델 및 종속성이 자동으로 관리됩니다.

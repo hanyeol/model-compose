@@ -29,7 +29,7 @@
 
 1. 进入本示例目录：
    ```bash
-   cd examples/showcase/upscale-video
+   cd examples/showcases/upscale-video
    ```
 
 2. 准备要放大的视频文件。建议使用短片 —— 逐帧超分辨率成本较高。

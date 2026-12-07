@@ -27,7 +27,7 @@ Ming-Image는 저장소 자체 모델 코드 파일(`modeling_bailingmm2.py`, `p
 
 1. 이 예제 디렉터리로 이동:
    ```bash
-   cd examples/model-tasks/image-generation-ming-image-layer
+   cd examples/model-tasks/image-generation/ming-image-layer
    ```
 2. (선택) 호출 시 `width` / `height`를 512×512로 낮추거나, `model-compose.yml`에서 `cpu_offload: true`로 설정하여 VRAM 사용량을 줄일 수 있습니다.
 

@@ -17,7 +17,6 @@
 
 - 已安装 model-compose 并在 PATH 中可用
 - 已安装 `llama-cpp-python`（请参阅下方安装说明）
-- 在 `./models/nomic-embed-text-v1.5.Q4_K_M.gguf` 路径下放置 GGUF 嵌入模型文件
 
 ### 安装 llama-cpp-python
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### 下载 GGUF 嵌入模型
-
-```bash
-mkdir -p models
-
-# 从 HuggingFace 下载 nomic-embed-text-v1.5 Q4_K_M
-curl -L -o models/nomic-embed-text-v1.5.Q4_K_M.gguf \
-  https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
-```
-
 ### 环境配置
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-embedding-llamacpp
+   cd examples/model-tasks/text-embedding/sbert-quantized/llamacpp
    ```
-
-2. 将 GGUF 嵌入模型文件放置在 `./models/` 目录下。
 
 ## 如何运行
 
@@ -118,12 +105,12 @@ component:
   task: text-embedding
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/nomic-embed-text-v1.5.Q4_K_M.gguf
-    format: gguf
+    provider: huggingface
+    repository: leliuga/all-MiniLM-L6-v2-GGUF
+    filename: all-MiniLM-L6-v2.Q4_K_M.gguf
   device: cuda        # macOS 上使用 "metal"
   n_gpu_layers: -1    # -1 = 卸载全部层
-  context_length: 2048
+  context_length: 512
   action:
     text: ${input.text}
     params:
@@ -155,7 +142,7 @@ component:
 
 ### 最低要求 (CPU)
 - **RAM**：1GB+（取决于模型大小和量化）
-- **磁盘空间**：模型文件大小（nomic-embed Q4_K_M ≈ 80MB）
+- **磁盘空间**：模型文件大小（all-MiniLM-L6-v2 Q4_K_M ≈ 21MB）
 - **CPU**：任何现代 x86_64 或 ARM64 处理器
 
 ### 推荐配置 (GPU)
@@ -166,7 +153,8 @@ component:
 
 | 模型 | 维度 | 大小 (Q4) | 用途 |
 |-----|--------|---------|------|
-| `nomic-ai/nomic-embed-text-v1.5-GGUF` | 768 | ~80MB | 通用 |
+| `leliuga/all-MiniLM-L6-v2-GGUF` | 384 | ~21MB | 轻量通用（默认） |
+| `nomic-ai/nomic-embed-text-v1.5-GGUF` | 768 | ~80MB | 高质量通用 |
 | `CompendiumLabs/bge-large-en-v1.5-gguf` | 1024 | ~300MB | 高质量英文 |
 | `CompendiumLabs/bge-m3-gguf` | 1024 | ~600MB | 多语言 |
 

@@ -52,7 +52,7 @@ exiftool -ver
    }'
 
    # 포맷/재생시간/크기 + 주요 스트림 요약
-   model-compose run summary --input '{
+   model-compose run summarize --input '{
      "media": "/path/to/input.mp4"
    }'
 
@@ -65,7 +65,7 @@ exiftool -ver
    **API 사용:**
    ```bash
    curl -X POST http://localhost:8080/api/workflows/runs \
-     -F "workflow=summary" \
+     -F "workflow=summarize" \
      -F "media=@/path/to/input.mp4"
    ```
 

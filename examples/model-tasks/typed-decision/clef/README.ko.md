@@ -46,7 +46,7 @@
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/typed-decision-clef
+   cd examples/model-tasks/typed-decision/clef
    ```
 
 2. 별도 환경 설정 불필요 — Clef 체크포인트와 의존성이 자동으로 관리됩니다.

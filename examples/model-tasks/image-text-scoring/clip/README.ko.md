@@ -34,7 +34,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-text-scoring
+   cd examples/model-tasks/image-text-scoring/clip
    ```
 
 2. 추가 환경 설정 불필요 — 모델은 최초 실행 시 자동 다운로드되어 캐시됩니다.

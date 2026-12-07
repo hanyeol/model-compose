@@ -1,6 +1,6 @@
 # Model 3D Loader (Native) 예제
 
-이 예제는 trimesh를 사용해 3D 모델 파일(GLB, OBJ, PLY, STL, GLTF, DAE, 3MF, OFF 등)을 파이프라인에 `Model3DStreamResource`로 로드합니다.
+이 예제는 trimesh를 사용해 3D 모델 파일(GLB, OBJ, PLY, STL, GLTF, DAE, 3MF, OFF, STEP 등)을 파이프라인에 `Model3DStreamResource`로 로드합니다.
 
 ## 개요
 
@@ -17,13 +17,12 @@
 ### 필수 요구사항
 
 - model-compose가 설치되어 PATH에서 사용 가능.
-- `trimesh`를 설치할 수 있는 Python 환경 (첫 실행 시 자동 설치).
+- `trimesh`와 `cascadio`를 설치할 수 있는 Python 환경 (첫 실행 시 둘 다 자동 설치, `cascadio`가 STEP 테셀레이션을 담당).
 - GPU 불필요.
 
-### Native vs Blender 선택
+### 드라이버
 
-- **Native (이 예제)**: trimesh가 일반적인 교환 포맷을 깔끔히 처리합니다. 외부 소프트웨어 불필요. 포맷 지원 범위는 trimesh가 결정합니다 (GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF 외 소수).
-- **Blender** (참고: `../model-3d-loader-blender/`): `.blend` 씬을 열고 내보내기 전에 모디파이어를 적용합니다. 입력이 Blender 프로젝트 파일이거나, 더 큰 씬에서 특정 오브젝트/컬렉션을 선택해야 할 때 필요합니다.
+네이티브 드라이버는 trimesh를 사용하며 일반적인 교환 포맷을 깔끔히 처리합니다 — 외부 소프트웨어 불필요. 포맷 지원 범위는 trimesh가 결정합니다 (GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF 외 소수). STEP CAD 파일(`.step`/`.stp`)도 번들된 `cascadio` 의존성을 통해 로드 시 메쉬로 테셀레이션됩니다.
 
 ## 실행 방법
 
@@ -75,7 +74,8 @@
 ## 참고
 
 - **GLB 기본값**: 텍스처가 임베드된 단일 바이너리를 생성합니다. 단일 파일을 기대하는 다운스트림에 가장 쉬운 포맷입니다.
-- **trimesh의 `.fbx` 내보내기는 제한적**: FBX는 독점 포맷이며 trimesh의 라이터는 지오메트리만 다룹니다. 아마튜어나 복잡한 재질이 있는 씬은 Blender 드라이버를 사용하세요.
-- **애니메이션 미지원**: trimesh는 지오메트리 중심입니다. 입력의 애니메이션 데이터(키프레임, 아마튜어)는 버려집니다. 애니메이션 데이터를 보존해야 한다면 Blender 드라이버에 `include_animations: true`를 설정하세요.
+- **trimesh의 `.fbx` 내보내기는 제한적**: FBX는 독점 포맷이며 trimesh의 라이터는 지오메트리만 다룹니다. 아마튜어나 복잡한 재질은 라운드트립되지 않습니다.
+- **STEP은 입력 전용**: cascadio는 `.step`/`.stp` 읽기만 지원하며 쓰기는 불가합니다. STEP을 입력으로 쓸 때는 폴리곤 출력 포맷(GLB/GLTF/OBJ/PLY/STL)을 선택하세요.
+- **애니메이션 미지원**: trimesh는 지오메트리 중심입니다. 입력의 애니메이션 데이터(키프레임, 아마튜어)는 버려집니다.
 - **지원되지 않는 출력 포맷에서의 오류**: trimesh가 로드된 메쉬 타입에서 요청 포맷으로 내보낼 수 없으면 `ValueError`를 던집니다 (예: 다중 지오메트리 씬에서의 STL). 드라이버는 명확한 오류 메시지로 표면화합니다.
 - **체이닝 예시**: `model-3d-loader` → `model-3d-converter` (포맷 변환) → `model-3d-renderer` (이미지 프리뷰)는 사용자가 올린 3D 자산을 미리볼 때 흔한 파이프라인입니다.

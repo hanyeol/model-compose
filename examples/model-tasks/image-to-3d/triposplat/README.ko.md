@@ -39,7 +39,7 @@ TripoSplat 코드와 가중치는 **MIT License**로 공개되어 있어 추가 
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-to-3d-triposplat
+   cd examples/model-tasks/image-to-3d/triposplat
    ```
 
 2. (선택) HuggingFace 요청 수 제한에 걸리면 `HF_TOKEN`을 설정하세요:

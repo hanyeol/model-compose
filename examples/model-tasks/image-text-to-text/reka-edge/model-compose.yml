@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Image + Text to Text (Reka Edge)
+  description: Ask Reka's edge-optimized VLM to describe or answer questions about an image with a custom prompt.
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-text-to-text
+  driver: huggingface
+  # The HuggingFace architecture enum does not have a dedicated entry for
+  # reka-edge; 'auto' routes the repository through AutoModelForImageTextToText.
+  architecture: auto
+  # Reka's edge VLM ships custom modeling code under its auto_map; trust_remote_code
+  # is required to construct the vision-language pipeline.
+  model:
+    provider: huggingface
+    repository: RekaAI/reka-edge-2603
+    trust_remote_code: true
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    prompt: ${input.prompt as text}
+    max_output_length: 512
+    params:
+      do_sample: false

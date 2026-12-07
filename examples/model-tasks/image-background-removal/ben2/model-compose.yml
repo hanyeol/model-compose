@@ -1,0 +1,33 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Remove Background with BEN2
+  description: Remove image backgrounds locally with the BEN2 ONNX model.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# BEN2 (Background Erase Network 2) is an ONNX-exported matting model. The
+# published onnx-community export uses fp16 weights with a fixed 1024x1024
+# input; the driver picks the input dtype up from the graph so an fp32 export
+# can be swapped in without changes.
+component:
+  type: model
+  task: image-background-removal
+  driver: custom
+  family: ben2
+  model:
+    provider: huggingface
+    repository: onnx-community/BEN2-ONNX
+    filename: onnx/model_fp16.onnx
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    format: ${input.format as select/cutout,mask | cutout}

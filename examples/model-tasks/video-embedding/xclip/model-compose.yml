@@ -29,7 +29,7 @@ workflow:
       3. Emit that vector as a JSON array — ready to insert into a vector
          store or dot-product against text embeddings from the same X-CLIP.
   jobs:
-    - id: frames
+    - id: extract-frames
       component: frame-extractor
       input:
         video: ${input.video as video}
@@ -38,9 +38,9 @@ workflow:
 
     - id: embed
       component: video-embedder
-      depends_on: [ frames ]
+      depends_on: [ extract-frames ]
       input:
-        frames: ${jobs.frames.output}
+        frames: ${jobs.extract-frames.output}
       output: ${output}
   output:
     embedding: ${jobs.embed.output as json}

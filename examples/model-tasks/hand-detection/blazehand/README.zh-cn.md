@@ -43,7 +43,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/hand-detection
+   cd examples/model-tasks/hand-detection/blazehand
    ```
 
 2. 无需额外环境配置 — 模型和依赖会自动管理。

@@ -46,7 +46,7 @@
 
 1. 导航到本示例目录：
    ```bash
-   cd examples/model-tasks/typed-decision-kev
+   cd examples/model-tasks/typed-decision/kev
    ```
 
 2. 无需额外的环境配置 — Kev 检查点、基础模型和依赖项自动管理。

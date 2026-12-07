@@ -1,0 +1,31 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Image Embedding (CLIP)
+  description: Generate an L2-normalized image embedding using OpenAI's CLIP ViT-B/32.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: image-embedding
+  driver: huggingface
+  architecture: clip
+  model: openai/clip-vit-base-patch32
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # CLIP ships a built-in projection head; `pooling` is ignored but kept at
+    # `cls` for consistency with other architectures.
+    params:
+      pooling: cls
+      normalize: true

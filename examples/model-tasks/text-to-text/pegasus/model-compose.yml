@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# google/pegasus-xsum is PEGASUS fine-tuned on the XSum dataset, which trains
+# the model to produce extreme single-sentence abstractive summaries of news
+# articles. For longer or more extractive summaries, consider the sibling
+# summarization example (facebook/bart-large-cnn).
+
+workflow:
+  title: Summarize Text (PEGASUS)
+  description: Produce a one-sentence abstractive summary of a news-style article with PEGASUS-XSum.
+  job:
+    input: ${input}
+    output:
+      summary: ${output}
+
+component:
+  type: model
+  task: text-to-text
+  driver: huggingface
+  architecture: pegasus
+  model: google/pegasus-xsum
+  max_concurrent_count: 1
+  action:
+    text: ${input.text as text}
+    max_input_length: 512
+    max_output_length: 64
+    params:
+      do_sample: false
+      num_beams: 8
+      length_penalty: 0.8

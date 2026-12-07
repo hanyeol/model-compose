@@ -1,0 +1,44 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# openvpi/GAME is a general-purpose monophonic transcription model for sung
+# vocals. Weights are shipped as named bundles — "small", "medium", "large" —
+# which the driver downloads from the GAME v1.0.3 GitHub release on first
+# run and extracts into the model cache. The default bundle is "medium".
+
+workflow:
+  title: Vocal Transcription (GAME)
+  description: Transcribe sung vocals into note events and a MIDI file with the openvpi GAME model.
+  job:
+    input: ${input}
+    output:
+      midi:     ${output.midi as file}
+      notes:    ${output.notes as json}
+      duration: ${output.duration as number}
+
+component:
+  type: model
+  task: music-transcription
+  driver: custom
+  family: game
+  model: medium   # "small" (fastest), "medium" (default, best balance), or "large" (highest quality)
+  device: auto    # GAME runs on ONNX Runtime; "auto" selects CUDA/MPS when available, otherwise CPU
+  max_concurrent_count: 1
+  action:
+    audio: ${input.audio as audio}
+    language: ${input.language}   # optional: e.g. "en", "ja", "zh" — omit for the model's universal setting
+    return_midi:     ${input.return_midi as boolean | true}
+    return_notes:    ${input.return_notes as boolean | true}
+    return_metadata: ${input.return_metadata as boolean | true}
+    params:
+      # Each param is optional; omit to fall back to the upstream default.
+      # seg_threshold: 0.2
+      # seg_radius:    2
+      # est_threshold: 0.2
+      # d3pm_steps:    5

@@ -41,7 +41,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/face-swap
+   cd examples/model-tasks/face-swap/insightface
    ```
 
 2. 추가 환경 구성 불필요 — 스왑퍼 모델과 `buffalo_l` 감지기 팩 모두 첫 실행 시 자동으로 다운로드 및 캐시됩니다.

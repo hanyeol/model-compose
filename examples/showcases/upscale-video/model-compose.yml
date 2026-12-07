@@ -48,7 +48,6 @@ workflow:
     video: ${jobs.encode-video.output as video}
 
 components:
-  # ---- Split audio track out (mp3 by default; copy would require matching container) ----
   - id: audio-extractor
     type: audio-extractor
     driver: ffmpeg
@@ -56,7 +55,6 @@ components:
       source: ${input.source}
       format: mp3
 
-  # ---- Extract every frame at native fps ----
   - id: frame-extractor
     type: video-frame-extractor
     driver: ffmpeg
@@ -65,7 +63,6 @@ components:
       frame_interval: ${input.frame_interval}
       streaming: false
 
-  # ---- Per-frame super-resolution (Real-ESRGAN 4x) ----
   - id: upscaler
     type: model
     task: image-upscaling
@@ -83,7 +80,6 @@ components:
       tile_pad_size: 24
       tile_batch_size: 4
 
-  # ---- Reassemble upscaled frames + original audio into a video ----
   - id: encoder
     type: video-encoder
     driver: ffmpeg

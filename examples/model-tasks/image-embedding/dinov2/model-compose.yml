@@ -1,0 +1,31 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Image Embedding (DINOv2)
+  description: Generate a self-supervised image embedding using Meta's DINOv2 ViT-B/14.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: image-embedding
+  driver: huggingface
+  architecture: dinov2
+  model: facebook/dinov2-base
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # DINOv2 has no built-in projection head; the CLS token is a strong global
+    # descriptor, and mean/max pooling over patches work well for dense tasks.
+    params:
+      pooling: cls
+      normalize: true

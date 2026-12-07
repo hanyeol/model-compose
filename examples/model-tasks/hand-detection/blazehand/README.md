@@ -43,7 +43,7 @@ Unlike cloud-based vision APIs, running MediaPipe Hand Landmarker locally provid
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/hand-detection
+   cd examples/model-tasks/hand-detection/blazehand
    ```
 
 2. No additional environment configuration required — the model and dependencies are managed automatically.

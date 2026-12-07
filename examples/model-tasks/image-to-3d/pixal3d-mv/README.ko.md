@@ -59,7 +59,7 @@ transform_matrix:
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-to-3d-pixal3d-mv
+   cd examples/model-tasks/image-to-3d/pixal3d-mv
    ```
 
 2. https://huggingface.co/briaai/RMBG-2.0 에서 `briaai/RMBG-2.0`의 라이선스를 수락하고, `.env.sample`을 복사해 토큰을 입력하세요:

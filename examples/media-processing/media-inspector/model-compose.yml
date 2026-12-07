@@ -16,7 +16,7 @@ workflows:
       action: inspect-full
       output: ${output}
 
-  - id: summary
+  - id: summarize
     title: Summarize AV
     description: Return a compact summary of the primary video/audio streams
     job:

@@ -52,7 +52,7 @@ ln -s /path/to/transnetv2-weights ./models/transnetv2-weights
 
 이 예제 디렉토리로 이동:
 ```bash
-cd examples/model-tasks/shot-boundary-detection
+cd examples/model-tasks/shot-boundary-detection/transnetv2
 ```
 
 ## 실행 방법

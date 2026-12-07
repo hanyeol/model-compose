@@ -21,22 +21,22 @@
 - `git`이 설치되어 PATH에서 사용 가능 (첫 실행 시 Light-ASD 상위 소스 클론에 사용)
 - 소형 torch 모델 실행을 위한 충분한 시스템 리소스 (권장: 4GB+ RAM)
 - `torch`, `torchaudio`, `python_speech_features`, `insightface`, `opencv-python`, `onnxruntime`이 있는 Python 환경 (첫 실행 시 자동 설치)
-- `./models/antelopev2`에 배치된 `antelopev2` 모델 팩 (face-tracking이 사용하며, 다운로드 레이아웃은 face-tracking 예제를 참고)
 
 ### 모델 설정
 
 - Light-ASD 체크포인트는 첫 실행 시 상위 GitHub 저장소에서 자동으로 가져와 `~/.cache/mindor/models/light_asd/`에 캐시됩니다.
 - Light-ASD 상위 소스는 임시 캐시(git 리비전으로 키됨)에 클론되어 첫 실행 시 실행 중인 `mindor` 패키지 옆에 `lightasd` 패키지로 설치됩니다. 이후 실행은 설치된 사본을 재사용합니다.
-- `antelopev2` 얼굴 추적 팩은 **자동 다운로드되지 않습니다** — `./models/antelopev2` 아래에 배치하는 방법은 face-tracking 예제 README를 참고하세요.
+- `antelopev2` 얼굴 추적 팩도 첫 실행 시 자동 다운로드되어 `~/.cache/mindor/models/insightface/antelopev2/`에 캐시됩니다.
 
 ### 환경 구성
 
-1. 이 예제 디렉토리로 이동:
-   ```bash
-   cd examples/model-tasks/active-speaker-detection
-   ```
+이 예제 디렉토리로 이동:
 
-2. face-tracking 예제와 동일한 레이아웃으로 `antelopev2` 팩을 `./models/antelopev2` 아래에 배치하세요.
+```bash
+cd examples/model-tasks/active-speaker-detection/light-asd
+```
+
+추가 환경 설정은 필요하지 않습니다 — 모든 모델이 첫 실행 시 자동으로 준비됩니다.
 
 ## 실행 방법
 
@@ -77,7 +77,7 @@
 ### Face Tracking 모델 컴포넌트
 - **Type**: `face-tracking` 작업을 가진 Model 컴포넌트
 - **Family**: `insightface`
-- **Model**: 로컬 `./models/antelopev2` 팩
+- **Model**: `antelopev2` 팩 (첫 실행 시 자동 다운로드)
 - **이 워크플로우에서의 역할**: speaker detector가 소비할 프레임별 `detections` 리스트 생산. 하위 단계에서는 프레임 레벨 바운딩 박스만 필요하므로 `return_tracks`는 비활성화하고 `return_detections`를 활성화.
 
 ### Active-Speaker Detection 모델 컴포넌트

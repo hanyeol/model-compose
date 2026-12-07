@@ -11,20 +11,20 @@ workflow:
   title: Inspire with Voice
   description: Generate a motivational quote using GPT-4o and bring it to life by converting it into natural speech with ElevenLabs TTS.
   jobs:
-    - id: job-quote
+    - id: write-quote
       component: write-inspiring-quote
       input: ${input}
       output: ${output}
 
-    - id: job-voice
+    - id: synthesize-voice
       component: text-to-speech
       input:
-        text: ${jobs.job-quote.output.quote}
+        text: ${jobs.write-quote.output.quote}
         voice_id: ${input.voice_id | JBFqnCBsd6RMkjVDRZzb}
       output:
-        quote: ${jobs.job-quote.output.quote as text}
+        quote: ${jobs.write-quote.output.quote as text}
         audio: ${output as audio/mp3;base64}
-      depends_on: [ job-quote ]
+      depends_on: [ write-quote ]
 
 components:
   - id: write-inspiring-quote

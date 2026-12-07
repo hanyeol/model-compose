@@ -42,7 +42,7 @@ Unlike cloud-based translation APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/translation
+   cd examples/model-tasks/text-to-text/m2m100
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

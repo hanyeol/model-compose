@@ -8,8 +8,7 @@ controller:
     port: 8081
 
 workflows:
-  # ---------------- Main workflow: mosaic NSFW regions in a video ----------------
-  - id: nsfw-mosaic
+  - id: mosaic-nsfw
     default: true
     title: NSFW Mosaic
     description: |
@@ -28,25 +27,19 @@ workflows:
       mosaicked and handed directly to ffmpeg's encoder without
       materialising the full frame set.
     jobs:
-      # 1. Fan the raw upload stream out to two independent consumers.
-      #    The upload is a single-use stream, so it can only be drained
-      #    by one downstream job — fan-out tees it into two branches
-      #    that the audio extractor and the frame extractor consume in
-      #    parallel, without landing the video on disk.
+      # The upload is a single-use stream; fan-out tees it so the audio
+      # and frame extractors can both consume it without staging to disk.
       - id: fanout-video
         type: fan-out
         input: ${input.video as video}
         output: [ for-audio, for-frames ]
 
-      # 2. Split the audio track out of the video (preserved unchanged).
       - id: extract-audio
         component: audio-extractor
         input:
           source: ${jobs.fanout-video.output.for-audio}
         depends_on: [ fanout-video ]
 
-      # 3. Stream frames out of the video. `streaming: true` emits frames
-      #    as ffmpeg decodes them, without buffering the whole video.
       - id: extract-frames
         component: frame-extractor
         input:
@@ -54,18 +47,9 @@ workflows:
           frame_interval: 1
         depends_on: [ fanout-video ]
 
-      # 4. Object-tracking runs on the frame stream and re-emits a chunk
-      #    stream. We disable tracks/metadata and enable detection chunks
-      #    (with the source image) so the downstream stream contains only
-      #    `{type: "detection", number, timestamp, objects: [{track_id,
-      #    label, bounding_box}], image}` — exactly the shape the mosaic
-      #    step needs.
-      #
-      #    Detection chunk emission is delayed by `merge_gap` seconds so
-      #    the tracker can interpolate short gaps: if the detector misses
-      #    the box on a frame between two hits, the interpolated box is
-      #    added to the missing frame's `objects` list, so redaction
-      #    covers those otherwise-uncovered frames too.
+      # `merge_gap` delays detection emission so the tracker can interpolate
+      # short gaps — a brief miss between two hits still gets a box, so
+      # redaction doesn't flicker.
       - id: track-regions
         component: nsfw-tracker
         input:
@@ -76,13 +60,8 @@ workflows:
           merge_gap: ${input.merge_gap as number | 0.5}
         depends_on: [ extract-frames ]
 
-      # 5. For each per-frame detection chunk, fold every detected region
-      #    onto the source image with an inline `accumulate` job — each
-      #    iteration takes the running image (`${accumulator}`) and returns
-      #    the same image with one more region redacted. If a frame has no
-      #    detections the accumulator falls through unchanged. Because the
-      #    outer for-each input is a stream the output is also a stream, so
-      #    mosaicked frames flow lazily into the encoder below.
+      # Fold every detected region onto the source image with an inline
+      # `accumulate` — each iteration redacts one more box on the running image.
       - id: mosaic-frames
         type: for-each
         input: ${jobs.track-regions.output}
@@ -105,18 +84,11 @@ workflows:
               blur_radius: ${input.blur_radius as number | 8.0}
               corner_scale: ${input.corner_scale as number | 0.3}
 
-      # 6. Reassemble the mosaicked frame stream + the original audio into mp4.
-      #    The encoder pulls frames from the stream as ffmpeg is ready for
-      #    them, so no full-video buffering happens at this stage either.
       - id: encode-video
         component: encoder
         input:
-          # The for-each above emits a stream where each chunk is a single
-          # PIL image. The encoder expects an image-array input (one array
-          # per video), so wrap the stream with `+` — the renderer treats
-          # `+` as "flatten these chunks into one continuous image array
-          # stream" so ffmpeg pulls frames one by one without materialising
-          # the full list.
+          # `+` flattens the per-frame image chunks into one continuous
+          # image stream so ffmpeg pulls frames lazily.
           frames:
             "+": ${jobs.mosaic-frames.output}
           frame_rate: ${input.frame_rate as number | 30}
@@ -127,7 +99,6 @@ workflows:
       video: ${jobs.encode-video.output as video}
 
 components:
-  # ---- Split audio track out (mp3 by default) ----
   - id: audio-extractor
     type: audio-extractor
     driver: ffmpeg
@@ -135,11 +106,9 @@ components:
       source: ${input.source}
       format: mp3
 
-  # ---- Stream every frame at native fps ----
-  # `output: ${result[].image}` projects the extractor's default
-  # `{image, timestamp}` chunk stream down to just the PIL images —
-  # object-tracking's `frames` input expects an image stream, not a dict
-  # stream.
+  # `output: ${result[].image}` projects the extractor's `{image, timestamp}`
+  # chunk stream down to just the PIL images — the tracker's `frames` input
+  # expects an image stream, not a dict stream.
   - id: frame-extractor
     type: video-frame-extractor
     driver: ffmpeg
@@ -149,34 +118,10 @@ components:
       streaming: true
       output: ${result[].image}
 
-  # ---- NSFW tracker (Ultralytics YOLO + built-in tracker) ----
-  # Point `model.path` at your NSFW-trained YOLO weights. One commonly
-  # used set is the NudeNet-derived YOLO model; see README.md for a
-  # link. Each detection chunk carries the standard object-tracking
-  # payload: `{number, timestamp, image, objects: [{track_id, label,
-  # label_id, bounding_box: {x, y, width, height}, score}]}` — the
-  # `bounding_box` shape `mosaic` consumes below.
-  #
-  # Why tracking (and not a bare detector):
-  #   - Streaming detection chunks already bundle the source image with
-  #     each frame's boxes, so the mosaic step needs one for-each, not
-  #     a detect+accumulate pipeline per frame.
-  #   - The tracker interpolates short detection gaps (see `merge_gap`
-  #     above): a region briefly lost between two hits still gets a
-  #     bounding box on the missed frames, so redaction doesn't flicker.
-  #   - `min_frame_count` is *not* applied to detection chunks (only to
-  #     confirmed tracks in the non-streaming result), so 1-frame
-  #     detections still reach the mosaic step — the correct trade-off
-  #     for redaction, where false positives are safer than misses.
-  #
-  # `labels` restricts detection to the named NSFW classes so covered
-  # or non-anatomical classes are dropped before they reach the mosaic
-  # step. Class names depend on the model — check the weights' labels
-  # list; unknown names raise a clear error at load time.
-  #
-  # Serialise through a single tracker instance so GPU memory stays
-  # bounded — the outer for-each still fans out CPU-side work (mosaic)
-  # across frames.
+  # Point `model.path` at your NSFW-trained YOLO weights (see README.md).
+  # `labels` restricts detection to the listed classes; class names depend
+  # on the model — unknown names raise at load time. `max_concurrent_count: 1`
+  # serialises through a single tracker instance so GPU memory stays bounded.
   - id: nsfw-tracker
     type: model
     task: object-tracking
@@ -206,10 +151,8 @@ components:
         merge_gap: ${input.merge_gap}
         tracker: bytetrack
 
-  # ---- Mosaic a single bounding box in one call ----
-  # Called once per detected region by the inline `accumulate` job.
-  # `${input.image}` is the running accumulator — the frame with all
-  # previously-processed regions already redacted.
+  # Called once per detected region by the inline `accumulate` above;
+  # `${input.image}` is the running accumulator.
   - id: mosaic
     type: image-processor
     driver: native
@@ -225,7 +168,6 @@ components:
       blur_radius: ${input.blur_radius}
       corner_scale: ${input.corner_scale}
 
-  # ---- Reassemble mosaicked frames + original audio into an mp4 ----
   - id: encoder
     type: video-encoder
     driver: ffmpeg

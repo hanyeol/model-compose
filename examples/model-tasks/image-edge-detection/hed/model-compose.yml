@@ -68,9 +68,7 @@ components:
     driver: custom
     family: lineart
     variant: realistic   # or 'coarse' to load sk_model2.pth
-    model:
-      provider: huggingface
-      repository: lllyasviel/Annotators
+    model: lllyasviel/Annotators
     max_concurrent_count: 1
     action:
       image: ${input.image as image}

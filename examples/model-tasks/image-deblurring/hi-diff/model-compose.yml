@@ -1,0 +1,50 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Deblur Photo with HI-Diff
+  description: Reduce camera shake and motion blur with the HI-Diff diffusion restorer.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# HI-Diff (NeurIPS 2023, Apache-2.0) is a latent-diffusion restorer that
+# conditions a small Restormer backbone on a learned prior. Each variant
+# ships three .pth files (net_g, net_le_dm, net_d); the bundled Google Drive
+# archive is extracted into `path` on first run. Switch `variant` between
+# RealBlur_J, RealBlur_R and GoPro — the archive URL changes per variant.
+component:
+  type: model
+  task: image-deblurring
+  driver: custom
+  family: hi-diff
+  variant: RealBlur_J
+  model:
+    provider: local
+    path: ./models/HI_Diff_RealBlur_J
+    #url: https://drive.usercontent.google.com/download?id=1zdAOurzjAONRmLuPmSi0nppyqT2ORIRg&export=download&confirm=t
+    #bundled: true
+  max_concurrent_count: 1
+  runtime:
+    type: virtualenv
+    path: .venv/hi-diff
+    remote:
+      type: ssh
+      host: 192.168.0.235
+      user: astaria
+      key: ~/.ssh/brain-wave-key.pem
+      working_dir: ~/Projects/model-compose/examples
+  action:
+    image: ${input.image as image}
+    params:
+      tile_size: ${input.tile_size as integer | 768}
+      tile_overlap: ${input.tile_overlap as integer | 96}
+      blend: ${input.blend as select/linear,cosine,gaussian,average | linear}
+      augmented_inference: ${input.augmented_inference as boolean | false}
+      seed: ${input.seed as integer | 100}

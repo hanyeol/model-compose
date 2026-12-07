@@ -40,7 +40,7 @@ Hi3D는 생성 모델이 아니라 리파이너입니다. 임의의 image-to-3d 
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-to-3d-hi3d
+   cd examples/model-tasks/image-to-3d/hi3d
    ```
 
 2. (선택) HuggingFace 계정이 요청 수 제한에 걸린다면 `HF_TOKEN`을 설정하세요:

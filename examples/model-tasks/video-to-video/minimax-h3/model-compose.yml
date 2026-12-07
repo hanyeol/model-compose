@@ -1,0 +1,75 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: MiniMax-H3 Video-to-Video (ref2va)
+  description: |
+    Compose a short clip with native stereo audio from a text prompt plus
+    reference images, reference audio, and an optional driving video using
+    the MiniMax-H3 Omni-Transformer's ref2va workflow. The prompt references
+    each attachment via `<Picture N>`, `<Audio N>`, and `<Video N>` labels in
+    the order they are listed.
+  job:
+    input: ${input}
+    output: ${output as video/mp4}
+
+component:
+  type: model
+  task: video-to-video
+  driver: custom
+  family: minimax-h3
+  device: cuda
+  # Defaults to `MiniMaxAI/MiniMax-H3`. Override to point at a fork or
+  # local path.
+  # model:
+  #   provider: huggingface
+  #   repository: MiniMaxAI/MiniMax-H3
+  # Attention backend. `sol` (Sol-Attn sparse attention) is validated
+  # only on NVIDIA Blackwell SM120 (RTX 5090 / RTX PRO 6000); non-SM120
+  # hosts fall back to dense per call.
+  # backend: sol
+  # Offload submodules to CPU to fit on single-GPU hosts (Omni-Transformer
+  # alone is ~33B params).
+  cpu_offload: true
+  max_concurrent_count: 1
+  # Requires diffusers >= 0.36 for MiniMaxH3Transformer3DModel — the
+  # driver pins it in setup requirements; isolate the worker so it does
+  # not shadow the controller's install.
+  runtime: virtualenv
+  action:
+    # `video` and `frames` are mutually exclusive; ref2va also accepts
+    # prompt + references with no video. Upstream caps: up to 3 videos,
+    # 9 reference images, 3 reference audio clips.
+    video: ${input.video as video}
+    reference_image: ${input.reference_image as image}
+    reference_audio: ${input.reference_audio as audio}
+    prompt: ${input.prompt}
+    negative_prompt: ${input.negative_prompt}
+    # Default to driving video dimensions when a driving clip is
+    # supplied. Short-side 768 is the model's default.
+    width: ${input.width as integer}
+    height: ${input.height as integer}
+    # Model was trained at 24 fps; changing this re-encodes the mp4 but
+    # does not resample frames.
+    frame_rate: ${input.frame_rate as integer | 24}
+    seed: ${input.seed as integer}
+    params:
+      # ref2va snaps up to the nearest 17n+5 the VAE can decode and
+      # clamps into 124..345 (5..15 s at 24 fps). Attention cost grows
+      # quadratically in sequence length.
+      num_frames: ${input.num_frames as integer | 124}
+      inference_steps: ${input.inference_steps as integer | 50}
+      guidance_scale: ${input.guidance_scale as number | 1.0}
+      # Only consulted when `backend: sol`. Values below are the
+      # defaults applied when omitted.
+      # sol_attn:
+      #   tau: 1.0            # routing threshold scale; higher skips more KV blocks
+      #   thresh_type: diag   # `diag` is faster, `exact` is more precise
+      #   dense_steps: 1      # last N denoising steps run fully dense
+      #   step_off: 0.0       # alternative to dense_steps: dense fraction at the tail

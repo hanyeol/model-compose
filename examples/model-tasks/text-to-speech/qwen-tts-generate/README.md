@@ -24,7 +24,7 @@ This workflow provides local text-to-speech generation that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-to-speech-generate
+   cd examples/model-tasks/text-to-speech/qwen-tts-generate
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

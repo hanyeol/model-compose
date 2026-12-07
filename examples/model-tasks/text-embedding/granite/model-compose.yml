@@ -1,0 +1,25 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Text Embedding
+  description: Generate a text embedding vector using an IBM Granite Embedding model.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: text-embedding
+  driver: huggingface
+  model: ibm-granite/granite-embedding-english-r2
+  max_concurrent_count: 1
+  action:
+    text: ${input.text}

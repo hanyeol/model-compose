@@ -29,7 +29,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/motion-generation-kimodo
+   cd examples/model-tasks/motion-generation/kimodo
    ```
 
 2. 추가 환경 구성은 필요하지 않습니다 — Kimodo와 PyTorch 종속성은 첫 실행 시 자동 설치됩니다.

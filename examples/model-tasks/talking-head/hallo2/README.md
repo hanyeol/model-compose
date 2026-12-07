@@ -38,7 +38,7 @@ Unlike cloud talking-head services, running Hallo2 locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/talking-head-hallo2
+   cd examples/model-tasks/talking-head/hallo2
    ```
 
 2. No additional environment configuration required — the Hallo2 checkpoint bundle (`fudan-generative-ai/hallo2`) is downloaded from Hugging Face and cached automatically on first run.

@@ -25,7 +25,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/music-performance-virtuoso-net
+   cd examples/model-tasks/music-performance/virtuoso-net
    ```
 
 2. 추가 환경 구성이 필요 없습니다 — 사전학습 체크포인트는 첫 실행 시 HuggingFace Hub에서 자동으로 다운로드됩니다.

@@ -8,7 +8,6 @@ controller:
     port: 8081
 
 workflows:
-  # ---------------- Main workflow ----------------
   - id: find-person-scenes
     title: Find Person Scenes
     description: |
@@ -28,19 +27,18 @@ workflows:
         component: face-embed
         input:
           image: ${input.target_face as image}
-        # face-embed returns { faces:[{embedding,bounding_box,score,...}], width, height }.
-        # For the target we assume a single face and unpack its embedding.
+        # Target is assumed to be a single face; unpack its embedding.
         output: ${output.faces[0].embedding as json}
 
-      - id: scenes
+      - id: detect-scenes
         component: scene-detector
         input:
           video: ${input.video as file}
 
       - id: per-scene
         type: for-each
-        depends_on: [ target-embed, scenes ]
-        input: ${jobs.scenes.output as list}
+        depends_on: [ target-embed, detect-scenes ]
+        input: ${jobs.detect-scenes.output as list}
         do:
           component: match-scene-ref
           input:
@@ -50,8 +48,6 @@ workflows:
             threshold: ${input.similarity_threshold as number | 0.4}
             frame_interval: ${input.frame_interval as number | 15}
 
-      # Keep only scenes whose top hit meets the similarity threshold, and
-      # project each surviving element into the final result shape.
       - id: collect
         type: filter
         depends_on: [ per-scene ]
@@ -70,13 +66,12 @@ workflows:
 
     output:
       matched_scenes: ${jobs.collect.output as json}
-      all_scenes: ${jobs.scenes.output as json}
+      all_scenes: ${jobs.detect-scenes.output as json}
 
-  # ---------------- Sub-workflow: process one scene ----------------
   - id: match-one-scene
     private: true
     jobs:
-      - id: frames
+      - id: extract-frames
         component: frame-extractor
         input:
           video: ${input.video}
@@ -84,16 +79,12 @@ workflows:
           end_time: ${input.scene.end}
           frame_interval: ${input.frame_interval}
 
-      # Each iteration produces { faces:[{embedding,bounding_box,score,...}], width, height }.
-      # The after hook flattens (frame × face) into one linear list, carrying frame
-      # timestamp and face bounding_box on each item. vector-processor works on flat
-      # candidate lists, so this step provides the mapping we need after ranking.
-      # `input` here is the for-each input (the frames list), `output` is the
-      # per-frame face-embed results.
+      # Flatten (frame x face) into one linear list carrying frame timestamp and face bounding_box per item;
+      # vector-processor works on flat candidate lists, so this provides the mapping we need after ranking.
       - id: embed-frames
         type: for-each
-        input: ${jobs.frames.output as list}
-        depends_on: [ frames ]
+        input: ${jobs.extract-frames.output as list}
+        depends_on: [ extract-frames ]
         do:
           component: face-embed
           input:
@@ -116,7 +107,6 @@ workflows:
                           })
                   return out
 
-      # Rank every (frame, face) embedding against the target using cosine similarity.
       - id: rank
         component: vector-processor
         action: top-k
@@ -127,14 +117,12 @@ workflows:
 
     output:
       scene: ${input.scene as json}
-      # Linear (frame, face) records — index-aligned with `rank` provenance.
       faces: ${jobs.embed-frames.output as json}
       # Top ranked hit — list of 0 or 1 items (k=1).
       hits: ${jobs.rank.output as json}
       threshold: ${input.threshold}
 
 components:
-  # ---- Face embedding ----
   - id: face-embed
     type: model
     task: face-embedding
@@ -150,7 +138,6 @@ components:
         alignment: true
         normalize_embeddings: true
 
-  # ---- Scene detection ----
   - id: scene-detector
     type: video-scene-detector
     driver: pyscenedetect
@@ -159,7 +146,6 @@ components:
       detector: adaptive
       threshold: 27.0
 
-  # ---- Frame extraction (non-streaming so for-each can iterate) ----
   - id: frame-extractor
     type: video-frame-extractor
     driver: ffmpeg
@@ -170,7 +156,6 @@ components:
       frame_interval: ${input.frame_interval}
       streaming: false
 
-  # ---- Wrapper so main workflow can call the sub-workflow per scene ----
   - id: match-scene-ref
     type: workflow
     action:
@@ -182,7 +167,6 @@ components:
         threshold: ${input.threshold}
         frame_interval: ${input.frame_interval}
 
-  # ---- Vector processing (similarity, top-k, etc.) ----
   - id: vector-processor
     type: vector-processor
     driver: native

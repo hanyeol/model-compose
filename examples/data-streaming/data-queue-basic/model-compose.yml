@@ -8,10 +8,6 @@ controller:
     port: 8081
 
 workflows:
-  # Producer: call this workflow (via HTTP or the webui) to push one
-  # message into the shared queue. Each invocation appends one item.
-  # Pass `session` to route the item to an isolated sub-queue; omit it
-  # to publish into the default session.
   - id: publish-message
     title: Publish a message to the queue
     description: |
@@ -27,10 +23,6 @@ workflows:
           session: ${input.session}
           text: ${input.text}
 
-  # Consumer: long-running workflow that drains the queue and writes
-  # each message to disk. Consumers with different `session` values
-  # read from independent sub-queues; consumers sharing a session
-  # split items work-queue style.
   - id: consume-messages
     title: Consume messages from the queue
     description: |
@@ -55,14 +47,7 @@ workflows:
         depends_on: [ subscribe ]
 
 components:
-  # Shared in-process queue. Because the component instance is cached
-  # by id across workflow invocations, `publish-message` and
-  # `consume-messages` see the same underlying queues.
-  #
-  # `session` on each action isolates items into independent
-  # sub-queues. Items published under session "A" are only visible to
-  # consumers subscribing to session "A". Omit `session` to use the
-  # shared default session.
+  # Component instances are cached by id across workflow invocations, so publisher and consumer share the same queues.
   - id: messages
     type: data-queue
     driver: memory
@@ -76,8 +61,6 @@ components:
         method: dequeue
         session: ${input.session}
 
-  # Writes each consumed message to a text file under
-  # ./output/messages/<session>/.
   - id: storage
     type: file-store
     driver: local

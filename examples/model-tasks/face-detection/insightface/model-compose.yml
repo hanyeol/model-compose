@@ -1,0 +1,39 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Detect Faces from Image
+  description: Detect faces and 5-point landmarks from an input image using the InsightFace `antelopev2` pack.
+  job:
+    input: ${input}
+    output:
+      faces: ${output.faces as json}
+      width: ${output.width}
+      height: ${output.height}
+
+component:
+  type: model
+  task: face-detection
+  driver: custom
+  family: insightface
+  max_concurrent_count: 1
+  # Default `antelopev2` pack (downloaded on first use); uncomment and edit
+  # `path` to use a pre-downloaded local copy instead.
+  # model:
+  #   provider: local
+  #   path: ./models/antelopev2
+  action:
+    image: ${input.image as image}
+    max_detection_count: ${input.max_detection_count | 0}
+    crop_margin_ratio: ${input.crop_margin_ratio as number | 0.0}
+    return_landmarks: ${input.return_landmarks as boolean | false}
+    return_gender_age: ${input.return_gender_age as boolean | false}
+    params:
+      min_confidence: ${input.min_confidence | 0.5}
+      detection_size: [ 640, 640 ]

@@ -21,10 +21,7 @@ component:
   driver: sglang
   model: Qwen/Qwen2.5-0.5B-Instruct
   max_concurrent_count: 1
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/sglang
+  runtime: virtualenv
   options:
     context_length: 2048
     mem_fraction_static: 0.85

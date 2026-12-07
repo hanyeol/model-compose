@@ -37,7 +37,7 @@ The pretrained checkpoint is downloaded automatically from HuggingFace (`FireRed
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-to-speech-clone-fireredtts3
+   cd examples/model-tasks/text-to-speech/fireredtts3-clone
    ```
 
 2. No additional environment configuration required - model weights and dependencies are managed automatically.

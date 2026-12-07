@@ -37,7 +37,7 @@ This workflow provides local text embedding generation that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-embedding-lfm2
+   cd examples/model-tasks/text-embedding/lfm2
    ```
 
 2. No additional environment configuration is required — the model and its dependencies are downloaded and cached automatically on first run.

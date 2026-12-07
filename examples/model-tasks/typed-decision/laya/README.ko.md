@@ -46,7 +46,7 @@
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/typed-decision-laya
+   cd examples/model-tasks/typed-decision/laya
    ```
 
 2. 별도 환경 설정 불필요 — Laya 체크포인트와 의존성이 자동으로 관리됩니다.

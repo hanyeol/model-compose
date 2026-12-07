@@ -18,23 +18,14 @@ component:
   type: model
   task: video-to-video
   driver: huggingface
-  # Video-to-video family. AnimateDiff pairs an SD 1.5 checkpoint with a
-  # motion adapter; SDXL motion adapters (e.g. animatediff-motion-adapter-sdxl-beta)
-  # would need a different pipeline class and are not wired up yet.
+  # SDXL motion adapters (e.g. animatediff-motion-adapter-sdxl-beta) need a different pipeline class and are not wired up yet.
   architecture: animatediff
   device: cuda
-  # Base SD 1.5 style model. Any SD 1.5 fine-tune works — pick one whose
-  # aesthetic you want the output to inherit (realistic / anime / etc.).
-  model:
-    provider: huggingface
-    repository: SG161222/Realistic_Vision_V5.1_noVAE
-  # AnimateDiff motion adapter. v1-5-3 targets SD 1.5 checkpoints.
+  model: SG161222/Realistic_Vision_V5.1_noVAE
   motion_adapter:
     provider: huggingface
     repository: guoyww/animatediff-motion-adapter-v1-5-3
-  # Optional IP-Adapter used when an action supplies `reference_image`.
-  # `checkpoint` combines the adapter's sub-directory and weight name — pick the
-  # SD 1.5 checkpoint since the base model is SD 1.5.
+  # `checkpoint` combines the adapter's sub-directory and weight name; pick the SD 1.5 checkpoint since the base model is SD 1.5.
   ip_adapter:
     provider: huggingface
     repository: h94/IP-Adapter
@@ -44,42 +35,22 @@ component:
     video: ${input.video as video}
     prompt: ${input.prompt}
     negative_prompt: ${input.negative_prompt | "bad quality, worst quality, low resolution"}
-    # Reference image passed to the IP-Adapter. Omit to disable image conditioning.
     reference_image: ${input.reference_image as image}
-    # Output resolution. Leave unset to inherit the input video's dimensions.
-    # SD 1.5 is trained around 512×512, so odd aspect ratios may degrade quality.
+    # SD 1.5 is trained around 512x512, so odd aspect ratios may degrade quality.
     width: ${input.width as integer | 512}
     height: ${input.height as integer | 512}
-    # Output frame rate. Leave unset to inherit the input video's frame rate so
-    # the output preserves the source playback duration.
     frame_rate: ${input.frame_rate as integer}
     seed: ${input.seed as integer}
     params:
-      # Number of frames to sample from the input video. Leave unset to
-      # consume every input frame. For clips longer than ~16 frames enable
-      # the `free_noise` block below so the motion module slides over the
-      # clip in windows instead of attending to all frames at once.
       num_frames: ${input.num_frames as integer | 32}
-      # Number of diffusion inference steps per frame.
       inference_steps: ${input.inference_steps as integer | 25}
-      # Classifier-free guidance scale.
       guidance_scale: ${input.guidance_scale as number | 7.5}
-      # Denoising strength. Higher values follow the prompt more strongly;
-      # lower values preserve the input video's appearance. Typical range
-      # 0.4 - 0.7 for style transfer.
       denoise_strength: ${input.denoise_strength as number | 0.5}
-      # IP-Adapter influence when `reference_image` is provided; ignored otherwise.
-      # 0 disables reference conditioning, 1 relies fully on the reference.
       ip_adapter_scale: ${input.ip_adapter_scale as number | 0.6}
-      # FreeNoise sliding-window sampling. AnimateDiff motion adapters are
-      # trained on 16-frame windows; without this block, longer clips lose
-      # motion quality and VRAM grows with the frame count. Omit the block
-      # to disable (default). `context_length` must be ≤ the motion module's
-      # native window (16 for v1-5-3); `context_stride` is the overlap step.
+      # AnimateDiff motion adapters are trained on 16-frame windows; without this block, longer clips lose motion quality and VRAM grows with the frame count.
+      # `context_length` must be <= the motion module's native window (16 for v1-5-3).
       free_noise:
         context_length: ${input.context_length as integer | 16}
         context_stride: ${input.context_stride as integer | 4}
         weighting_scheme: ${input.weighting_scheme | "pyramid"}
-      # VAE latent decode chunk size. Lower values trade speed for VRAM when
-      # decoding long clips; leave unset to decode all latents at once.
       decode_chunk_size: ${input.decode_chunk_size as integer}

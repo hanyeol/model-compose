@@ -42,7 +42,7 @@ Unlike cloud-based speech APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/speech-to-text
+   cd examples/model-tasks/speech-to-text/whisper
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

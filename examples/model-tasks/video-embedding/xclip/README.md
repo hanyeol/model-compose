@@ -24,7 +24,7 @@ This workflow provides local video embedding that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/video-embedding
+   cd examples/model-tasks/video-embedding/xclip
    ```
 
 2. No additional environment configuration required — the X-CLIP checkpoint is downloaded from HuggingFace on first run.

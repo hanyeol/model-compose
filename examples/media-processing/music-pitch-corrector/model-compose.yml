@@ -13,12 +13,12 @@ workflows:
     title: Correct Vocal Pitch
     description: Estimate pitch (PESTO), detect the song's key, plan a correction curve, resynthesize with WORLD, and mix back with the accompaniment.
     jobs:
-      - id: pitch
+      - id: estimate-pitch
         component: pitch-estimator
         input:
           audio: ${input.vocal as audio}
           pitch_unit: semitone
-      - id: key
+      - id: detect-key
         component: analyzer
         action: key
         input:
@@ -26,12 +26,12 @@ workflows:
       - id: tune
         component: tuner
         action: correct
-        depends_on: [ pitch, key ]
+        depends_on: [ estimate-pitch, detect-key ]
         input:
           audio: ${input.vocal as audio}
-          pitch: ${jobs.pitch.output.frames}
-          key: ${jobs.key.output.key}
-          scale: ${jobs.key.output.mode}
+          pitch: ${jobs.estimate-pitch.output.frames}
+          key: ${jobs.detect-key.output.key}
+          scale: ${jobs.detect-key.output.mode}
           params:
             strength: ${input.strength as number | 0.8}
             retune_speed: ${input.retune_speed as string | 40ms}
@@ -49,12 +49,12 @@ workflows:
     title: Plan a Correction Curve
     description: Estimate pitch (PESTO), detect the song's key, and compute a correction curve as JSON — without resynthesizing. Lets you edit the curve before feeding it to `apply-curve`.
     jobs:
-      - id: pitch
+      - id: estimate-pitch
         component: pitch-estimator
         input:
           audio: ${input.vocal as audio}
           pitch_unit: semitone
-      - id: key
+      - id: detect-key
         component: analyzer
         action: key
         input:
@@ -62,11 +62,11 @@ workflows:
       - id: plan
         component: tuner
         action: plan
-        depends_on: [ pitch, key ]
+        depends_on: [ estimate-pitch, detect-key ]
         input:
-          pitch: ${jobs.pitch.output.frames}
-          key: ${jobs.key.output.key}
-          scale: ${jobs.key.output.mode}
+          pitch: ${jobs.estimate-pitch.output.frames}
+          key: ${jobs.detect-key.output.key}
+          scale: ${jobs.detect-key.output.mode}
           params:
             strength: ${input.strength as number | 0.8}
             retune_speed: ${input.retune_speed as string | 40ms}
@@ -76,7 +76,7 @@ workflows:
     title: Correct Vocal Pitch to Reference Melody
     description: Load a reference melody (MIDI or MusicXML), estimate pitch (PESTO), snap each sung note to the matching reference note, resynthesize with WORLD, and mix back with the accompaniment.
     jobs:
-      - id: pitch
+      - id: estimate-pitch
         component: pitch-estimator
         input:
           audio: ${input.vocal as audio}
@@ -88,10 +88,10 @@ workflows:
       - id: tune
         component: tuner
         action: correct-with-melody
-        depends_on: [ pitch, score ]
+        depends_on: [ estimate-pitch, score ]
         input:
           audio: ${input.vocal as audio}
-          pitch: ${jobs.pitch.output.frames}
+          pitch: ${jobs.estimate-pitch.output.frames}
           melody: ${jobs.score.output.parts[0].notes}
           melody_offset: ${input.melody_offset as string | 0ms}
           params:
@@ -111,7 +111,7 @@ workflows:
     title: Plan a Correction Curve from a Reference Melody
     description: Load a reference melody (MIDI or MusicXML), estimate pitch (PESTO), and compute a correction curve as JSON by snapping each sung note to the matching reference note. Lets you edit the curve before feeding it to `apply-curve`.
     jobs:
-      - id: pitch
+      - id: estimate-pitch
         component: pitch-estimator
         input:
           audio: ${input.vocal as audio}
@@ -123,9 +123,9 @@ workflows:
       - id: plan
         component: tuner
         action: plan-with-melody
-        depends_on: [ pitch, score ]
+        depends_on: [ estimate-pitch, score ]
         input:
-          pitch: ${jobs.pitch.output.frames}
+          pitch: ${jobs.estimate-pitch.output.frames}
           melody: ${jobs.score.output.parts[0].notes}
           melody_offset: ${input.melody_offset as string | 0ms}
           params:
@@ -151,13 +151,14 @@ components:
     task: music-pitch-estimation
     driver: custom
     family: pesto
-    model: mir-1k_g7
+    # Default checkpoint; uncomment to pick another bundled PESTO weight.
+    # model: mir-1k_g7
 
   - id: analyzer
     type: music-analyzer
     driver: native
     actions:
-      - id: key
+      - id: detect-key
         metric: key
         audio: ${input.audio as file}
 

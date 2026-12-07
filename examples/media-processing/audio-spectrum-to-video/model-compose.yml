@@ -32,7 +32,7 @@ workflows:
         output: [ for-spectrum, for-encode ]
         spool: true
 
-      - id: spectrum
+      - id: extract-spectrum
         component: extractor
         input:
           audio: ${jobs.fanout-audio.output.for-spectrum}
@@ -41,24 +41,24 @@ workflows:
         output: ${output as json}
         depends_on: [ fanout-audio ]
 
-      - id: frames
+      - id: extract-frames
         component: renderer
         input:
-          spectrum: ${jobs.spectrum.output}
-          duration: ${jobs.spectrum.output.duration}s
+          spectrum: ${jobs.extract-spectrum.output}
+          duration: ${jobs.extract-spectrum.output.duration}s
           frame_rate: ${input.frame_rate as select/24,30,60 | 30}
           worker_count: ${input.worker_count as integer | 1}
         output: ${output}
-        depends_on: [ spectrum ]
+        depends_on: [ extract-spectrum ]
 
       - id: encode
         component: encoder
         input:
-          frames: ${jobs.frames.output}
+          frames: ${jobs.extract-frames.output}
           frame_rate: ${input.frame_rate as select/24,30,60 | 30}
           audio: ${jobs.fanout-audio.output.for-encode}
         output: ${output as video}
-        depends_on: [ fanout-audio, frames ]
+        depends_on: [ fanout-audio, extract-frames ]
 
 components:
   - id: extractor

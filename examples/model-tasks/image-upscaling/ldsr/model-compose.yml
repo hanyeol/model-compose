@@ -1,0 +1,38 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Upscale Image with LDSR
+  description: Upscale input images using a latent diffusion super-resolution model (LDSR).
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# LDSR (Latent Diffusion Super-Resolution, Rombach et al., 2022) upscales
+# images by running a denoising diffusion process in the latent space of an
+# LDM. Compared to the single-pass GAN/transformer siblings (`real-esrgan`,
+# `swinir`), LDSR produces more detailed and natural textures but costs tens
+# of sampling steps per image (seconds-to-minutes per call on CPU).
+#
+# The driver wraps `diffusers.LDMSuperResolutionPipeline`, so any repo that
+# packages that pipeline works. The canonical weights are CompVis's OpenImages
+# 4x upscaler — downloaded automatically on first use.
+component:
+  type: model
+  task: image-upscaling
+  driver: custom
+  family: ldsr
+  model: CompVis/ldm-super-resolution-4x-openimages
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    params:
+      inference_steps: ${input.inference_steps as integer | 100}   # higher = better, slower
+      eta: ${input.eta as number | 0.0}                            # 0.0 = deterministic DDIM
+      seed: ${input.seed as integer}

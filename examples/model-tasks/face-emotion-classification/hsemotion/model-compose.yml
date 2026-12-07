@@ -1,0 +1,40 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Face Emotion Classification
+  description: |
+    Classify the dominant facial expression in a face-crop image using the
+    HSEmotion ONNX model (EfficientNet-B0 trained on AffectNet-8).
+
+    The model expects a tightly cropped face. If you need to run this on a
+    full scene, pair it with a face-detection component first — pass each
+    detected `image` into this component.
+  job:
+    input: ${input}
+    output: ${output as json}
+
+# HSEmotion's enet_b0_8_best_afew.onnx is downloaded from the author's
+# GitHub repository on first run and cached under the default model cache
+# directory. `device: auto` picks the fastest available onnxruntime provider
+# (CoreML on Apple Silicon, CUDA on NVIDIA, etc.); switch to `cpu` if your
+# platform doesn't support the model on the accelerator.
+component:
+  type: model
+  task: face-emotion-classification
+  driver: custom
+  family: hsemotion
+  # Default model (downloaded on first use); uncomment and edit to override.
+  # model:
+  #   provider: local
+  #   url: https://github.com/av-savchenko/face-emotion-recognition/raw/main/models/affectnet_emotions/onnx/enet_b0_8_best_afew.onnx
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    return_probabilities: ${input.return_probabilities as boolean | true}

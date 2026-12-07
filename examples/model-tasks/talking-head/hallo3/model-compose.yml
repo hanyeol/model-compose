@@ -23,16 +23,11 @@ component:
   family: hallo3
   # The official fudan-generative-ai/hallo3 HF repo bundles the CogVideoX SAT
   # weights alongside Hallo3's audio/face conditioners.
-  model:
-    provider: huggingface
-    repository: fudan-generative-ai/hallo3
+  model: fudan-generative-ai/hallo3
   max_concurrent_count: 1
   # Hallo3 stands on the CogVideoX SAT toolkit — heavy diffusion stack, worth
   # isolating so its transformers/sat pins don't disturb the controller.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/hallo3
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     audio: ${input.audio as audio}

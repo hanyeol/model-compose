@@ -39,7 +39,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/talking-head-sadtalker
+   cd examples/model-tasks/talking-head/sadtalker
    ```
 
 2. 추가 환경 구성 불필요 — SadTalker 체크포인트 번들 (`vinthony/SadTalker`)이 Hugging Face에서 첫 실행 시 자동 다운로드 및 캐시됩니다.

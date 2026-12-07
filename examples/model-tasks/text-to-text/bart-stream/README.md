@@ -42,7 +42,7 @@ Unlike cloud-based text APIs, local streaming execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/summarization-stream
+   cd examples/model-tasks/text-to-text/bart-stream
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

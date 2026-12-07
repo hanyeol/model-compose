@@ -1,0 +1,42 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# Byte Dance's high-resolution piano transcription model (ICASSP 2021).
+# The upstream `piano_transcription_inference` package only ships one public
+# checkpoint (`note_F1=0.9677_pedal_F1=0.9186.pth`); the driver downloads it
+# on first run from Zenodo into model-compose's model cache.
+
+workflow:
+  title: Piano Transcription
+  description: Transcribe a piano recording into note events and a MIDI file with ByteDance's high-resolution piano transcription model.
+  job:
+    input: ${input}
+    output:
+      midi:     ${output.midi as file}
+      notes:    ${output.notes as json}
+      duration: ${output.duration as number}
+
+component:
+  type: model
+  task: music-transcription
+  driver: custom
+  family: piano-transcription
+  device: auto   # GPU strongly recommended; CPU works but is 10-30x slower
+  max_concurrent_count: 1
+  action:
+    audio: ${input.audio as audio}
+    return_midi:     ${input.return_midi as boolean | true}
+    return_notes:    ${input.return_notes as boolean | true}
+    return_metadata: ${input.return_metadata as boolean | true}
+    params:
+      # Each threshold is optional; omit to use the upstream default.
+      # onset_threshold:        0.3
+      # offset_threshold:       0.3
+      # frame_threshold:        0.1
+      # pedal_offset_threshold: 0.2

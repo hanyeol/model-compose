@@ -8,8 +8,7 @@ controller:
     port: 8081
 
 workflows:
-  # ---------------- Main workflow: annotate NSFW detections on an image ----------
-  - id: nsfw-annotate
+  - id: annotate-nsfw
     default: true
     title: NSFW Annotate
     description: |
@@ -33,26 +32,15 @@ workflows:
       Jobs: `fanout-image` → `measure` → `factor` → `brighten` →
       `detect` → `annotate`.
     jobs:
-      # 1. Spool the uploaded image into three independent branches. The
-      #    upload is single-use and three jobs need to read it: `measure`
-      #    (immediately), `brighten` (after `factor` finishes), and
-      #    `annotate` (only after `detect` finishes — a significant lag).
-      #    `spool: true` lands the upload on a tempfile once so each
-      #    branch can open the file at its own pace without stalling the
-      #    others; the tempfile is deleted after every branch closes.
-      #    Every branch is a copyable file-backed resource, so downstream
-      #    consumers that expect an image resource can treat them the
-      #    same way they would treat the original upload.
+      # The upload is single-use and three jobs need to read it; spool
+      # lands it on a tempfile once so each branch opens the file at
+      # its own pace. The tempfile is deleted after every branch closes.
       - id: fanout-image
         type: fan-out
         input: ${input.image as image}
         output: [ for-measure, for-brighten, for-annotate ]
         spool: true
 
-      # 2. Measure the source image's mean luma on the 0–255 BT.601
-      #    scale. The `brighten` step divides the requested target luma
-      #    by this to derive its factor. Running it once here avoids
-      #    re-analysing the same pixels if downstream ever fans out.
       - id: measure
         component: image-analyzer
         action: analyze-brightness
@@ -60,11 +48,9 @@ workflows:
           image: ${jobs.fanout-image.output.for-measure}
         depends_on: [ fanout-image ]
 
-      # 3. Compute the brightness factor that maps the source's mean
-      #    luma to the requested target. DSL variable binding can't do
-      #    arithmetic, so we shell out to Python for a one-line
-      #    division. Guards against a zero-luma input (all-black) by
-      #    falling back to 1.0.
+      # DSL variable binding can't do arithmetic, so we shell out to
+      # Python for a one-line division. Falls back to 1.0 on zero-luma
+      # input (all-black) to avoid a divide-by-zero.
       - id: factor
         component: factor-calc
         input:
@@ -72,11 +58,8 @@ workflows:
           target: ${input.target_luma as number | 130}
         depends_on: [ measure ]
 
-      # 4. Apply the computed factor. `factor < 1.0` darkens (target
-      #    below source); `> 1.0` brightens. PIL clips at 0 and 255, so
-      #    extreme shifts land slightly off target — fine for feeding a
-      #    detector. The output is a fresh PIL image, consumed by
-      #    `detect` below.
+      # Brightness adjustment does not resize, so the detector's
+      # bounding-box coordinates still apply to the untouched original.
       - id: brighten
         component: image-processor
         action: adjust-brightness
@@ -85,11 +68,6 @@ workflows:
           factor: ${jobs.factor.output}
         depends_on: [ fanout-image, factor ]
 
-      # 5. Run NSFW object-detection on the brightened image. The
-      #    returned bounding-box coordinates share the source's
-      #    coordinate system (brightness adjustment does not resize),
-      #    so `annotate` below can draw them straight onto the
-      #    untouched original.
       - id: detect
         component: nsfw-detector
         input:
@@ -98,12 +76,10 @@ workflows:
           crop_margin_ratio: ${input.crop_margin_ratio as number | 0.0}
         depends_on: [ brighten ]
 
-      # 6. Fold one labelled box per detection onto the source image.
-      #    Each iteration runs a two-step inline pipeline: draw the
-      #    rectangle, then draw the label text on top. The pipeline's
-      #    `${input}` carries the running image and this iteration's
-      #    detection record; each step's `output` mapping repackages
-      #    the running image + the current detection for the next step.
+      # Fold one labelled box per detection onto the source image.
+      # The inline pipeline's `${input}` carries the running image and
+      # current detection; each step's `output` mapping repackages them
+      # for the next step.
       - id: annotate
         type: accumulate
         input: ${jobs.detect.output.objects}
@@ -115,9 +91,6 @@ workflows:
             image: ${accumulator}
             object: ${item}
           steps:
-            # 3a. Draw the outlined rectangle. `outline` is picked by a
-            #     conditional on the label suffix: `*_EXPOSED` → red,
-            #     `*_COVERED` → yellow, anything else → gray.
             - component: box-drawer
               input:
                 image: ${input.image}
@@ -141,16 +114,12 @@ workflows:
                 image: ${output}
                 object: ${input.object}
 
-            # 3b. Draw the label text just above the box's top-left
-            #     corner. `${output.*}` refers to what the box-drawer
-            #     step returned, so `image` is the freshly-boxed image
-            #     and `object` was forwarded through the output mapping.
             - component: text-drawer
               input:
                 image: ${output.image}
                 x: ${output.object.bounding_box.x}
-                # Anchor the text just above the box; PIL clips
-                # negatives so labels near the top edge stay visible.
+                # Anchor text just above the box; PIL clips negatives
+                # so labels near the top edge stay visible.
                 y: ${output.object.bounding_box.y}
                 text: ${output.object.label}
                 fill:
@@ -168,19 +137,10 @@ workflows:
                 stroke_fill: "#000000"
 
     output:
-      # The final `annotate` accumulator value is a PIL image. Tag it
-      # `as image` for the Web UI / API response encoding.
       annotated_image: ${jobs.annotate.output as image}
-      # Also surface the raw detections so callers can inspect scores
-      # or coordinates without re-running detection.
       objects: ${jobs.detect.output.objects as json}
 
 components:
-  # ---- Image analyser (mean luma / clipping / RMS contrast) ----
-  # Only the `analyze-brightness` action is used here; it returns
-  # `mean_brightness` on the 0–255 BT.601 luma scale, which the
-  # `factor-calc` step below uses as the divisor for its per-target
-  # factor.
   - id: image-analyzer
     type: image-analyzer
     driver: native
@@ -189,14 +149,8 @@ components:
         metric: brightness
         image: ${input.image as image}
 
-  # ---- Brightness-factor calculator ----
-  # DSL variable binding can't do arithmetic, so we shell out to Python
-  # for `target / original`. Stdout is the raw float, consumed by the
-  # brighten step via `as number`. Guard against a zero-luma source
-  # image (all-black input) by falling back to 1.0 — a factor of any
-  # size against 0 would just yield 0 anyway. A `target` of 0 (the
-  # caller's opt-out for normalisation) also returns 1.0 so the
-  # brighten step becomes a no-op.
+  # A `target` of 0 (the caller's opt-out for normalisation) returns
+  # 1.0 so the brighten step becomes a no-op.
   - id: factor-calc
     type: shell
     action:
@@ -212,12 +166,6 @@ components:
         - ${input.target as string}
       output: ${result.stdout as number}
 
-  # ---- Image editor: brightness normalisation ----
-  # `image-processor` bundles many pixel-space ops behind one
-  # component; only the `adjust-brightness` action is exposed here.
-  # A factor of 1.0 leaves the image unchanged, so the workflow can
-  # short-circuit brightness normalisation by passing `target_luma: 0`
-  # (which makes `factor-calc` return 1.0).
   - id: image-processor
     type: image-processor
     driver: native
@@ -227,16 +175,10 @@ components:
         image: ${input.image as image}
         factor: ${input.factor as number | 1.0}
 
-  # ---- NSFW detector (Ultralytics YOLO) ----
   # Point `model.path` at your NSFW-trained YOLO weights. The default
   # here matches the `nsfw-mosaic` example — NudeNet v3.4 640m
   # (YOLOv8m, 18 classes). See ../nsfw-mosaic/README.md for the
   # download instructions.
-  #
-  # Output shape: `{objects: [{label, label_id, confidence,
-  # bounding_box: {x, y, width, height}}], width, height}` — the
-  # `label` is the string this workflow's suffix-matching conditional
-  # keys off, and the `bounding_box` is what both drawing steps consume.
   - id: nsfw-detector
     type: model
     task: object-detection
@@ -255,9 +197,6 @@ components:
         iou_threshold: 0.5
         agnostic_nms: true
 
-  # ---- Draw a single bounding box in one call ----
-  # `${input.image}` is the running accumulator — the image with all
-  # previously-drawn boxes and labels already on it.
   - id: box-drawer
     type: image-drawing
     driver: native
@@ -271,9 +210,8 @@ components:
       outline: ${input.outline}
       line_width: ${input.line_width}
 
-  # ---- Draw the label text in one call ----
-  # Anchor `ld` = left / descender (baseline sits at `y`, which is
-  # the box top edge), so text lands just above the rectangle.
+  # Anchor `ld` = left / descender (baseline sits at `y`, the box top
+  # edge), so text lands just above the rectangle.
   - id: text-drawer
     type: image-drawing
     driver: native

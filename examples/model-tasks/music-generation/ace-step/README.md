@@ -25,7 +25,7 @@ This workflow provides local music generation that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/music-generation
+   cd examples/model-tasks/music-generation/ace-step
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

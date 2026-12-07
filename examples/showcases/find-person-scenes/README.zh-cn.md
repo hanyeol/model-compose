@@ -29,7 +29,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/showcase/find-person-scenes
+   cd examples/showcases/find-person-scenes
    ```
 
 2. 准备目标人脸图像（您要查找的人物的清晰正面照片）和要搜索的视频。

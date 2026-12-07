@@ -40,7 +40,7 @@
 
 1. 이 예제 디렉터리로 이동:
    ```bash
-   cd examples/model-tasks/image-to-3d-anigen
+   cd examples/model-tasks/image-to-3d/anigen
    ```
 
 2. HuggingFace 토큰은 기본적으로 필요 없음 — `VAST-AI/AniGen` 스냅샷은 공개 다운로드. 인증 미러 뒤에 호스팅한다면 평소처럼 `.env`에 `HF_TOKEN`을 설정.

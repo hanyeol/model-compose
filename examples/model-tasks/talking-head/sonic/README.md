@@ -38,7 +38,7 @@ Unlike cloud talking-head services, running Sonic locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/talking-head-sonic
+   cd examples/model-tasks/talking-head/sonic
    ```
 
 2. No additional environment configuration required — the Sonic checkpoint bundle (`LeonJoe13/Sonic`) is downloaded from Hugging Face and cached automatically on first run.

@@ -41,7 +41,7 @@ Compared to shorter-context ASR models, VibeVoice-ASR is designed for extended a
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/speech-to-text-vibevoice
+   cd examples/model-tasks/speech-to-text/vibevoice
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

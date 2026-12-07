@@ -41,7 +41,7 @@ Compared to cloud-hosted 3D generation services:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-3d-pixal3d
+   cd examples/model-tasks/image-to-3d/pixal3d
    ```
 
 2. Accept the license for `briaai/RMBG-2.0` at https://huggingface.co/briaai/RMBG-2.0 (a gated repo used by Pixal3D's background-removal step), then create `.env` from the sample and paste in a HuggingFace access token that has access to it:

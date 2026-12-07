@@ -1,0 +1,38 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: FLUX.2 Klein Text-to-Image
+  description: Generate an image from a text prompt using Black Forest Labs FLUX.2 Klein.
+  job:
+    input: ${input}
+    output: ${output as image/png}
+
+component:
+  type: model
+  task: image-generation
+  driver: huggingface
+  architecture: flux-2-klein
+  # FLUX.2 Klein is the open-weight, more efficient sibling of FLUX.2-dev.
+  model: black-forest-labs/FLUX.2-klein-4B
+  device: cuda
+  # 4B transformer fits on a single 16GB-class card; offload text encoder for
+  # tighter budgets or to free VRAM for larger resolutions.
+  cpu_offload: [ text_encoder ]
+  max_concurrent_count: 1
+  action:
+    prompt: ${input.prompt as text}
+    width: ${input.width as integer | 1024}
+    height: ${input.height as integer | 1024}
+    seed: ${input.seed as integer}
+    params:
+      # 50 steps + 4.0 guidance matches the FLUX.2 Klein reference recipe.
+      inference_steps: ${input.inference_steps as integer | 50}
+      guidance_scale: ${input.guidance_scale as number | 4.0}
+      max_sequence_length: 512

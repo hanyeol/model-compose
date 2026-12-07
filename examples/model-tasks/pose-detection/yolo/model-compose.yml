@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Detect Human Pose from Image
+  description: Detect human body keypoints from an input image using an Ultralytics YOLO pose model (COCO 17-point).
+  job:
+    input: ${input}
+    output:
+      bounding_box: ${output.poses[0].bounding_box as json}
+      keypoints: ${output.poses[0].keypoints as json}
+      skeleton_image: ${output.poses[0].skeleton_image as image/png}
+
+component:
+  type: model
+  task: pose-detection
+  driver: custom
+  family: yolo
+  model:
+    provider: local
+    path: yolo11n-pose.pt
+    url: https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n-pose.pt
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    max_detection_count: ${input.max_detection_count | 5}
+    skeleton_format: ${input.skeleton_format | natural}
+    return_keypoints: true
+    return_skeleton_image: ${input.return_skeleton_image as boolean | false}
+    params:
+      min_confidence: ${input.min_confidence | 0.5}

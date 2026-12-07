@@ -38,7 +38,7 @@ Unlike cloud lip-sync services, running MuseTalk locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/lip-sync-musetalk
+   cd examples/model-tasks/lip-sync/musetalk
    ```
 
 2. No additional environment configuration required — the MuseTalk UNet is downloaded from Hugging Face and cached automatically on first run. The VAE (`stabilityai/sd-vae-ft-mse`), Whisper-tiny (`openai/whisper-tiny`), DWPose (`yzd-v/DWPose`), and face-parse-bisent (`vivym/face-parsing-bisenet`) snapshots are downloaded into the installed MuseTalk package's `models/` directory the first time the pipeline loads.

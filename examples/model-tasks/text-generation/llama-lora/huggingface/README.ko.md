@@ -31,7 +31,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-generation-lora
+   cd examples/model-tasks/text-generation/llama-lora
    ```
 
 2. 제한된 모델을 위한 HuggingFace 인증 설정:

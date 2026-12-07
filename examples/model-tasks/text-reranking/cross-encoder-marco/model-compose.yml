@@ -1,0 +1,27 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Rerank Texts
+  description: Rerank a list of candidate texts against a query using a cross-encoder model.
+  job:
+    input: ${input}
+    output:
+      ranked: ${output}
+
+component:
+  type: model
+  task: text-reranking
+  driver: huggingface
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  max_concurrent_count: 1
+  action:
+    query: ${input.query}
+    texts: ${input.texts}
+    top_k: ${input.top_k as int | 5}

@@ -1,0 +1,31 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Document Visual Question Answering (Donut)
+  description: Ask a question about a document image and get a structured answer using Donut.
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-to-text
+  driver: huggingface
+  architecture: donut
+  # This checkpoint is fine-tuned on DocVQA; Donut encodes the task through a
+  # special prompt token prefix ("<s_docvqa>") plus the user question.
+  model: naver-clova-ix/donut-base-finetuned-docvqa
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # Donut's DocVQA task expects the question wrapped in a task-specific
+    # prompt; the driver wires this through automatically.
+    prompt: ${input.question as text}

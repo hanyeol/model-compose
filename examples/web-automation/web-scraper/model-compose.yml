@@ -86,7 +86,7 @@ components:
       output: ${result}
 
 workflows:
-  - id: basic-scraping
+  - id: extract-text
     title: Basic Web Scraping
     description: Extract text content from a webpage using CSS selectors
     jobs:
@@ -104,7 +104,7 @@ workflows:
         output:
           links: ${output as json}
 
-  - id: form-submission
+  - id: submit-form
     title: Submit Form and Extract Results
     description: Fill and submit a web form, then extract the resulting content
     jobs:
@@ -113,7 +113,7 @@ workflows:
         output:
           result: ${output as text}
 
-  - id: multiple-elements
+  - id: extract-elements
     title: Extract Multiple Elements
     description: Extract text from multiple elements matching a selector
     jobs:
@@ -122,7 +122,7 @@ workflows:
         output:
           titles: ${output as json}
 
-  - id: xpath-extraction
+  - id: extract-xpath
     title: Extract Content with XPath
     description: Use XPath expressions to extract specific content from a webpage
     jobs:
@@ -131,7 +131,7 @@ workflows:
         output:
           paragraphs: ${output as json}
 
-  - id: html-extraction
+  - id: extract-html
     title: Extract HTML Markup
     description: Extract HTML markup of specific elements for further processing
     jobs:

@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# FLAN-T5 is an instruction-tuned T5 variant, so the same checkpoint handles
+# summarization, translation, question answering, and other text-to-text tasks
+# — just phrase the task in the prompt itself (e.g. "summarize: ...",
+# "translate English to German: ..."). This example wires it up for free-form
+# instruction following and lets callers choose the task at request time.
+
+workflow:
+  title: Instructed Text-to-Text (FLAN-T5)
+  description: Run an instruction prompt through FLAN-T5 and return the generated response.
+  job:
+    input: ${input}
+    output:
+      response: ${output}
+
+component:
+  type: model
+  task: text-to-text
+  driver: huggingface
+  architecture: t5
+  model: google/flan-t5-base
+  max_concurrent_count: 1
+  action:
+    text: ${input.prompt as text}
+    max_input_length: 512
+    max_output_length: 256
+    params:
+      do_sample: false
+      num_beams: 4

@@ -32,7 +32,7 @@ To use a different checkpoint (e.g. a larger or fine-tuned model), either drop y
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/object-tracking
+   cd examples/model-tasks/object-tracking/yolo
    ```
 
 2. No additional environment configuration required. The first run downloads the checkpoint automatically.

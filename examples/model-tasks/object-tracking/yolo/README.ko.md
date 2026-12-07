@@ -32,7 +32,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/object-tracking
+   cd examples/model-tasks/object-tracking/yolo
    ```
 
 2. 별도의 환경 설정은 필요하지 않습니다. 첫 실행이 체크포인트를 자동으로 다운로드합니다.

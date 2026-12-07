@@ -17,8 +17,6 @@ workflows:
       input:
         prompt: ${input.prompt as text}
       output:
-        # Agent emits canonical block-form messages; the final assistant turn's
-        # first text block holds the markdown summary.
         summary: ${output[-1].content[0].text as markdown}
         messages: ${output as json}
 
@@ -153,10 +151,7 @@ components:
         Content-Type: application/json
       body:
         model: gpt-4o
-        # Canonical (block form) messages → OpenAI Chat Completions wire format.
-        # Default shape is {role, content} for system/user; assistant and tool
-        # override selectively via "?". The agent emits one tool_result per
-        # tool message so role: tool is 1:1 with OpenAI's per-result messages.
+        # Canonical (block form) messages -> OpenAI Chat Completions wire format.
         messages:
           "*": ${input.messages}
           role: ${item.role}
@@ -186,15 +181,11 @@ components:
               if_true:
                 tool_call_id: ${item.content[0].id}
                 content: ${item.content[0].content}
-        # Canonical tool schemas → OpenAI's function-tool wrapper.
         tools:
           "*": ${input.tools}
           type: function
           function: ${item}
-      # OpenAI response.choices[0].message → dict the agent consumes:
-      # {content?: str, tool_calls?: [{id, name, arguments: dict}, ...]}.
-      # arguments arrive as a JSON string from OpenAI; `as json` parses it into a dict.
-      # OpenAI response → canonical assistant message the agent consumes.
+      # `arguments` arrives as a JSON string from OpenAI; `as json` parses it into a dict.
       output:
         role: assistant
         content:

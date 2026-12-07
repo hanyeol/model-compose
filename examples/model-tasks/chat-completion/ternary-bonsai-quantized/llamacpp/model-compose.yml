@@ -1,0 +1,44 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Chat Messages (llama.cpp)
+  description: Generate chat messages based on a given role message using a GGUF model with llama.cpp.
+  job:
+    input: ${input}
+    output:
+      generated: ${output}
+
+component:
+  type: model
+  task: chat-completion
+  driver: llamacpp
+  # Prism ML Ternary Bonsai 2 ships multiple ternary-quantized variants.
+  # Only the Q2_0 quant is officially supported by stock llama.cpp — the
+  # repo's PQ2_0 / PTQ1_0 quants require Prism's custom kernel fork and
+  # will fail to load with mainline llama-cpp-python.
+  model:
+    provider: huggingface
+    repository: prism-ml/Ternary-Bonsai-2-9B-gguf
+    filename: ternary-bonsai-2-9b-Q2_0.gguf
+  context_length: 4096
+  n_batch: 512
+  preload: true
+  action:
+    messages:
+      - role: system
+        content: ${input.system_prompt}
+      - role: user
+        content: ${input.user_prompt}
+    max_output_length: 1024
+    streaming: true
+    params:
+      do_sample: true
+      temperature: 0.7
+      top_p: 0.9

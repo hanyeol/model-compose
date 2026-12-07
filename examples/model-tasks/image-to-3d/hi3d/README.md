@@ -40,7 +40,7 @@ The coarse mesh does not need to be clean or watertight — Hi3D's refinement is
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-3d-hi3d
+   cd examples/model-tasks/image-to-3d/hi3d
    ```
 
 2. (Optional) If your HuggingFace account is rate-limited, set `HF_TOKEN`:

@@ -46,7 +46,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-reranking
+   cd examples/model-tasks/text-reranking/bge-reranker
    ```
 
 2. 无需额外的环境配置 — 首次运行时自动下载并缓存模型。

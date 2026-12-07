@@ -8,8 +8,7 @@ controller:
     port: 8081
 
 workflows:
-  # -------------- Main workflow: overlay pose skeletons on a video --------------
-  - id: pose-skeleton-overlay
+  - id: overlay-pose-skeleton
     default: true
     title: Pose Skeleton Overlay
     description: |
@@ -25,25 +24,19 @@ workflows:
       into a single composited frame and handed directly to ffmpeg's encoder
       without materialising the full frame set.
     jobs:
-      # 1. Fan the raw upload stream out to two independent consumers.
-      #    The upload is a single-use stream, so it can only be drained
-      #    by one downstream job — fan-out tees it into two branches
-      #    that the audio extractor and the frame extractor consume in
-      #    parallel, without landing the video on disk.
+      # The upload is a single-use stream; fan-out tees it so the audio
+      # and frame extractors can both consume it without staging to disk.
       - id: fanout-video
         type: fan-out
         input: ${input.video as video}
         output: [ for-audio, for-frames ]
 
-      # 2. Split the audio track out of the video (preserved unchanged).
       - id: extract-audio
         component: audio-extractor
         input:
           source: ${jobs.fanout-video.output.for-audio}
         depends_on: [ fanout-video ]
 
-      # 3. Stream frames out of the video. `streaming: true` emits frames
-      #    as ffmpeg decodes them, without buffering the whole video.
       - id: extract-frames
         component: frame-extractor
         input:
@@ -51,22 +44,10 @@ workflows:
           frame_interval: 1
         depends_on: [ fanout-video ]
 
-      # 4. Pose-tracking runs on the frame stream and re-emits a chunk stream.
-      #    Each extractor chunk is `{image, timestamp}`; the `|` split inlines
-      #    its lanes into the parent input via the `"..."` placeholder, so the
-      #    component receives flat `frames` and `timestamps` fields. Scalars
-      #    like `min_confidence` sit outside the placeholder and stay scalar —
-      #    putting them next to `"|"` would turn them into additional lanes
-      #    and silently fan them out across every frame. With `timestamps`
-      #    set the tracker uses the real pts for every per-frame decision, so
-      #    no `frame_rate` is needed here and the pipeline stays correct on
-      #    VFR input.
-      #
-      #    We disable tracks/metadata and enable detection chunks (with the
-      #    source image + per-pose skeleton renders) so the downstream stream
-      #    contains only `{type: "detection", number, timestamp, poses:
-      #    [{track_id, bounding_box, skeleton_image}], image}` — exactly the
-      #    shape the merge step needs.
+      # `|` splits the chunk stream into lanes inlined via `"..."`; scalars
+      # like `min_confidence` MUST sit outside the placeholder, or they get
+      # fanned out per-frame. `timestamps` keeps the tracker in lockstep with
+      # real pts, so VFR input stays correct without `frame_rate`.
       - id: track-poses
         component: pose-tracker
         input:
@@ -78,15 +59,8 @@ workflows:
           skeleton_format: ${input.skeleton_format as select/natural,openpose | natural}
         depends_on: [ extract-frames ]
 
-      # 5. For each per-frame chunk, composite every pose's skeleton image
-      #    (already rendered at the full frame size) on top of the source
-      #    frame in one pass. The `do:` output keeps the merged image paired
-      #    with the chunk's `timestamp` so the encoder can CFR-snap the
-      #    overlaid frames to the real pts of the source — important when
-      #    the extractor is sub-sampling (`frame_interval > 1`) or when the
-      #    source is VFR. Because the input is a stream the for-each output
-      #    is also a stream — overlaid frames flow lazily into the encoder
-      #    below.
+      # Pair each merged image with its chunk `timestamp` so the encoder can
+      # CFR-snap to the source pts — matters for sub-sampled or VFR input.
       - id: overlay-skeletons
         type: for-each
         input:
@@ -100,10 +74,8 @@ workflows:
         do:
           component: skeleton-merger
           input:
-            # Prepend the source frame as the base layer, then spread every
-            # detected pose's full-frame skeleton PNG on top with `...` so
-            # `[frame, skel1, skel2, ...]` reaches `merge` as a single flat
-            # image list — the shape `merge` expects.
+            # Spread with `...` so `[frame, skel1, skel2, ...]` reaches `merge`
+            # as a single flat image list.
             images:
               - ${item.image}
               - ...${item.poses[*].skeleton_image}
@@ -111,15 +83,8 @@ workflows:
             image: ${output}
             timestamp: ${item.timestamp}
 
-      # 6. Reassemble the overlaid frame stream + the original audio into mp4.
-      #    The `|` split inlines its lanes into the parent input via the
-      #    `"..."` placeholder, feeding `frames` and `timestamps` in lockstep
-      #    so the encoder snaps each merged frame to the real pts of its
-      #    source chunk — the output timeline tracks the extractor's pts even
-      #    on VFR input or sub-sampled strides. `audio:` and `frame_rate:`
-      #    sit outside the placeholder; next to `"|"` they would become per-
-      #    frame lanes. `frame_rate` stays — it is the output CFR grid, not
-      #    a per-frame timing cue.
+      # `frame_rate` sits outside `"..."` — it is the output CFR grid, not
+      # a per-frame lane.
       - id: encode-video
         component: encoder
         input:
@@ -135,7 +100,6 @@ workflows:
       video: ${jobs.encode-video.output as video}
 
 components:
-  # ---- Split audio track out (mp3 by default) ----
   - id: audio-extractor
     type: audio-extractor
     driver: ffmpeg
@@ -143,11 +107,8 @@ components:
       source: ${input.source}
       format: mp3
 
-  # ---- Stream every frame at native fps ----
-  # The extractor emits `{image, timestamp}` chunks; we keep that shape so
-  # the downstream pose-tracker can split one lane for `frames` and one for
-  # `timestamps` with the `|` operator — tracking stays in lockstep with the
-  # real pts without fanning the stream out.
+  # Keep the default `{image, timestamp}` chunk shape so downstream can split
+  # one lane for `frames` and one for `timestamps` with `|`.
   - id: frame-extractor
     type: video-frame-extractor
     driver: ffmpeg
@@ -156,17 +117,7 @@ components:
       frame_interval: ${input.frame_interval}
       streaming: true
 
-  # ---- Pose tracker (YOLOv8-pose) ----
-  # The YOLOv8n-pose weights are downloaded automatically on first run from
-  # the ultralytics assets release. Swap for yolov8s/m/l/x-pose.pt for
-  # higher accuracy at higher cost.
-  #
-  # We use the tracker (not a bare detector) so identity stays stable
-  # across frames and each per-frame chunk arrives packaged with both the
-  # source image (`return_frame_image: true`) and one full-frame skeleton
-  # PNG per detected pose (`return_skeleton_image: true`) — the merge step
-  # only needs to composite them. Track segments and terminal metadata are
-  # suppressed since the overlay pipeline ignores them.
+  # Swap for yolov8s/m/l/x-pose.pt for higher accuracy at higher cost.
   - id: pose-tracker
     type: model
     task: pose-tracking
@@ -189,11 +140,8 @@ components:
       params:
         min_confidence: ${input.min_confidence}
 
-  # ---- Composite frame + N skeleton images in one pass ----
-  # `merge` alpha-composites every input image onto a shared canvas sized
-  # to the largest input. Since the skeleton renders are the same size as
-  # the source frame, everything lines up 1:1 — no per-pose x/y math
-  # needed.
+  # `merge` alpha-composites inputs on a canvas sized to the largest input;
+  # skeleton renders match the source frame size, so no x/y math is needed.
   - id: skeleton-merger
     type: image-processor
     driver: native
@@ -202,7 +150,6 @@ components:
       image: ${input.images}
       anchor: top-left
 
-  # ---- Reassemble overlaid frames + original audio into an mp4 ----
   - id: encoder
     type: video-encoder
     driver: ffmpeg

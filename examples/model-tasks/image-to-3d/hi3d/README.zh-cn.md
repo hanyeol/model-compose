@@ -40,7 +40,7 @@ Hi3D 只精修、不生成。请将任意 image-to-3d 结果连接到 `mesh` 输
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-to-3d-hi3d
+   cd examples/model-tasks/image-to-3d/hi3d
    ```
 
 2. （可选）如果你的 HuggingFace 账号受频率限制，设置 `HF_TOKEN`：

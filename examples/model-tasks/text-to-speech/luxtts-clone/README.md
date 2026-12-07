@@ -24,7 +24,7 @@ This workflow provides local voice cloning and speech synthesis that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-to-speech-clone-luxtts
+   cd examples/model-tasks/text-to-speech/luxtts-clone
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

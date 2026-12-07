@@ -35,7 +35,7 @@ X-CLIP 的 forward 会根据正在打分的视频对文本嵌入进行条件化�
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/video-text-scoring
+   cd examples/model-tasks/video-text-scoring/xclip
    ```
 
 2. 无需额外环境配置——模型在首次运行时自动下载并缓存。

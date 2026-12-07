@@ -1,0 +1,41 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: FLUX.1-dev Text-to-Image
+  description: Generate an image from a text prompt using Black Forest Labs FLUX.1-dev.
+  job:
+    input: ${input}
+    output: ${output as image/png}
+
+component:
+  type: model
+  task: image-generation
+  driver: huggingface
+  architecture: flux
+  # FLUX.1-dev is gated on HuggingFace. Accept the license at
+  # https://huggingface.co/black-forest-labs/FLUX.1-dev, then export HF_TOKEN.
+  model:
+    provider: huggingface
+    repository: black-forest-labs/FLUX.1-dev
+    token: ${env.HF_TOKEN}
+  device: cuda
+  # The 12B FLUX.1-dev transformer plus its T5 text encoder peak around ~28GB
+  # in bfloat16; keep the text encoder on CPU to fit a single 24GB GPU.
+  cpu_offload: [ text_encoder ]
+  max_concurrent_count: 1
+  action:
+    prompt: ${input.prompt as text}
+    width: ${input.width as integer | 1024}
+    height: ${input.height as integer | 1024}
+    seed: ${input.seed as integer}
+    params:
+      # 28 steps + 3.5 guidance is the FLUX.1-dev reference recipe.
+      inference_steps: ${input.inference_steps as integer | 28}
+      guidance_scale: ${input.guidance_scale as number | 3.5}

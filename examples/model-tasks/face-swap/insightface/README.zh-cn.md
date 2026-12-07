@@ -41,7 +41,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/face-swap
+   cd examples/model-tasks/face-swap/insightface
    ```
 
 2. 无需额外的环境配置 — swapper 模型和 `buffalo_l` 检测器包均在首次运行时自动下载并缓存。

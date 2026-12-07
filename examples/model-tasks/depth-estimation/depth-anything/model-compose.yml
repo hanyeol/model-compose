@@ -17,9 +17,7 @@ workflow:
 component:
   type: model
   task: depth-estimation
-  model:
-    provider: huggingface
-    repository: depth-anything/Depth-Anything-V2-Small-hf
+  model: depth-anything/Depth-Anything-V2-Small-hf
   max_concurrent_count: 1
   action:
     image: ${input.image as image}

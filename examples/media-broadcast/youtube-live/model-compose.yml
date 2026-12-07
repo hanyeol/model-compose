@@ -8,10 +8,6 @@ controller:
     port: 8081
 
 workflows:
-  # Producer: enqueues one video source (local path or URL) per
-  # invocation. Call this workflow repeatedly to line up multiple
-  # videos; the broadcaster workflow drains them in order and streams
-  # each one to YouTube Live.
   - id: publish-video
     title: Enqueue a video for broadcast
     description: |
@@ -39,13 +35,6 @@ workflows:
           audio: ${input.audio as audio}
         depends_on: [ encode ]
 
-  # Consumer: long-running workflow that reads media references from
-  # the queue and pushes them to YouTube Live via RTMP. Each queue
-  # item bundles a video and audio stream together; the `"|"` split
-  # operator fans the dequeue stream into two parallel per-field
-  # streams that the rtmp-publisher accepts directly.
-  #
-  # Runs until cancelled — cancel the workflow to stop the broadcast.
   - id: broadcast-live
     title: Broadcast queued videos to YouTube Live
     description: |
@@ -58,6 +47,7 @@ workflows:
         component: media-queue
         action: dequeue
 
+      # `"|"` splits the dequeue stream into two parallel per-field streams that the rtmp-publisher accepts directly.
       - id: broadcast
         component: publisher
         input:
@@ -67,10 +57,7 @@ workflows:
         depends_on: [ subscribe ]
 
 components:
-  # Video encoder that re-encodes each input to MPEG-TS in streaming
-  # mode, so the enqueued item is a byte stream (not a spooled file).
-  # MPEG-TS is one of the streamable input formats the rtmp-publisher
-  # accepts, so it is fed to ffmpeg via `pipe:0` on the consumer side.
+  # MPEG-TS is one of the streamable input formats the rtmp-publisher accepts, so it is fed to ffmpeg via `pipe:0` on the consumer side.
   - id: encoder
     type: video-encoder
     driver: ffmpeg
@@ -89,10 +76,7 @@ components:
           codec: aac
           bitrate: 160k
 
-  # Single in-process queue shared between the producer and consumer
-  # workflows. Each queue item is a `{video, audio}` dict, so the pair
-  # travels together and stays aligned without any positional
-  # coordination between separate queues.
+  # Each queue item is a `{video, audio}` dict so the pair travels together and stays aligned without positional coordination between separate queues.
   - id: media-queue
     type: data-queue
     driver: memory
@@ -104,11 +88,7 @@ components:
       - id: dequeue
         method: dequeue
 
-  # RTMP publisher targeting YouTube Live. Reads the stream key from
-  # the environment so the model-compose.yml stays committable. The
-  # publish action blocks until the current video finishes streaming,
-  # which is what lets the queue-fed stream broadcast videos
-  # back-to-back without gaps between publishes.
+  # The publish action blocks until the current video finishes streaming, which is what lets the queue-fed stream broadcast videos back-to-back without gaps.
   - id: publisher
     type: rtmp-publisher
     driver: ffmpeg

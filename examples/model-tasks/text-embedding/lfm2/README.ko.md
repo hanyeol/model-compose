@@ -37,7 +37,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-embedding-lfm2
+   cd examples/model-tasks/text-embedding/lfm2
    ```
 
 2. 추가 환경 구성은 필요 없습니다 — 모델과 종속성은 첫 실행 시 자동으로 다운로드 및 캐시됩니다.

@@ -1,0 +1,36 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Remove Background with BiRefNet
+  description: Remove image backgrounds locally with the BiRefNet ONNX model.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# BiRefNet is distributed as ONNX exports with raw sigmoid logits; the driver
+# reads the fixed input size from the ONNX graph and applies sigmoid itself,
+# so any export whose graph emits a (1, 1, H, H) logits tensor works.
+#
+# The onnx-community Lite export below uses a 512×512 input. A 1024/2048
+# matting-grade export (ZhengPeng7/BiRefNet_HR-matting exports, etc.) can be
+# swapped in by changing `repository`/`filename`.
+component:
+  type: model
+  task: image-background-removal
+  driver: custom
+  family: birefnet
+  model:
+    provider: huggingface
+    repository: onnx-community/BiRefNet_lite-ONNX
+    filename: onnx/model.onnx
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    format: ${input.format as select/cutout,mask | cutout}

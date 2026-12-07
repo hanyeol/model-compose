@@ -23,10 +23,7 @@ component:
   driver: vllm
   model: allenai/olmOCR-2-7B-1025-FP8
   max_concurrent_count: 1
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/vllm
+  runtime: virtualenv
   options:
     max_model_len: 16384
     gpu_memory_utilization: 0.9

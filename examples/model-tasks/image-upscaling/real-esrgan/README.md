@@ -42,7 +42,7 @@ Unlike cloud-based image enhancement APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-upscaling
+   cd examples/model-tasks/image-upscaling/real-esrgan
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

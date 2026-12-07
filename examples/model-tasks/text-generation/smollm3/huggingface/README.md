@@ -40,7 +40,7 @@ Unlike cloud-based APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-generation
+   cd examples/model-tasks/text-generation/smollm3
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

@@ -8,8 +8,7 @@ controller:
     port: 8081
 
 workflows:
-  # ---------------- Main workflow: redact faces in a video ----------------
-  - id: face-mosaic
+  - id: mosaic-face
     default: true
     title: Face Mosaic
     description: |
@@ -23,25 +22,19 @@ workflows:
       image plus its face bounding boxes) is mosaicked and handed directly
       to ffmpeg's encoder without materialising the full frame set.
     jobs:
-      # 1. Fan the raw upload stream out to two independent consumers.
-      #    The upload is a single-use stream, so it can only be drained
-      #    by one downstream job — fan-out tees it into two branches
-      #    that the audio extractor and the frame extractor consume in
-      #    parallel, without landing the video on disk.
+      # Upload is a single-use stream — fan-out tees it so the audio and
+      # frame extractors can both consume it without landing to disk.
       - id: fanout-video
         type: fan-out
         input: ${input.video as video}
         output: [ for-audio, for-frames ]
 
-      # 2. Split the audio track out of the video (preserved unchanged).
       - id: extract-audio
         component: audio-extractor
         input:
           source: ${jobs.fanout-video.output.for-audio}
         depends_on: [ fanout-video ]
 
-      # 3. Stream frames out of the video. `streaming: true` emits frames
-      #    as ffmpeg decodes them, without buffering the whole video.
       - id: extract-frames
         component: frame-extractor
         input:
@@ -49,29 +42,20 @@ workflows:
           frame_interval: 1
         depends_on: [ fanout-video ]
 
-      # 4. Face-tracking runs on the frame stream and re-emits a chunk stream.
-      #    We disable tracks/metadata and enable detection chunks (with the
-      #    source image) so the downstream stream contains only
-      #    `{type: "detection", number, timestamp, faces: [{track_id,
-      #    bounding_box}], image}` — exactly the shape the mosaic step needs.
       - id: track-faces
         component: face-tracker
         input:
           frames: ${jobs.extract-frames.output}
           frame_rate: ${input.frame_rate as number | 30}
           detection_threshold: ${input.min_confidence as number | 0.5}
-          # Raise this if small / distant faces are being missed. The InsightFace
-          # SCRFD detector runs on a square input at this resolution, so bigger
-          # values recover smaller faces at proportional cost per frame.
+          # Raise to recover small/distant faces at proportional
+          # per-frame cost (SCRFD runs on a square input at this size).
           detection_size: ${input.detection_size as number | 640}
         depends_on: [ extract-frames ]
 
-      # 5. For each per-frame chunk, fold every detected face onto the source
-      #    image with an inline `accumulate` job — each iteration takes the
-      #    running image (`${accumulator}`) and returns the same image with
-      #    one more face redacted. Because the outer for-each input is a
-      #    stream the output is also a stream, so mosaicked frames flow
-      #    lazily into the encoder below.
+      # Fold every detected face onto the source image via inline
+      # `accumulate` — each iteration takes the running image
+      # (`${accumulator}`) and returns it with one more face redacted.
       - id: mosaic-frames
         type: for-each
         input: ${jobs.track-faces.output}
@@ -94,18 +78,12 @@ workflows:
               blur_radius: ${input.blur_radius as number | 8.0}
               corner_scale: ${input.corner_scale as number | 0.3}
 
-      # 6. Reassemble the mosaicked frame stream + the original audio into mp4.
-      #    The encoder pulls frames from the stream as ffmpeg is ready for
-      #    them, so no full-video buffering happens at this stage either.
       - id: encode-video
         component: encoder
         input:
-          # The for-each above emits a stream where each chunk is a single
-          # PIL image. The encoder expects an image-array input (one array
-          # per video), so wrap the stream with `+` — the renderer treats
-          # `+` as "flatten these chunks into one continuous image array
-          # stream" so ffmpeg pulls frames one by one without materialising
-          # the full list.
+          # `+` flattens the per-frame image chunks into one continuous
+          # image stream so ffmpeg pulls frames one by one without
+          # materialising the full list.
           frames:
             "+": ${jobs.mosaic-frames.output}
           frame_rate: ${input.frame_rate as number | 30}
@@ -116,7 +94,6 @@ workflows:
       video: ${jobs.encode-video.output as video}
 
 components:
-  # ---- Split audio track out (mp3 by default) ----
   - id: audio-extractor
     type: audio-extractor
     driver: ffmpeg
@@ -124,11 +101,8 @@ components:
       source: ${input.source}
       format: mp3
 
-  # ---- Stream every frame at native fps ----
-  # `output: ${result[].image}` projects the extractor's default
-  # `{image, timestamp}` chunk stream down to just the PIL images —
-  # face-tracking's `frames` input expects an image stream, not a dict
-  # stream.
+  # Project the extractor's `{image, timestamp}` chunk stream down to
+  # just PIL images — face-tracking's `frames` expects an image stream.
   - id: frame-extractor
     type: video-frame-extractor
     driver: ffmpeg
@@ -138,15 +112,7 @@ components:
       streaming: true
       output: ${result[].image}
 
-  # ---- Face tracker (InsightFace antelopev2) ----
-  # antelopev2 is downloaded automatically on first run (no `path` or `url`
-  # needed — the LocalModelConfig applies its default).
-  #
-  # We use the tracker (not a bare detector) so re-identification is
-  # available if a later stage wants it, and we run it in streaming mode
-  # with per-frame chunks that carry the source image and detected face
-  # boxes — everything the mosaic step below needs, without the tracker's
-  # segment/track/metadata chunks (which the mosaic pipeline ignores).
+  # antelopev2 is downloaded automatically on first run.
   - id: face-tracker
     type: model
     task: face-tracking
@@ -165,16 +131,15 @@ components:
       return_metadata: false
       params:
         detection_threshold: ${input.detection_threshold}
-        # Expand the user-supplied square size (e.g. 640, 960, 1280) into the
-        # (width, height) tuple that the InsightFace detector expects.
+        # Expand user-supplied square size into the (width, height)
+        # tuple the InsightFace detector expects.
         detection_size:
           - ${input.detection_size as number | 640}
           - ${input.detection_size as number | 640}
 
-  # ---- Mosaic a single face bounding box in one call ----
-  # Called once per face by the inline `accumulate` job above.
-  # `${input.image}` is the running accumulator — the frame with all
-  # previously-processed faces already redacted.
+  # Called once per face by the inline `accumulate` above;
+  # `${input.image}` is the running accumulator with prior faces already
+  # redacted.
   - id: mosaic
     type: image-processor
     driver: native
@@ -190,7 +155,6 @@ components:
       blur_radius: ${input.blur_radius}
       corner_scale: ${input.corner_scale}
 
-  # ---- Reassemble mosaicked frames + original audio into an mp4 ----
   - id: encoder
     type: video-encoder
     driver: ffmpeg

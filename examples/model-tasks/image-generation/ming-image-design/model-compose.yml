@@ -30,12 +30,8 @@ component:
   type: model
   task: image-generation
   driver: custom
-  # 6B multimodal DiT built on the Bailing-MM2 backbone. The driver bundles
-  # upstream's repo-code modeling files; no `trust_remote_code` is needed.
   family: ming-image
-  # `design` selects the base checkpoint (`inclusionAI/Ming-Image-0.2-Design`)
-  # which supports `generate` + `edit`. For layer decomposition use the
-  # `layer` preset in a separate compose file.
+  # `design` selects the base checkpoint (`inclusionAI/Ming-Image-0.2-Design`) supporting `generate` + `edit`. For layer decomposition use the `layer` preset in a separate compose file.
   preset: design
   device: cuda
   # Attention kernel passed through to `AutoModel.from_pretrained`:
@@ -43,29 +39,21 @@ component:
   #   sdpa               — PyTorch native scaled-dot-product attention.
   #   flash_attention_2  — needs `pip install flash-attn`.
   attn_implementation: eager
-  # Enable to spread submodules across GPU and CPU when a single GPU cannot
-  # hold the full 6B transformer + processor at bfloat16 (~12 GB). Adds some
-  # latency per forward pass.
+  # Enable to spread submodules across GPU and CPU when a single GPU cannot hold the full 6B transformer + processor at bfloat16 (~12 GB). Adds some latency per forward pass.
   cpu_offload: true
   max_concurrent_count: 1
-  # The checkpoint ships repo-code modeling files that are not pinned to any
-  # released transformers version. Isolate the worker so the custom modules
-  # cannot shadow the controller's transformers install.
-  runtime:
-    type: virtualenv
-    driver: python
+  # The checkpoint ships repo-code modeling files not pinned to any released transformers version. Isolate the worker so the custom modules cannot shadow the controller's transformers install.
+  runtime: virtualenv
   actions:
     - id: generate
       method: generate
       prompt: ${input.prompt as text}
-      # Model card recommends 2048×2048 for the final result and 1024×1024 for
-      # faster iteration. 2K-level (up to 2560×1440) is also supported.
+      # Model card recommends 2048x2048 for the final result and 1024x1024 for faster iteration. 2K-level (up to 2560x1440) is also supported.
       width: ${input.width as integer | 2048}
       height: ${input.height as integer | 2048}
       seed: ${input.seed as integer}
       params:
-        # The Design checkpoint is tuned for 12 denoising steps with
-        # guidance_scale=1.0 (guidance-distilled).
+        # Design checkpoint is tuned for 12 denoising steps with guidance_scale=1.0 (guidance-distilled).
         inference_steps: ${input.inference_steps as integer | 12}
         guidance_scale: ${input.guidance_scale as number | 1.0}
 
@@ -73,9 +61,7 @@ component:
       method: edit
       prompt: ${input.prompt as text}
       image: ${input.image as image}
-      # Omit both to preserve the reference image's aspect ratio (upstream
-      # default highres is 1024). Set just one to keep the aspect and drive
-      # the longer side; set both to crop the reference to that aspect.
+      # Omit both to preserve the reference image's aspect ratio (upstream default highres is 1024). Set one to keep the aspect and drive the longer side; set both to crop the reference to that aspect.
       width: ${input.width as integer}
       height: ${input.height as integer}
       seed: ${input.seed as integer}

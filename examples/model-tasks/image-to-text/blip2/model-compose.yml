@@ -1,0 +1,31 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Image Captioning (BLIP-2)
+  description: Caption or answer questions about an image using Salesforce's BLIP-2 (OPT-2.7B).
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-to-text
+  driver: huggingface
+  architecture: blip2
+  # BLIP-2 couples a frozen vision encoder with a Q-Former and a frozen LLM
+  # decoder; this checkpoint uses facebook/opt-2.7b as the decoder.
+  model: Salesforce/blip2-opt-2.7b
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # Leave `prompt` empty for pure captioning, or set it to a question for
+    # zero-shot VQA ("Question: what is in the picture? Answer:").
+    prompt: ${input.prompt as text}

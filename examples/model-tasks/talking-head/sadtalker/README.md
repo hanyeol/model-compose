@@ -39,7 +39,7 @@ Unlike cloud talking-head services, running SadTalker locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/talking-head-sadtalker
+   cd examples/model-tasks/talking-head/sadtalker
    ```
 
 2. No additional environment configuration required — the SadTalker checkpoint bundle (`vinthony/SadTalker`) is downloaded from Hugging Face and cached automatically on first run.

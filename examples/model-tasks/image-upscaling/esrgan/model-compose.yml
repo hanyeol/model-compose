@@ -1,0 +1,34 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Upscale Image with ESRGAN
+  description: Upscale input images using the original ESRGAN super-resolution model (RRDB-Net).
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# This family has NO built-in default checkpoint. Canonical weights: `RRDB_ESRGAN_x4.pth` from
+# https://github.com/xinntao/ESRGAN/releases
+component:
+  type: model
+  task: image-upscaling
+  driver: custom
+  family: esrgan
+  model:
+    provider: local
+    path: ./RRDB_ESRGAN_x4.pth   # replace with your downloaded checkpoint
+  scale: 4
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # params:
+    #   tile_size: 512       # process in tiles to cut peak VRAM; 0 = whole image
+    #   tile_pad_size: 10    # reflect padding per tile to hide seams
+    #   half_precision: true # fp16 inference on CUDA

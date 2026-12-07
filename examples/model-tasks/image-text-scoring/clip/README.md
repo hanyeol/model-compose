@@ -34,7 +34,7 @@ The task does not replace embeddings when you need a persisted vector for retrie
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-text-scoring
+   cd examples/model-tasks/image-text-scoring/clip
    ```
 
 2. No additional environment configuration required — the model is downloaded and cached automatically on first run.

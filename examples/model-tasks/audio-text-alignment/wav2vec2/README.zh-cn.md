@@ -40,7 +40,7 @@
 
 1. 进入本示例目录：
    ```bash
-   cd examples/model-tasks/audio-text-alignment
+   cd examples/model-tasks/audio-text-alignment/wav2vec2
    ```
 
 2. 无需额外环境配置 —— 模型与依赖自动管理。

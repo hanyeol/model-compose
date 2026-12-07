@@ -32,7 +32,7 @@ Subsequent runs use the cached snapshot.
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-to-speech-generate-supertonic
+   cd examples/model-tasks/text-to-speech/supertonic
    ```
 
 2. No additional environment configuration required.

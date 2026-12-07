@@ -29,7 +29,7 @@
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-generation-qwen-image
+   cd examples/model-tasks/image-generation/qwen-image
    ```
 
 2. 在 https://huggingface.co/Qwen/Qwen-Image-2.1 接受 Qwen Research License，然后从示例复制 `.env` 并填入具有访问权限的 HuggingFace 访问令牌：

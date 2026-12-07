@@ -1,0 +1,52 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Wan 2.2 Image-to-Video
+  description: |
+    Animate a still image into a short clip using Wan 2.2's A14B image-to-video
+    diffusion pipeline. Provide a first-frame image and a prompt describing the
+    motion; the pipeline uses the T5 text encoder and the Wan DiT backbone from
+    the Wan-Video repository.
+  job:
+    input: ${input}
+    output: ${output as video/mp4}
+
+component:
+  type: model
+  task: image-to-video
+  driver: custom
+  family: wan
+  # Preset selects the Wan 2.2 I2V variant:
+  #   i2v-a14b (default) — Wan-AI/Wan2.2-I2V-A14B, 14B DiT, higher fidelity.
+  #   ti2v-5b            — Wan-AI/Wan2.2-TI2V-5B, 5B DiT, text + image conditioning.
+  preset: i2v-a14b
+  device: cuda
+  # Expect ~30-60 GB of weights for this family; point `model:` at the checkpoint matching the preset above.
+  model: Wan-AI/Wan2.2-I2V-A14B
+  # 24 GB recipe: enables `offload_model`, `t5_cpu`, and `convert_model_dtype` together in the Wan pipeline. Drop any of the three and a 24 GB board OOMs.
+  cpu_offload: true
+  max_concurrent_count: 1
+  # Wan 2.2 pins specific torch / flash-attn builds and pulls `wan` from GitHub; isolate the worker so those pins don't clash with the controller's environment.
+  runtime: virtualenv
+  action:
+    image: ${input.image as image}
+    prompt: ${input.prompt}
+    negative_prompt: ${input.negative_prompt}
+    # `width`/`height` default to the input image dimensions when unset.
+    width: ${input.width as integer}
+    height: ${input.height as integer}
+    frame_rate: ${input.frame_rate as integer | 24}
+    seed: ${input.seed as integer}
+    params:
+      # Wan 2.2 trains with 81-frame clips at 24 fps (~3.4 s). Longer windows grow DiT cost roughly linearly in frame count.
+      num_frames: ${input.num_frames as integer | 81}
+      inference_steps: ${input.inference_steps as integer | 40}
+      guidance_scale: ${input.guidance_scale as number | 5.0}
+      shift: ${input.shift as number | 5.0}

@@ -25,7 +25,7 @@ Each workflow uses YuE2's symbolic chain-of-thought: `cot_mode: full` writes bot
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/music-generation-yue2
+   cd examples/model-tasks/music-generation/yue2
    ```
 
 2. No additional environment configuration required — models and dependencies are managed automatically.

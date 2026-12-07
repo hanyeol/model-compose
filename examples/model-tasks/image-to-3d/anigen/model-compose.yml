@@ -13,8 +13,6 @@ workflow:
   job:
     input: ${input}
     output:
-      # AniGen produces a rigged mesh (bones + skin weights baked into the GLB)
-      # and, alongside it, a skeleton-only mesh useful for debugging the rig.
       mesh: ${output.mesh as model-3d/glb}
       skeleton: ${output.skeleton as model-3d/glb}
 
@@ -24,33 +22,21 @@ component:
   driver: custom
   family: anigen
   device: cuda
-  # `VAST-AI/AniGen` bundles every SS-Flow, SLAT-Flow, DAE, DINOv2, DSINE, and
-  # VGG checkpoint the pipeline needs as a single HuggingFace repository.
-  # Accept the license on HuggingFace and export `HF_TOKEN` before starting
-  # the controller if the repo becomes gated.
+  # Accept the license on HuggingFace and export `HF_TOKEN` before starting the controller if the repo becomes gated.
   model:
     provider: huggingface
     repository: VAST-AI/AniGen
     token: ${env.HF_TOKEN}
-  # SS-Flow variants: solo (accurate geometry, default), epic (balanced), duet
-  # (detailed skeleton including fingers).
+  # SS-Flow variants: solo (accurate geometry, default), epic (balanced), duet (detailed skeleton including fingers).
   ss_variant: solo
-  # SLAT-Flow variants: auto (default; the network picks joint count), control
-  # (respects `params.joints_density`; joint count follows the density level).
+  # SLAT-Flow variants: auto (default; the network picks joint count), control (respects `params.joints_density`).
   slat_variant: auto
   max_concurrent_count: 1
-  # AniGen pins torch 2.4/2.5 and installs pytorch3d 0.7.8 + nvdiffrast 0.3.3
-  # from source. Isolate the worker so those pins don't collide with the
-  # controller's stack.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/anigen
+  # AniGen pins torch 2.4/2.5 and installs pytorch3d 0.7.8 + nvdiffrast 0.3.3 from source. Isolate the worker so those pins don't collide with the controller's stack.
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     seed: ${input.seed as integer}
-    # Toggle which outputs the workflow receives — set any to `false` to skip
-    # that result. At least one must remain true.
     return_mesh: ${input.return_mesh as boolean | true}
     return_skeleton: ${input.return_skeleton as boolean | true}
     return_image: ${input.return_image as boolean | false}
@@ -59,8 +45,7 @@ component:
       cfg_scale_slat: ${input.cfg_scale_slat as number | 3.0}
       ss_steps: ${input.ss_steps as integer | 25}
       slat_steps: ${input.slat_steps as integer | 25}
-      # Joint density level (0-4) applied when `slat_variant: control`.
-      # Ignored by `slat_variant: auto`, which picks joint count on its own.
+      # Joint density level (0-4) applied when `slat_variant: control`. Ignored by `slat_variant: auto`.
       joints_density: ${input.joints_density as integer | 1}
       simplify_ratio: ${input.simplify_ratio as number | 0.95}
       fill_holes: ${input.fill_holes as boolean | true}
@@ -68,5 +53,5 @@ component:
       smooth_skin_weights_iters: ${input.smooth_skin_weights_iters as integer | 100}
       smooth_skin_weights_alpha: ${input.smooth_skin_weights_alpha as number | 1.0}
       no_filter_skin_weights: ${input.no_filter_skin_weights as boolean | false}
-      # Baked texture size in pixels; set to 0 to disable texture baking.
+      # Set to 0 to disable texture baking.
       texture_size: ${input.texture_size as integer | 1024}

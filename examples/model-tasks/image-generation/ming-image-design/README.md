@@ -30,7 +30,7 @@ Ming-Image ships custom repo-code modeling files (`modeling_bailingmm2.py`, `pro
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-generation-ming-image-design
+   cd examples/model-tasks/image-generation/ming-image-design
    ```
 2. (Optional) Lower peak VRAM by dropping `width` / `height` to 1024×1024 at call time, or by setting `cpu_offload: true` in `model-compose.yml`.
 

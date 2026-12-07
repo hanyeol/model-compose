@@ -8,10 +8,6 @@ controller:
     port: 8081
 
 workflows:
-  # Entry point: a local Qwen coder authors an HTML motion-graphics page,
-  # html-frame-renderer captures it, video-encoder writes the MP4. A failed
-  # attempt (no HTML in the reply, script error, ready timeout) is fed back
-  # to the model with the page's own error message — renderer-in-the-loop.
   - id: main
     title: Prompt to Motion Graphics
     description: Generate an HTML motion graphic with a local Qwen model and render it to MP4, retrying on render errors.
@@ -32,7 +28,6 @@ workflows:
             duration: ${input.duration}
             frame_rate: ${input.frame_rate}
             iteration: ${iteration}
-            # Previous iteration's result; absent on the first pass.
             previous_html: ${output.html | (none)}
             previous_error: ${output.error | (none)}
         until:
@@ -42,7 +37,6 @@ workflows:
         max_iteration_count: 3
         output: ${output.video as video}
 
-  # One authoring attempt: generate → extract → render → encode.
   - id: attempt
     title: Motion Graphics Attempt
     jobs:
@@ -76,8 +70,7 @@ workflows:
         input:
           frames: ${jobs.render.output}
           frame_rate: ${input.frame_rate}
-        # Frames stream lazily, so page-load and render errors surface here,
-        # carrying the renderer's message (including captured page errors).
+        # Frames stream lazily, so page-load and render errors surface on encode.
         output:
           ok: true
           video: ${output}
@@ -101,10 +94,7 @@ components:
     driver: vllm
     model: Qwen/Qwen3-Coder-30B-A3B-Instruct
     max_concurrent_count: 1
-    runtime:
-      type: virtualenv
-      driver: python
-      path: .venv/vllm
+    runtime: virtualenv
     options:
       max_model_len: 32768
       gpu_memory_utilization: 0.9
@@ -150,9 +140,7 @@ components:
         top_p: 0.9
       output: ${result.choices[0].content[0].text}
 
-  # Pulls the document out of the reply (code fences, chatter). When nothing
-  # matches, the fallback page throws on purpose: the renderer reports the
-  # message back to the loop, so "no HTML" is retried like any render error.
+  # Fallback page throws on purpose so "no HTML" is retried like any render error.
   - id: html-extractor
     type: text-parser
     action:

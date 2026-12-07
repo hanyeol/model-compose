@@ -35,7 +35,7 @@ CLIP(이미지-텍스트)의 경우 양쪽을 임베딩해 코사인을 계산�
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/video-text-scoring
+   cd examples/model-tasks/video-text-scoring/xclip
    ```
 
 2. 추가 환경 설정 불필요 — 모델은 최초 실행 시 자동 다운로드되어 캐시됩니다.

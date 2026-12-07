@@ -42,7 +42,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-upscaling
+   cd examples/model-tasks/image-upscaling/real-esrgan
    ```
 
 2. 추가 환경 구성 불필요 - 모델 및 의존성 자동 관리

@@ -25,7 +25,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/music-generation-yue2
+   cd examples/model-tasks/music-generation/yue2
    ```
 
 2. 无需额外的环境配置 — 模型和依赖项将自动管理。

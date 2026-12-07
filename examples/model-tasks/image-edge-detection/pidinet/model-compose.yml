@@ -1,0 +1,36 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: PiDiNet Edge Map
+  description: Produce a PiDiNet soft-edge map suitable as a ControlNet softedge conditioning input.
+  job:
+    input: ${input}
+    output: ${output as image;base64}
+
+# PiDiNet (Pixel Difference Network, Su et al., ICCV 2021) is the Table 5
+# variant distributed with ControlNet's `lllyasviel/Annotators` repo. It is
+# dramatically lighter than HED (~2 MB vs ~56 MB) while producing comparable
+# soft-edge maps — a good first choice when HED feels heavy.
+component:
+  type: model
+  task: image-edge-detection
+  driver: custom
+  family: pidinet
+  model:
+    provider: huggingface
+    repository: lllyasviel/Annotators
+    filename: table5_pidinet.pth
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # invert: true          # flip to dark edges on bright background
+    # params:
+    #   use_safe_mode: true # suppress weak edges before ControlNet picks them up as background texture
+    #   image_size: 768     # raise input size for sharper edges; lower for speed

@@ -17,9 +17,7 @@ workflow:
 component:
   type: model
   task: image-background-removal
-  model:
-    provider: huggingface
-    repository: ZhengPeng7/BiRefNet
+  model: ZhengPeng7/BiRefNet
   max_concurrent_count: 1
   action:
     image: ${input.image as image}

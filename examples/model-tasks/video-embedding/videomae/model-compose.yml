@@ -1,0 +1,67 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Video Embedding (VideoMAE)
+  description: |
+    Sample frames from an uploaded video and produce a single video-level
+    embedding with VideoMAE (Masked Autoencoders for Video).
+
+    Unlike X-CLIP, VideoMAE is a pure video encoder — it is not aligned with
+    a text encoder, so the resulting vector is a self-supervised
+    representation of visual motion rather than a joint video-text embedding.
+    It is well suited to action-similarity search between videos, clustering,
+    and downstream classifier heads, but not to zero-shot text-to-video
+    retrieval.
+
+    Pipeline:
+      1. Extract frames from the video with ffmpeg.
+      2. The embedder uniformly resamples the extracted list to the frame
+         count VideoMAE expects (16 for `videomae-base`).
+      3. The model's last hidden state is mean-pooled across the token axis
+         and emitted as a 768-d vector.
+  jobs:
+    - id: extract-frames
+      component: frame-extractor
+      input:
+        video: ${input.video as video}
+        frame_interval: ${input.frame_interval | 8}
+        max_frame_count: ${input.max_frame_count | 32}
+
+    - id: embed
+      component: video-embedder
+      depends_on: [ extract-frames ]
+      input:
+        frames: ${jobs.extract-frames.output}
+      output: ${output}
+  output:
+    embedding: ${jobs.embed.output as json}
+
+components:
+  - id: frame-extractor
+    type: video-frame-extractor
+    driver: ffmpeg
+    action:
+      video: ${input.video}
+      frame_interval: ${input.frame_interval}
+      max_frame_count: ${input.max_frame_count}
+      streaming: true
+      output: ${result[].image}
+
+  - id: video-embedder
+    type: model
+    task: video-embedding
+    driver: huggingface
+    architecture: videomae
+    model: MCG-NJU/videomae-base
+    max_concurrent_count: 1
+    action:
+      frames: ${input.frames}
+      params:
+        normalize: true

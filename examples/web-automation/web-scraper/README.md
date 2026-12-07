@@ -51,7 +51,7 @@ cd examples/web-scraper
    curl -X POST http://localhost:8080/api/workflows/runs \
      -H "Content-Type: application/json" \
      -d '{
-       "workflow": "basic-scraping",
+       "workflow": "extract-text",
        "input": {
          "url": "https://example.com",
          "selector": "h1"
@@ -78,7 +78,7 @@ cd examples/web-scraper
    **Using CLI:**
    ```bash
    # Basic scraping
-   model-compose run basic-scraping --input '{
+   model-compose run extract-text --input '{
      "url": "https://example.com",
      "selector": "h1"
    }'
@@ -108,7 +108,7 @@ cd examples/web-scraper
 
 ### 1. Basic Scraping Workflow
 
-**ID**: `basic-scraping`
+**ID**: `extract-text`
 **Description**: Extract text content from a webpage using CSS selectors
 
 #### Input Parameters
@@ -170,7 +170,7 @@ cd examples/web-scraper
 
 ### 4. Form Submission Workflow
 
-**ID**: `form-submission`
+**ID**: `submit-form`
 **Description**: Fill and submit a web form, then extract the resulting content
 
 #### Input Parameters
@@ -194,7 +194,7 @@ cd examples/web-scraper
 
 ### 5. Multiple Elements Workflow
 
-**ID**: `multiple-elements`
+**ID**: `extract-elements`
 **Description**: Extract text from multiple elements matching a selector
 
 #### Input Parameters
@@ -216,7 +216,7 @@ cd examples/web-scraper
 
 ### 6. XPath Extraction Workflow
 
-**ID**: `xpath-extraction`
+**ID**: `extract-xpath`
 **Description**: Use XPath expressions to extract specific content from a webpage
 
 #### Input Parameters
@@ -236,7 +236,7 @@ cd examples/web-scraper
 
 ### 7. HTML Extraction Workflow
 
-**ID**: `html-extraction`
+**ID**: `extract-html`
 **Description**: Extract HTML markup of specific elements for further processing
 
 #### Input Parameters

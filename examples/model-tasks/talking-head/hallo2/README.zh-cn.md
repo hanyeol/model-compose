@@ -38,7 +38,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/talking-head-hallo2
+   cd examples/model-tasks/talking-head/hallo2
    ```
 
 2. 无需额外的环境配置 — Hallo2 检查点包（`fudan-generative-ai/hallo2`）在首次运行时从 Hugging Face 自动下载并缓存。

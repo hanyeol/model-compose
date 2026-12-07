@@ -21,9 +21,7 @@ component:
   # Nemotron-3-Diarization is a ~100M-param Sortformer-based model that emits
   # per-frame speaker logits for up to 8 concurrent speakers. Input audio is
   # downmixed to mono at the model's target sample rate (16 kHz).
-  model:
-    provider: huggingface
-    repository: nvidia/Nemotron-3-Diarization
+  model: nvidia/Nemotron-3-Diarization
   max_concurrent_count: 1
   action:
     audio: ${input.audio as audio}

@@ -37,7 +37,7 @@
 
 1. 进入本示例目录：
    ```bash
-   cd examples/model-tasks/text-embedding-lfm2
+   cd examples/model-tasks/text-embedding/lfm2
    ```
 
 2. 无需额外的环境配置 —— 模型和依赖项在首次运行时会自动下载和缓存。

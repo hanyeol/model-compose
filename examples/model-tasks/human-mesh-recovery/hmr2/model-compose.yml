@@ -1,0 +1,56 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: HMR2 Single-Image SMPL Recovery
+  description: Recover SMPL body parameters and a 3D mesh from a single image using HMR2.0 (4D-Humans).
+  job:
+    input: ${input}
+    output:
+      mesh: ${output.people[0].mesh as model-3d}
+      metadata: ${output.people[0].metadata as json}
+      joints_3d: ${output.people[0].joints_3d as json}
+      joints_2d: ${output.people[0].joints_2d as json}
+      camera: ${output.people[0].camera as json}
+      bounding_box: ${output.people[0].bounding_box as json}
+      score: ${output.people[0].score}
+      width: ${output.width}
+      height: ${output.height}
+
+component:
+  type: model
+  task: human-mesh-recovery
+  driver: custom
+  family: hmr2
+  device: cuda
+  # SMPL is gated — accept the license at https://smpl.is.tue.mpg.de and point this at the neutral .pkl you downloaded.
+  smpl_model: models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl
+  max_concurrent_count: 1
+  # 4D-Humans pins torch for Detectron2's CUDA extension build; isolate the worker.
+  runtime:
+    type: virtualenv
+    path: .venv/hmr2
+    remote:
+      type: ssh
+      host: 192.168.0.235
+      user: astaria
+      key: ~/.ssh/brain-wave-key.pem
+      working_dir: ~/Projects/model-compose/examples
+  action:
+    image: ${input.image as image}
+    max_person_count: ${input.max_person_count as integer | 1}
+    return_joints_3d: ${input.return_joints_3d as boolean | true}
+    return_joints_2d: ${input.return_joints_2d as boolean | false}
+    return_vertices: ${input.return_vertices as boolean | false}
+    return_mesh: ${input.return_mesh as boolean | true}
+    return_camera: ${input.return_camera as boolean | false}
+    return_metadata: ${input.return_metadata as boolean | true}
+    params:
+      min_confidence: ${input.min_confidence as number | 0.5}
+      rescale_factor: ${input.rescale_factor as number | 2.0}

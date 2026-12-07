@@ -37,7 +37,7 @@ git clone https://github.com/FireRedTeam/FireRedTTS3.git
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-to-speech-clone-fireredtts3
+   cd examples/model-tasks/text-to-speech/fireredtts3-clone
    ```
 
 2. 无需额外的环境配置 - 模型权重和依赖会自动管理。

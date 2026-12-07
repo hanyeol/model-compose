@@ -113,9 +113,6 @@ components:
     type: screen-capture
     driver: ffmpeg
     actions:
-      # Full-display capture. `duration` bounds the capture so the workflow
-      # completes; leave it `null` if a downstream consumer will close the
-      # stream itself.
       - id: desktop
         video_source: display
         display: ${input.display as integer | 0}
@@ -124,9 +121,7 @@ components:
         include_audio: false
         duration: ${input.duration as string | 5s}
 
-      # Region capture. On macOS the region is applied via a `-vf crop` filter
-      # after avfoundation; on Windows/Linux the region flags go straight to
-      # gdigrab / x11grab so only the region is ever encoded.
+      # `title` and `app` are case-insensitive substrings; provide either or both.
       - id: region
         video_source: region
         display: ${input.display as integer | 0}
@@ -140,10 +135,7 @@ components:
         include_audio: false
         duration: ${input.duration as string | 5s}
 
-      # Window capture. `title` and `app` are case-insensitive substrings —
-      # provide either or both. On Windows, ffmpeg's gdigrab keeps following
-      # the window as it moves. On macOS and Linux the driver looks up the
-      # window's on-screen rect and captures that region for the duration.
+      # On macOS/Linux the window rect is captured once as a region — it must stay in place.
       - id: window
         video_source: window
         window:
@@ -154,8 +146,6 @@ components:
         include_audio: false
         duration: ${input.duration as string | 5s}
 
-      # Microphone-only capture. Uses avfoundation on macOS, dshow on Windows,
-      # pulse on Linux. No Screen Recording permission required.
       - id: microphone
         include_video: false
         include_audio: true

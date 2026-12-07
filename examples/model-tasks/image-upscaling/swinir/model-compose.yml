@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Upscale Image with SwinIR
+  description: Upscale input images using a SwinIR transformer-based super-resolution model.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# No built-in default checkpoint. Download from https://github.com/JingyunLiang/SwinIR/releases.
+component:
+  type: model
+  task: image-upscaling
+  driver: custom
+  family: swinir
+  model:
+    provider: local
+    path: ./003_realSR_BSRGAN_DFO_s64w8_SwinIR-L_x4_GAN.pth
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    params:
+      task: real_sr
+      # Must match the checkpoint's upscale factor (1 for dn/jpeg_car).
+      scale: 4
+      # Must match the `_s64w8_` tag in the official filename.
+      window_size: 8
+      # Set to 0 to disable tiling.
+      tile_size: 400
+      tile_overlap: 32

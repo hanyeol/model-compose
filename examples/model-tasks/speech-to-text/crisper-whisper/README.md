@@ -43,7 +43,7 @@ Compared to stock Whisper, CrisperWhisper 2.0 is tuned for verbatim, timing-accu
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/speech-to-text-crisper-whisper
+   cd examples/model-tasks/speech-to-text/crisper-whisper
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

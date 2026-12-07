@@ -17,7 +17,6 @@
 
 - model-compose가 설치되어 PATH에서 사용 가능
 - `llama-cpp-python` 설치 (아래 설치 방법 참조)
-- `./models/nomic-embed-text-v1.5.Q4_K_M.gguf` 경로에 GGUF 임베딩 모델 파일 배치
 
 ### llama-cpp-python 설치
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### GGUF 임베딩 모델 다운로드
-
-```bash
-mkdir -p models
-
-# HuggingFace에서 nomic-embed-text-v1.5 Q4_K_M 다운로드
-curl -L -o models/nomic-embed-text-v1.5.Q4_K_M.gguf \
-  https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
-```
-
 ### 환경 구성
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-embedding-llamacpp
+   cd examples/model-tasks/text-embedding/sbert-quantized/llamacpp
    ```
-
-2. GGUF 임베딩 모델 파일을 `./models/` 아래에 배치합니다.
 
 ## 실행 방법
 
@@ -86,7 +73,7 @@ curl -L -o models/nomic-embed-text-v1.5.Q4_K_M.gguf \
 ### Text Embedding Model 컴포넌트
 - **유형**: text-embedding task를 가진 Model 컴포넌트
 - **드라이버**: `llamacpp`
-- **모델**: GGUF 양자화 임베딩 모델 (기본: nomic-embed-text-v1.5 Q4_K_M)
+- **모델**: GGUF 양자화 임베딩 모델 (기본: all-MiniLM-L6-v2 Q4_K_M)
 - **기능**:
   - llama.cpp를 이용한 CPU 최적화 추론
   - 자동 `embedding=True` 모드 활성화
@@ -118,12 +105,12 @@ component:
   task: text-embedding
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/nomic-embed-text-v1.5.Q4_K_M.gguf
-    format: gguf
+    provider: huggingface
+    repository: leliuga/all-MiniLM-L6-v2-GGUF
+    filename: all-MiniLM-L6-v2.Q4_K_M.gguf
   device: cuda        # macOS는 "metal"
   n_gpu_layers: -1    # -1 = 전체 레이어 오프로딩
-  context_length: 2048
+  context_length: 512
   action:
     text: ${input.text}
     params:
@@ -155,7 +142,7 @@ component:
 
 ### 최소 요구사항 (CPU)
 - **RAM**: 1GB+ (모델 크기 및 양자화에 따라 다름)
-- **디스크 공간**: 모델 파일 크기 (nomic-embed Q4_K_M ≈ 80MB)
+- **디스크 공간**: 모델 파일 크기 (all-MiniLM-L6-v2 Q4_K_M ≈ 21MB)
 - **CPU**: 최신 x86_64 또는 ARM64 프로세서
 
 ### 권장 사양 (GPU)
@@ -166,7 +153,8 @@ component:
 
 | 모델 | 차원수 | 크기 (Q4) | 용도 |
 |-----|--------|---------|------|
-| `nomic-ai/nomic-embed-text-v1.5-GGUF` | 768 | ~80MB | 범용 |
+| `leliuga/all-MiniLM-L6-v2-GGUF` | 384 | ~21MB | 경량 범용 (기본) |
+| `nomic-ai/nomic-embed-text-v1.5-GGUF` | 768 | ~80MB | 고품질 범용 |
 | `CompendiumLabs/bge-large-en-v1.5-gguf` | 1024 | ~300MB | 고품질 영어 |
 | `CompendiumLabs/bge-m3-gguf` | 1024 | ~600MB | 다국어 |
 

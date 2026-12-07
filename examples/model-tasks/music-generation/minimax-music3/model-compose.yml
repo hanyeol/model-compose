@@ -1,0 +1,36 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Music (MiniMax-Music3)
+  description: Compose a song from a structured prompt and optional lyrics using MiniMax-Music3.
+  job:
+    component: minimax-music3
+    action: generate
+    input: ${input}
+    output: ${output as audio/wav}
+
+component:
+  id: minimax-music3
+  type: model
+  task: music-generation
+  driver: custom
+  family: minimax-music3
+  model: MiniMaxAI/MiniMax-Music3
+  # Low-VRAM recipe (uncomment to enable):
+  # cpu_offload: model        # ~22 GB with HF auto offload
+  # cpu_offload: sequential   # ~8 GB with group offload of the language model
+  max_concurrent_count: 1
+  action:
+    method: generate
+    prompt: ${input.prompt as text}
+    lyrics: ${input.lyrics as text}
+    seed: ${input.seed as integer | 42}
+    params:
+      duration: ${input.duration as number | 60.0}

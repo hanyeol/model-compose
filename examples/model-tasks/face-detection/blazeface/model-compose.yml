@@ -1,0 +1,36 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Detect Faces from Image
+  description: Detect faces and 6-point keypoints from an input image using MediaPipe BlazeFace (short-range).
+  job:
+    input: ${input}
+    output:
+      faces: ${output.faces as json}
+      width: ${output.width}
+      height: ${output.height}
+
+component:
+  type: model
+  task: face-detection
+  driver: custom
+  family: blazeface
+  max_concurrent_count: 1
+  # Default model (downloaded on first use); uncomment and edit to override.
+  # model:
+  #   provider: local
+  #   url: https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite
+  action:
+    image: ${input.image as image}
+    max_detection_count: ${input.max_detection_count | 0}
+    crop_margin_ratio: ${input.crop_margin_ratio as number | 0.0}
+    return_landmarks: ${input.return_landmarks as boolean | false}
+    params:
+      min_confidence: ${input.min_confidence | 0.5}

@@ -12,7 +12,7 @@ workflows:
     title: Insert Text Embedding
     description: Generate text embedding and insert it into Milvus vector database
     jobs:
-      - id: embedding-sentence
+      - id: embed-sentence
         component: embedding-model
         input: ${input}
         output: ${output}
@@ -21,16 +21,16 @@ workflows:
         component: vector-store
         action: insert
         input:
-          vector: ${jobs.embedding-sentence.output}
+          vector: ${jobs.embed-sentence.output}
           metadata: ${input}
         output: ${output as json}
-        depends_on: [ embedding-sentence ]
+        depends_on: [ embed-sentence ]
 
   - id: update-sentence-embedding
     title: Update Text Embedding
     description: Generate new text embedding and update existing vector in Milvus database
     jobs:
-      - id: embedding-sentence
+      - id: embed-sentence
         component: embedding-model
         input: ${input}
         output: ${output}
@@ -39,18 +39,18 @@ workflows:
         component: vector-store
         action: update
         input:
-          vector: ${jobs.embedding-sentence.output}
+          vector: ${jobs.embed-sentence.output}
           vector_id: ${input.vector_id as integer}
           metadata:
             text: ${input.text}
         output: ${output as json}
-        depends_on: [ embedding-sentence ]
+        depends_on: [ embed-sentence ]
 
   - id: search-sentence-embeddings
     title: Search Similar Embeddings
     description: Generate query embedding and search for similar vectors in Milvus database
     jobs:
-      - id: embedding-sentence
+      - id: embed-sentence
         component: embedding-model
         input: ${input}
         output: ${output}
@@ -59,9 +59,9 @@ workflows:
         component: vector-store
         action: search
         input:
-          vector: ${jobs.embedding-sentence.output}
+          vector: ${jobs.embed-sentence.output}
         output: ${output as object[]/id,score,metadata.text}
-        depends_on: [ embedding-sentence ]
+        depends_on: [ embed-sentence ]
 
   - id: delete-sentence-embedding
     title: Delete Text Embedding

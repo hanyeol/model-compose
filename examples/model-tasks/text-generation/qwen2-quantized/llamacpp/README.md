@@ -17,7 +17,6 @@ This workflow provides local text generation that:
 
 - model-compose installed and available in your PATH
 - `llama-cpp-python` installed (see installation below)
-- A GGUF model file placed at `./models/llama-3.2-1b-instruct-q4_k_m.gguf`
 
 ### Install llama-cpp-python
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### Download a GGUF Model
-
-```bash
-mkdir -p models
-
-# Download Llama-3.2-1B-Instruct Q4_K_M from HuggingFace
-curl -L -o models/llama-3.2-1b-instruct-q4_k_m.gguf \
-  https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-```
-
 ### Environment Configuration
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-generation-llamacpp
+   cd examples/model-tasks/text-generation/qwen2-quantized/llamacpp
    ```
-
-2. Place your GGUF model file under `./models/`.
 
 ## How to Run
 
@@ -119,9 +106,9 @@ component:
   task: text-generation
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: Qwen/Qwen2-1.5B-Instruct-GGUF
+    filename: qwen2-1_5b-instruct-q4_k_m.gguf
   device: cuda        # or "metal" on macOS
   n_gpu_layers: -1    # -1 = offload all layers
   context_length: 4096
@@ -138,9 +125,9 @@ component:
   task: text-generation
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
-    format: gguf
+    provider: huggingface
+    repository: TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+    filename: mistral-7b-instruct-v0.2.Q4_K_M.gguf
   context_length: 8192
   action:
     text: ${input.prompt as text}
@@ -160,11 +147,11 @@ component:
 
 ### Minimum Requirements (CPU)
 - **RAM**: 2GB+ (depends on model size and quantization)
-- **Disk Space**: Model file size (Q4_K_M of 1B ≈ 0.8GB)
+- **Disk Space**: Model file size (Q4_K_M of 1.5B ≈ 1GB)
 - **CPU**: Any modern x86_64 or ARM64 processor
 
 ### Recommended (GPU)
-- **VRAM**: 2GB+ for 1B models, 6GB+ for 7B models
+- **VRAM**: 2GB+ for 1.5B models, 6GB+ for 7B models
 - **GPU**: NVIDIA (CUDA) or Apple Silicon (Metal)
 
 ## GGUF Quantization Guide
@@ -182,4 +169,3 @@ component:
 1. **`llama_cpp` not found**: Install with `pip install llama-cpp-python`
 2. **Out of memory**: Use a smaller quantization (Q4 or Q2) or a smaller model
 3. **Slow inference**: Enable GPU offloading with `n_gpu_layers: -1`
-4. **Model file not found**: Verify the `path` in the YAML matches your file location

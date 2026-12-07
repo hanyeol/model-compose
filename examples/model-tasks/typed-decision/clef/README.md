@@ -46,7 +46,7 @@ Compared to prompting a general chat model to return JSON, Clef is a 27B multimo
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/typed-decision-clef
+   cd examples/model-tasks/typed-decision/clef
    ```
 
 2. No additional environment configuration required — the Clef checkpoint and dependencies are managed automatically.

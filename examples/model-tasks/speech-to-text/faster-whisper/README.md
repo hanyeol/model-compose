@@ -42,7 +42,7 @@ Compared to stock Whisper, Faster-Whisper is a drop-in replacement focused on th
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/speech-to-text-faster-whisper
+   cd examples/model-tasks/speech-to-text/faster-whisper
    ```
 
 2. No additional environment configuration is required — the model and its dependencies are managed automatically.

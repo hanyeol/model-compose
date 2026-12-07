@@ -1,0 +1,135 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: GVHMR Temporal SMPL-X Recovery
+  description: |
+    Sample frames from an uploaded video at a fixed interval, track the person
+    across frames (bounding box + COCO-17 keypoints), then feed the frame
+    stream and the paired track into GVHMR to recover per-frame SMPL-X
+    parameters and a gravity-aligned world camera trajectory.
+
+    Pipeline:
+      1. Extract frames from the video with ffmpeg at a fixed interval.
+      2. Track the person with a YOLO pose tracker. `return_detections`
+         emits one entry per frame carrying bounding box + keypoints, which is
+         exactly the contract GVHMR consumes.
+      3. Run GVHMR. The driver skips YOLO/VitPose (reusing the tracker's
+         output) and only runs the HMR2 ViT feature extractor and SimpleVO
+         internally before invoking the SMPL-X network.
+  jobs:
+    - id: extract-frames
+      component: frame-extractor
+      input:
+        video: ${input.video as video}
+        frame_interval: ${input.frame_interval | 2}
+
+    - id: track
+      component: pose-tracker
+      depends_on: [ extract-frames ]
+      input:
+        frames: ${jobs.extract-frames.output}
+        frame_rate: ${input.sampled_frame_rate | 15.0}
+
+    - id: recover
+      component: gvhmr
+      depends_on: [ extract-frames, track ]
+      input:
+        frames: ${jobs.extract-frames.output}
+        tracks: ${jobs.track.output.detections}
+        frame_rate: ${input.sampled_frame_rate | 15.0}
+        min_confidence: ${input.min_confidence | 0.5}
+        static_camera: ${input.static_camera as boolean | false}
+        focal_length: ${input.focal_length}
+        track_id: ${input.track_id}
+        return_joints_3d: ${input.return_joints_3d as boolean | true}
+        return_vertices: ${input.return_vertices as boolean | false}
+        return_mesh: ${input.return_mesh as boolean | true}
+        return_camera: ${input.return_camera as boolean | true}
+        return_metadata: ${input.return_metadata as boolean | true}
+  output: ${jobs.recover.output as json}
+
+components:
+  - id: frame-extractor
+    type: video-frame-extractor
+    driver: ffmpeg
+    action:
+      video: ${input.video}
+      frame_interval: ${input.frame_interval}
+      output: ${result[*].image}
+
+  - id: pose-tracker
+    type: model
+    task: pose-tracking
+    driver: custom
+    family: yolo
+    device: cuda
+    model:
+      provider: local
+      url: https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x-pose.pt
+    runtime:
+      type: virtualenv
+      driver: python
+      path: .venv/yolo
+      remote:
+        type: ssh
+        host: 192.168.0.235
+        user: astaria
+        key: ~/.ssh/brain-wave-key.pem
+        working_dir: ~/Projects/model-compose/examples
+    action:
+      frames: ${input.frames}
+      frame_rate: ${input.frame_rate}
+      return_detections: true
+      return_keypoints: true
+      return_tracks: false
+      params:
+        min_confidence: 0.5
+
+  - id: gvhmr
+    type: model
+    task: human-mesh-recovery
+    driver: custom
+    family: gvhmr
+    device: cuda
+    # Checkpoints come from the camenduru/GVHMR HuggingFace mirror by default
+    # (upstream ships them only via Google Drive). Override `model` to point at
+    # ryanrudes/gvhmr, your own mirror, or a pre-downloaded directory.
+    # SMPL-X is gated — accept the license at https://smpl-x.is.tue.mpg.de
+    # and point this at the directory containing SMPLX_NEUTRAL.npz.
+    smplx_model: models/smplx
+    max_concurrent_count: 1
+    # ryanrudes/gvhmr vendors pytorch3d + HMR2 ViT; isolate the model worker
+    # so those don't collide with the controller's stack.
+    runtime:
+      type: virtualenv
+      driver: python
+      path: .venv/gvhmr
+      remote:
+        type: ssh
+        host: 192.168.0.235
+        user: astaria
+        key: ~/.ssh/brain-wave-key.pem
+        working_dir: ~/Projects/model-compose/examples
+    action:
+      frames: ${input.frames}
+      tracks: ${input.tracks}
+      frame_rate: ${input.frame_rate}
+      return_joints_3d: ${input.return_joints_3d}
+      return_vertices: ${input.return_vertices}
+      return_mesh: ${input.return_mesh}
+      return_camera: ${input.return_camera}
+      return_metadata: ${input.return_metadata}
+      params:
+        min_confidence: ${input.min_confidence}
+        # Disable camera trajectory estimation when the input was shot from a
+        # tripod; the global SMPL-X path still runs but skips SLAM.
+        static_camera: ${input.static_camera}
+        focal_length: ${input.focal_length}
+        track_id: ${input.track_id}

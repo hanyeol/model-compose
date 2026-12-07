@@ -20,11 +20,11 @@ component:
   task: text-embedding
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/nomic-embed-text-v1.5.Q4_K_M.gguf
-    format: gguf
+    provider: huggingface
+    repository: leliuga/all-MiniLM-L6-v2-GGUF
+    filename: all-MiniLM-L6-v2.Q4_K_M.gguf
   device: cpu
-  context_length: 2048
+  context_length: 512
   n_batch: 512
   preload: true
   action:

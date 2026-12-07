@@ -29,7 +29,7 @@ This workflow provides local text-to-image generation that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-generation-qwen-image
+   cd examples/model-tasks/image-generation/qwen-image
    ```
 
 2. Accept the Qwen Research License at https://huggingface.co/Qwen/Qwen-Image-2.1, then create `.env` from the sample and paste in a HuggingFace access token that has access to it:

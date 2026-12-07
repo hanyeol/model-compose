@@ -1,0 +1,31 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Generate Image Embedding (SigLIP)
+  description: Generate an L2-normalized image embedding using Google's SigLIP base patch16-256.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: image-embedding
+  driver: huggingface
+  architecture: siglip
+  model: google/siglip-base-patch16-256
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # SigLIP exposes a built-in pooler; `pooling` is ignored but kept at
+    # `cls` for consistency with other architectures.
+    params:
+      pooling: cls
+      normalize: true

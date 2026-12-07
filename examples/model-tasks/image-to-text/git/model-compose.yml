@@ -1,0 +1,31 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Image Captioning (GIT)
+  description: Generate captions for images using Microsoft's GIT (Generative Image-to-text Transformer).
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-to-text
+  driver: huggingface
+  architecture: git
+  # GIT-base-coco is caption-tuned on MS COCO; swap to `microsoft/git-large-coco`
+  # for noticeably more detailed captions at ~3x the parameter count.
+  model: microsoft/git-base-coco
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # GIT can also answer short questions when a prompt is supplied; omit the
+    # prompt for pure COCO-style captioning.
+    prompt: ${input.prompt as text}

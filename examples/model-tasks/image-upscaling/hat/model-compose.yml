@@ -1,0 +1,33 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Upscale Image with HAT
+  description: Upscale input images using a HAT ONNX super-resolution model.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# HAT (Hybrid Attention Transformer) is distributed as an ONNX export of the
+# official Real_HAT_GAN_sharper checkpoint from XPixelGroup/HAT (Apache 2.0).
+# The driver reads the super-resolution factor and tile size from the ONNX
+# graph itself, so a 4x export produces 4x output and an x2/x8 export would
+# just work. The Maho export is fp32-only (fp16 produces NaN pixels).
+component:
+  type: model
+  task: image-upscaling
+  driver: custom
+  family: hat
+  model:
+    provider: huggingface
+    repository: MahoCommerce/Real_HAT_GAN_sharper-ONNX
+    filename: onnx/model.onnx
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}

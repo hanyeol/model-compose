@@ -40,7 +40,7 @@ Unlike cloud-based chat APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/chat-completion
+   cd examples/model-tasks/chat-completion/smollm3/huggingface
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

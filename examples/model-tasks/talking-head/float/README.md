@@ -38,7 +38,7 @@ Unlike cloud talking-head services, running Float locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/talking-head-float
+   cd examples/model-tasks/talking-head/float
    ```
 
 2. No additional environment configuration required — the Float checkpoint bundle (`yuvraj108c/float`) is downloaded from Hugging Face and cached automatically on first run.

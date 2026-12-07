@@ -1,0 +1,30 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Zero-Shot Text Classification
+  description: Classify text into caller-supplied labels using an NLI-based zero-shot model.
+  job:
+    input: ${input}
+    output:
+      predicted: ${output}
+
+component:
+  type: model
+  task: text-classification
+  # MoritzLaurer's DeBERTa-v3 zero-shot-v2.0 is trained on entailment data so
+  # the same checkpoint can be re-pointed at arbitrary label sets by overriding
+  # `labels` below — no fine-tuning required.
+  model: MoritzLaurer/deberta-v3-base-zeroshot-v2.0
+  driver: huggingface
+  labels: [ positive, negative, neutral ]
+  max_concurrent_count: 1
+  action:
+    text: ${input.text}
+    return_probabilities: true

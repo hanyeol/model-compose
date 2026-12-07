@@ -38,7 +38,7 @@ Unlike cloud talking-head services, running Hallo3 locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/talking-head-hallo3
+   cd examples/model-tasks/talking-head/hallo3
    ```
 
 2. No additional environment configuration required — the Hallo3 checkpoint bundle (`fudan-generative-ai/hallo3`) is downloaded from Hugging Face and cached automatically on first run.

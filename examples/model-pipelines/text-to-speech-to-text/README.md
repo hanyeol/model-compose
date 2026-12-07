@@ -27,7 +27,7 @@ The PCM audio stream produced by the TTS model is passed directly to the STT mod
 ### Environment Configuration
 
 ```bash
-cd examples/model-tasks/text-to-speech-to-text
+cd examples/model-pipelines/text-to-speech-to-text
 ```
 
 No additional configuration required — models and dependencies are managed automatically.

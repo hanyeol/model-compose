@@ -51,7 +51,7 @@ cd examples/web-scraper
    curl -X POST http://localhost:8080/api/workflows/runs \
      -H "Content-Type: application/json" \
      -d '{
-       "workflow": "basic-scraping",
+       "workflow": "extract-text",
        "input": {
          "url": "https://example.com",
          "selector": "h1"
@@ -78,7 +78,7 @@ cd examples/web-scraper
    **CLI 사용:**
    ```bash
    # 기본 스크레이핑
-   model-compose run basic-scraping --input '{
+   model-compose run extract-text --input '{
      "url": "https://example.com",
      "selector": "h1"
    }'
@@ -108,7 +108,7 @@ cd examples/web-scraper
 
 ### 1. Basic Scraping 워크플로우
 
-**ID**: `basic-scraping`
+**ID**: `extract-text`
 **설명**: CSS 셀렉터를 사용해 웹 페이지에서 텍스트 콘텐츠 추출
 
 #### 입력 매개변수
@@ -170,7 +170,7 @@ cd examples/web-scraper
 
 ### 4. Form Submission 워크플로우
 
-**ID**: `form-submission`
+**ID**: `submit-form`
 **설명**: 웹 폼을 채우고 제출한 뒤 결과 콘텐츠 추출
 
 #### 입력 매개변수
@@ -194,7 +194,7 @@ cd examples/web-scraper
 
 ### 5. Multiple Elements 워크플로우
 
-**ID**: `multiple-elements`
+**ID**: `extract-elements`
 **설명**: 셀렉터와 일치하는 여러 요소에서 텍스트 추출
 
 #### 입력 매개변수
@@ -216,7 +216,7 @@ cd examples/web-scraper
 
 ### 6. XPath Extraction 워크플로우
 
-**ID**: `xpath-extraction`
+**ID**: `extract-xpath`
 **설명**: XPath 표현식을 사용해 웹 페이지에서 특정 콘텐츠 추출
 
 #### 입력 매개변수
@@ -236,7 +236,7 @@ cd examples/web-scraper
 
 ### 7. HTML Extraction 워크플로우
 
-**ID**: `html-extraction`
+**ID**: `extract-html`
 **설명**: 추가 처리를 위해 특정 요소의 HTML 마크업 추출
 
 #### 입력 매개변수

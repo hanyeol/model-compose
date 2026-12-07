@@ -45,7 +45,7 @@ Compared to prompting a general chat model to return JSON, Nimble is purpose-bui
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/typed-decision-nimble
+   cd examples/model-tasks/typed-decision/nimble
    ```
 
 2. No additional environment configuration required — model, adapter, and dependencies are managed automatically.

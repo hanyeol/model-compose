@@ -11,12 +11,12 @@ workflow:
   title: Text to Speech to Text
   description: Convert text to speech using Qwen3-TTS, then transcribe back to text using Whisper.
   jobs:
-    - id: tts
+    - id: synthesize
       component: tts-model
       input: ${input}
       output: ${output as audio/pcm}
 
-    - id: stt
+    - id: transcribe
       component: stt-model
       input: ${input}
       output:
@@ -33,7 +33,7 @@ components:
     driver: custom
     family: qwen
     model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-    device: cuda:0
+    device: cuda
     max_concurrent_count: 1
     action:
       method: generate
@@ -45,7 +45,7 @@ components:
     task: speech-to-text
     architecture: whisper
     model: openai/whisper-large-v3-turbo
-    device: cuda:0
+    device: cuda
     max_concurrent_count: 1
     action:
       audio: ${tts.output as audio}

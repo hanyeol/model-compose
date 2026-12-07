@@ -25,7 +25,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/music-generation-yue2
+   cd examples/model-tasks/music-generation/yue2
    ```
 
 2. 추가 환경 구성은 필요하지 않습니다 — 모델과 종속성이 자동으로 관리됩니다.

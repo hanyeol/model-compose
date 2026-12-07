@@ -38,7 +38,7 @@ Unlike cloud lip-sync services, running Wav2Lip locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/lip-sync-wav2lip
+   cd examples/model-tasks/lip-sync/wav2lip
    ```
 
 2. No additional environment configuration required — the Wav2Lip generator checkpoint (`Wav2Lip_GAN.pth`) is downloaded from the Easy-Wav2Lip release mirror and cached under `~/.cache/mindor/models/wav2lip/` on first run.

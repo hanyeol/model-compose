@@ -40,7 +40,7 @@
 
 1. 进入本示例目录:
    ```bash
-   cd examples/model-tasks/image-to-3d-anigen
+   cd examples/model-tasks/image-to-3d/anigen
    ```
 
 2. 默认无需 HuggingFace token — `VAST-AI/AniGen` 快照公开可下载。如果部署在需要认证的镜像后,按常规方式在 `.env` 中设置 `HF_TOKEN`。

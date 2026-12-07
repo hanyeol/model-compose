@@ -35,7 +35,7 @@ git clone https://github.com/FireRedTeam/FireRedTTS3.git
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-to-speech-design-fireredtts3
+   cd examples/model-tasks/text-to-speech/fireredtts3-design
    ```
 
 2. 추가 환경 구성이 필요 없습니다 - 모델 가중치와 의존성은 자동으로 관리됩니다.

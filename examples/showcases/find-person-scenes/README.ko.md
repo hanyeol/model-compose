@@ -29,7 +29,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/showcase/find-person-scenes
+   cd examples/showcases/find-person-scenes
    ```
 
 2. 대상 얼굴 이미지(찾고자 하는 인물의 선명한 정면 사진)와 검색할 영상을 준비합니다.

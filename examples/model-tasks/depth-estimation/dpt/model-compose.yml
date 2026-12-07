@@ -1,0 +1,26 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Estimate Image Depth (DPT)
+  description: Generate a monocular depth map from an input image using Intel's DPT-Large.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+component:
+  type: model
+  task: depth-estimation
+  driver: huggingface
+  architecture: dpt
+  model: Intel/dpt-large
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # invert: true   # uncomment for ControlNet depth that expects farther=brighter

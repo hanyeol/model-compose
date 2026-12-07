@@ -41,8 +41,6 @@ components:
     actions:
       - id: concat
         method: concat
-        # Two videos are stitched in order. Different resolutions/codecs are
-        # re-encoded through ffmpeg's concat filter so they line up safely.
         videos:
           - ${input.first as video}
           - ${input.second as video}
@@ -55,30 +53,19 @@ components:
 
       - id: overlay-single
         method: overlay
-        # `overlay` as a single string is auto-wrapped into a one-element list,
-        # and `placement` as a single object is likewise wrapped, so the common
-        # watermark case stays terse.
         video: ${input.base as video}
         overlay: ${input.overlay as video}
         placement:
           x: ${input.x | 20}
           y: ${input.y | 20}
           width: ${input.width | 320}
-        # `audio_mode: base` keeps the base video's audio and drops the overlay's.
-        # Use `overlay` to keep only the overlay's audio, `mix` to combine
-        # both, or `none` to strip audio entirely.
+        # `audio_mode`: `base` keeps base audio; `overlay` keeps overlay audio; `mix` combines; `none` strips audio.
         audio_mode: base
-        # `duration_mode: base` stops the output when the base ends (typical
-        # watermark). Use `longest` to keep rolling until the last stream ends
-        # (base pads with its final frame) or `shortest` to stop as soon as
-        # any stream ends.
+        # `duration_mode`: `base` stops when base ends; `longest` keeps rolling; `shortest` stops at first end.
         duration_mode: ${input.duration_mode as select/base,longest,shortest | base}
 
       - id: overlay-multiple
         method: overlay
-        # Two overlays composited on top of the base in list order — the first
-        # lands on the base, the second lands on that result. Each overlay has
-        # its own placement; a single placement object would broadcast.
         video: ${input.base as video}
         overlay:
           - ${input.overlay_a as video}

@@ -39,7 +39,7 @@ Compared to cloud-hosted video restyling services:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/video-to-video-animatediff
+   cd examples/model-tasks/video-to-video/animatediff
    ```
 
 2. No additional environment configuration required — the base checkpoint (`Realistic_Vision_V5.1_noVAE`), motion adapter (`animatediff-motion-adapter-v1-5-3`), and IP-Adapter (`h94/IP-Adapter`) are downloaded from HuggingFace Hub and cached under `~/.cache/huggingface/` on first run.

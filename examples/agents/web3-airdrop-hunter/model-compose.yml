@@ -45,7 +45,7 @@ workflows:
     name: fetch_hottest_airdrops
     description: Fetch the hottest airdrops list from airdrops.io. Returns a JSON list of airdrop project names currently trending. Use this as your primary source for airdrop information.
     jobs:
-      - id: titles
+      - id: fetch-titles
         component: airdrops-io-titles
         input:
           query: ${input.query | all @(description Ignored, pass any value)}
@@ -148,9 +148,6 @@ components:
         Content-Type: application/json
       body:
         model: gpt-4o
-        # Canonical (block form) messages → OpenAI Chat Completions wire format.
-        # Default shape is {role, content} for system/user; assistant and tool
-        # override selectively via "?".
         messages:
           "*": ${input.messages}
           role: ${item.role}
@@ -180,13 +177,10 @@ components:
               if_true:
                 tool_call_id: ${item.content[0].id}
                 content: ${item.content[0].content}
-        # Canonical tool schemas → OpenAI's function-tool wrapper.
         tools:
           "*": ${input.tools}
           type: function
           function: ${item}
-      # OpenAI response → dict the agent consumes.
-      # OpenAI response → canonical assistant message the agent consumes.
       output:
         role: assistant
         content:
@@ -220,8 +214,6 @@ components:
       output:
         protocols: ${response[:20]}
 
-  # --- Airdrop scraping components ---
-
   - id: airdrops-io-titles
     type: web-scraper
     headers:
@@ -233,8 +225,6 @@ components:
       extract_mode: text
       multiple: true
       output: ${result}
-
-  # --- General web scraping components ---
 
   - id: page-scraper
     type: web-scraper

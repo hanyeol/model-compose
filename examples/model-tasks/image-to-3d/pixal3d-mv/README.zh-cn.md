@@ -59,7 +59,7 @@ transform_matrix:
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-to-3d-pixal3d-mv
+   cd examples/model-tasks/image-to-3d/pixal3d-mv
    ```
 
 2. 在 https://huggingface.co/briaai/RMBG-2.0 接受 `briaai/RMBG-2.0` 的许可，然后从模板复制 `.env` 并填入具有访问权限的 HuggingFace 令牌：

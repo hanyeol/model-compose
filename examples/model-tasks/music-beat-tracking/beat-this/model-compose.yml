@@ -22,9 +22,10 @@ component:
   driver: custom
   family: beat-this
   device: auto   # CPU works; CUDA/MPS accelerate longer recordings
-  # Checkpoint name resolved by beat_this. `final0/1/2` are the paper's
-  # main models (~78 MB each); `small0/1/2` are compact variants (~8 MB).
-  model: final0
+  # Default checkpoint; uncomment to pick a different variant. `final0/1/2`
+  # are the paper's main models (~78 MB each); `small0/1/2` are compact
+  # variants (~8 MB).
+  # model: final0
   # Enable madmom DBN post-processing for tempo-consistent beat refinement.
   # Requires madmom installed separately; leave off for the paper's default.
   dbn: false

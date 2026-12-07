@@ -1,0 +1,74 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflows:
+  - id: detect-gradual
+    title: Detect Gradual Transitions
+    description: Scan a video for fades, dissolves, wipes, and slides that hard-cut detectors miss.
+    jobs:
+      - id: extract
+        component: extractor
+        input:
+          video: ${input.video as video}
+      - id: gradual
+        component: gradual-detector
+        input:
+          frames: ${jobs.extract.output}
+    output:
+      gradual: ${jobs.gradual.output as json}
+
+  - id: detect-all-boundaries
+    title: Detect Hard Cuts + Gradual Transitions
+    description: Find both hard cuts (pyscenedetect) and gradual transitions (gradual scanner) in one video; windows around taken cuts are skipped so the same boundary is not double-reported.
+    jobs:
+      - id: extract
+        component: extractor
+        input:
+          video: ${input.video as video}
+      - id: detect-cuts
+        component: cut-detector
+        input:
+          video: ${input.video as video}
+      - id: gradual
+        component: gradual-detector-with-taken
+        input:
+          frames:           ${jobs.extract.output}
+          known_boundaries: ${jobs.detect-cuts.output[*].end_frame}
+    output:
+      hard_cuts: ${jobs.detect-cuts.output as json}
+      gradual:   ${jobs.gradual.output as json}
+
+components:
+  - id: extractor
+    type: video-frame-extractor
+    driver: ffmpeg
+    action:
+      video: ${input.video}
+      frame_rate: 30     # native rate; downsampling hides short transitions
+
+  - id: cut-detector
+    type: video-scene-detector
+    driver: pyscenedetect
+    action:
+      video: ${input.video}
+
+  - id: gradual-detector
+    type: video-gradual-scene-detector
+    driver: opencv
+    action:
+      frames: ${input.frames}
+      frame_rate: 30
+
+  - id: gradual-detector-with-taken
+    type: video-gradual-scene-detector
+    driver: opencv
+    action:
+      frames:           ${input.frames}
+      frame_rate:       30
+      known_boundaries: ${input.known_boundaries}

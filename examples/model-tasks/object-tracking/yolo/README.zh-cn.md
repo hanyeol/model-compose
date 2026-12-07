@@ -32,7 +32,7 @@
 
 1. 进入本示例目录：
    ```bash
-   cd examples/model-tasks/object-tracking
+   cd examples/model-tasks/object-tracking/yolo
    ```
 
 2. 无需额外的环境配置。首次运行会自动下载检查点。

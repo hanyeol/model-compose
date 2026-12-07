@@ -8,11 +8,6 @@ controller:
     port: 8081
 
 workflows:
-  # -------------- Plain text OCR ----------------------------------------------
-  # Default workflow. Runs RapidOCR on the input image and returns the
-  # recognized text as a single newline-joined string — the same shape a
-  # generative image-to-text model (e.g. BLIP) would return, so this workflow
-  # is a drop-in OCR alternative for captioning pipelines.
   - id: recognize-text
     default: true
     title: Recognize Text (RapidOCR)
@@ -23,18 +18,6 @@ workflows:
       output:
         text: ${output as text}
 
-  # -------------- OCR + polygon overlay ---------------------------------------
-  # Three-job pipeline:
-  #   1. `fanout-image` spools the upload so both branches can read it
-  #      independently (one for OCR, one as the drawing canvas).
-  #   2. `detect` runs RapidOCR with `return_polygons: true`, which emits
-  #      `{text, polygons: [{text, polygon, score}], width, height}`.
-  #   3. `annotate` folds one polygon per detected text line onto the source
-  #      image with an inline `accumulate` job. Each iteration takes the
-  #      running image (`${accumulator}`) and returns the same image with one
-  #      more red outline added. The `polygon` field is a list of `{x, y}`
-  #      objects, which `image-drawing`'s `points` field accepts directly —
-  #      no reshaping needed.
   - id: annotate-text
     title: Annotate Text Regions (RapidOCR + overlay)
     description: Detect text with RapidOCR and draw red polygons around each recognized line.
@@ -52,6 +35,9 @@ workflows:
           image: ${jobs.fanout-image.output.for-detect}
         depends_on: [ fanout-image ]
 
+      # Fold one polygon per detected text line onto the source image
+      # with an inline `accumulate`; `polygon` is already `[{x, y}, ...]`
+      # which `image-drawing`'s `points` accepts directly.
       - id: annotate
         type: accumulate
         input: ${jobs.detect.output.polygons}
@@ -66,25 +52,14 @@ workflows:
 
     output:
       annotated_image: ${jobs.annotate.output as image}
-      # Also surface the raw OCR records so callers can inspect per-line
-      # text and scores without re-running recognition.
       text: ${jobs.detect.output.text as text}
       lines: ${jobs.detect.output.polygons as json}
 
 components:
-  # ---- RapidOCR engine ----
-  # `driver: custom` + `family: rapidocr` selects the RapidOCR engine (an
-  # ONNX runtime port of PaddleOCR). The engine bundle is downloaded on first
-  # use.
-  #
-  # `model` picks the PP-OCR variant (version + size) as a short name.
-  # `language` uses project-standard ISO 639-1 / BCP 47 codes (see
-  # docs/reference/compose/language-codes.md); which codes a model accepts
-  # depends on which recognizers that version ships. Unsupported
-  # (model, language) pairs raise at startup.
+  # `model` picks the PP-OCR variant; see docs/reference/compose/language-codes.md
+  # for language codes. Unsupported (model, language) pairs raise at startup.
   #
   #   model        | version    | languages
-  #   -------------|------------|-----------------------------
   #   v6-small*    | PP-OCRv6   | en, zh, zh-CN
   #   v6-tiny      | PP-OCRv6   | en, zh, zh-CN
   #   v6-medium    | PP-OCRv6   | en, zh, zh-CN
@@ -94,20 +69,15 @@ components:
   #   v4-server    | PP-OCRv4   | zh, zh-CN only
   #   (* default)
   #
-  # The `*-server` models are Chinese-only — RapidOCR ships non-Chinese
-  # recognizers only in the mobile size. Pick the smallest model that
-  # covers your language.
-  #
-  # Two actions share the same loaded engine:
-  #   - `text-only`:    returns a joined plain-text string (default shape).
-  #   - `with-polygons`: returns a structured dict with per-line polygons
-  #                      and scores, suitable for overlay drawing.
+  # `*-server` models are Chinese-only — non-Chinese recognizers ship only
+  # in the mobile size.
   - id: ocr
     type: model
     task: image-to-text
     driver: custom
     family: rapidocr
-    model: v6-small
+    # Uncomment to pick a non-default preset, e.g. `model: v5-mobile`.
+    # model: v6-small
     language: en
     max_concurrent_count: 1
     actions:
@@ -120,12 +90,6 @@ components:
         return_polygons: true
         output: ${result}
 
-  # ---- Draw a single polygon outline per call ----
-  # Called once per detected text line by the inline `accumulate` job above.
-  # `${input.image}` is the running accumulator — the image with all
-  # previously-drawn polygons already on it. The `points` list is forwarded
-  # straight from the OCR result (`[{x, y}, ...]`), so no reshaping is
-  # required.
   - id: polygon-drawer
     type: image-drawing
     driver: native

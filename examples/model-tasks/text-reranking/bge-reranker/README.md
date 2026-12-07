@@ -46,7 +46,7 @@ The output returns `index` and `score` only, not the original text or metadata. 
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-reranking
+   cd examples/model-tasks/text-reranking/bge-reranker
    ```
 
 2. No additional environment configuration required — the model is downloaded and cached automatically on first run.

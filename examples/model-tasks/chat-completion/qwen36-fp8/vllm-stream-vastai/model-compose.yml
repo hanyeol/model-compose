@@ -1,0 +1,98 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8082
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Chat Completion Streaming (vLLM on Vast.ai)
+  description: |
+    Streams tokens from Qwen3.6-35B-A3B — a 35B-total / 3B-active MoE model —
+    served on a remote Vast.ai RTX PRO 6000 (96 GB) instance via the built-in
+    vLLM driver. The instance is created on the first request and stopped
+    after `idle_timeout`; subsequent requests resume the same instance (and
+    its cached weights) in seconds.
+  job:
+    input: ${input}
+    output: ${output as stream/text}
+
+component:
+  type: model
+  task: chat-completion
+  driver: vllm
+  model: Qwen/Qwen3.6-35B-A3B-FP8
+  max_concurrent_count: 1
+  # Engine-level tuning — these shape how the engine is instantiated, not
+  # how a single request is sampled. Do not move to `action.params:`.
+  options:
+    dtype: auto
+    # fp8 KV cache ~doubles KV capacity vs bf16 on the same VRAM budget.
+    kv_cache_dtype: fp8_e4m3
+    # Native context is 262K; 65K leaves headroom for CUDA graphs on 96 GB.
+    max_model_len: 65536
+    gpu_memory_utilization: 0.90
+    # FLASHINFER is measurably faster than FLASH_ATTN on Blackwell SM120;
+    # the devel image has nvcc so the JIT path just works.
+    attention_backend: FLASHINFER
+    # GDN cutedsl kernel isn't available on SM120 yet — force triton.
+    gdn_prefill_backend: triton
+    # Drop the vision tower (~10 GB VRAM) since this example is text-only.
+    language_model_only: true
+    enable_expert_parallel: true
+    enable_prefix_caching: true
+    # Batch N tokens per flush. With ~200 ms RTT, 1-token flushes cap
+    # throughput near 1/RTT; 8 trades tiny latency for ~10x throughput.
+    stream_interval: 8
+    # MTP speculative decoding using Qwen3.6's shipped MTP head — no
+    # external draft model needed. ~3x decode speedup on SM120 with n=3.
+    speculative_config:
+      method: mtp
+      num_speculative_tokens: 3
+  reasoning_parser:
+    end_tag: "</think>"
+  runtime:
+    type: vastai
+    api_key: ${env.VASTAI_API_KEY}
+
+    # CUDA devel image (ships nvcc + headers) — `-runtime` has no nvcc,
+    # which blocks FlashInfer's sm120 CUTLASS MoE JIT on Blackwell.
+    image: pytorch/pytorch:2.13.0-cuda13.2-cudnn9-devel
+
+    # 20 GB default fills up: devel image ~10 GB + vLLM + FlashInfer
+    # cubin bundles + pip + inductor cache easily crosses 20 GB.
+    container_disk_gb: 60
+
+    # Names are whitespace-separated exactly as shown at
+    # https://cloud.vast.ai/create/.
+    gpu_type: ${env.VASTAI_GPU_TYPE | RTX PRO 6000 WS}
+    gpu_count: ${env.VASTAI_GPU_COUNT as integer | 1}
+
+    cloud_type: ${env.VASTAI_CLOUD_TYPE | VERIFIED}
+
+    # Pre-create a network volume in the Vast.ai dashboard. Weights are
+    # ~70 GB bf16 plus torch inductor cache — plan for 120 GB+.
+    network_volume_id: ${env.VASTAI_VOLUME_ID}
+
+    idle_timeout: 10m
+
+    # First-time ~70 GB download plus engine warmup (CUDA graph capture,
+    # kernel autotune) — 45m is a safe ceiling.
+    start_timeout: 45m
+  action:
+    messages:
+      - role: system
+        content: ${input.system_prompt}
+      - role: user
+        content: ${input.user_prompt}
+    max_output_length: 8192
+    streaming: true
+    params:
+      temperature: 0.7
+      top_p: 0.95
+      do_sample: true
+    # Streams reasoning and final answer back-to-back via the shared
+    # `content[]` list; swap in a type filter to keep only one.
+    output: ${result[].choices[0].content[0].text}

@@ -17,7 +17,6 @@
 
 - 已安装 model-compose 并在 PATH 中可用
 - 已安装 `llama-cpp-python`（参见下方安装说明）
-- 将 GGUF 模型文件放置在 `./models/llama-3.2-1b-instruct-q4_k_m.gguf`
 
 ### 安装 llama-cpp-python
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### 下载 GGUF 模型
-
-```bash
-mkdir -p models
-
-# 从 HuggingFace 下载 Llama-3.2-1B-Instruct Q4_K_M
-curl -L -o models/llama-3.2-1b-instruct-q4_k_m.gguf \
-  https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-```
-
 ### 环境配置
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-generation-llamacpp
+   cd examples/model-tasks/text-generation/qwen2-quantized/llamacpp
    ```
-
-2. 将 GGUF 模型文件放置在 `./models/` 下。
 
 ## 如何运行
 
@@ -119,9 +106,9 @@ component:
   task: text-generation
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: Qwen/Qwen2-1.5B-Instruct-GGUF
+    filename: qwen2-1_5b-instruct-q4_k_m.gguf
   device: cuda        # macOS 使用 "metal"
   n_gpu_layers: -1    # -1 = 卸载所有层
   context_length: 4096
@@ -138,9 +125,9 @@ component:
   task: text-generation
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
-    format: gguf
+    provider: huggingface
+    repository: TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+    filename: mistral-7b-instruct-v0.2.Q4_K_M.gguf
   context_length: 8192
   action:
     text: ${input.prompt as text}
@@ -164,7 +151,7 @@ component:
 - **CPU**：任何现代 x86_64 或 ARM64 处理器
 
 ### 推荐（GPU）
-- **VRAM**：1B 模型 2GB+，7B 模型 6GB+
+- **VRAM**：1.5B 模型 2GB+，7B 模型 6GB+
 - **GPU**：NVIDIA (CUDA) 或 Apple Silicon (Metal)
 
 ## GGUF 量化指南

@@ -24,7 +24,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-to-speech-design
+   cd examples/model-tasks/text-to-speech/qwen-tts-design
    ```
 
 2. 无需额外的环境配置 - 模型和依赖会自动管理。

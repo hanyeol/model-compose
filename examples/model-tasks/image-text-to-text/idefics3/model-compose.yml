@@ -1,0 +1,32 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Image + Text to Text (Idefics3)
+  description: Ask Idefics3-8B-Llama3 to describe or answer questions about an image.
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-text-to-text
+  driver: huggingface
+  architecture: idefics3
+  # Idefics3 uses a SigLIP vision encoder + Llama-3 8B backbone and natively
+  # supports multi-image, interleaved inputs.
+  model: HuggingFaceM4/Idefics3-8B-Llama3
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    prompt: ${input.prompt as text}
+    max_output_length: 512
+    params:
+      do_sample: false

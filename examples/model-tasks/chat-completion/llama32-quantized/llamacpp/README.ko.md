@@ -17,7 +17,6 @@
 
 - model-compose가 설치되어 PATH에서 사용 가능
 - `llama-cpp-python` 설치 (아래 설치 방법 참조)
-- `./models/llama-3.2-1b-instruct-q4_k_m.gguf` 경로에 GGUF instruct 모델 파일 배치
 
 ### llama-cpp-python 설치
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### GGUF 모델 다운로드
-
-```bash
-mkdir -p models
-
-# HuggingFace에서 Llama-3.2-1B-Instruct Q4_K_M 다운로드
-curl -L -o models/llama-3.2-1b-instruct-q4_k_m.gguf \
-  https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-```
-
 ### 환경 구성
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/chat-completion-llamacpp
+   cd examples/model-tasks/chat-completion/llama32-quantized/llamacpp
    ```
-
-2. GGUF instruct 모델 파일을 `./models/` 아래에 배치합니다.
 
 ## 실행 방법
 
@@ -123,9 +110,9 @@ component:
   task: chat-completion
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF
+    filename: llama-3.2-1b-instruct-q4_k_m.gguf
   device: cuda        # macOS는 "metal"
   n_gpu_layers: -1    # -1 = 전체 레이어 오프로딩
   context_length: 4096

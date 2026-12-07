@@ -1,0 +1,37 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Hunyuan-Image Text-to-Image
+  description: Generate an image from a text prompt using Tencent's Hunyuan diffusion transformer.
+  job:
+    input: ${input}
+    output: ${output as image/png}
+
+component:
+  type: model
+  task: image-generation
+  driver: huggingface
+  architecture: hunyuan-image
+  model: tencent/HunyuanDiT
+  device: cuda
+  # The Hunyuan transformer plus its multilingual text encoders fit comfortably
+  # on a 24GB GPU in bfloat16; drop cpu_offload for smaller cards.
+  max_concurrent_count: 1
+  action:
+    prompt: ${input.prompt as text}
+    negative_prompt: ${input.negative_prompt as text}
+    width: ${input.width as integer | 1024}
+    height: ${input.height as integer | 1024}
+    seed: ${input.seed as integer}
+    params:
+      inference_steps: ${input.inference_steps as integer | 50}
+      # Hunyuan's adaptive projected mix guidance uses a distilled scale around
+      # 3.0-3.5; stock Hunyuan-Image recipes center on 3.25.
+      distilled_guidance_scale: ${input.distilled_guidance_scale as number | 3.25}

@@ -1,0 +1,68 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Chat Completion Streaming (HuggingFace on Vast.ai)
+  description: |
+    Streams tokens from Qwen3.6-35B-A3B — a 35B-total / 3B-active MoE model —
+    served on a remote Vast.ai RTX PRO 6000 (96 GB) instance via the built-in
+    HuggingFace transformers driver. The instance is created on the first
+    request and stopped after `idle_timeout`; subsequent requests resume the
+    same instance (and its cached weights) in seconds.
+  job:
+    input: ${input}
+    output: ${output as stream/text}
+
+component:
+  type: model
+  task: chat-completion
+  driver: huggingface
+  model: Qwen/Qwen3.6-35B-A3B
+  device: cuda
+  precision: bfloat16
+  max_concurrent_count: 1
+  # Qwen3.6 thinking mode emits a '<think>...</think>' reasoning span before the final answer.
+  # Remove this block (or switch to `enable_thinking: false` via a custom chat_template) to see the raw reasoning stream.
+  reasoning_parser:
+    end_tag: "</think>"
+  runtime:
+    type: vastai
+    api_key: ${env.VASTAI_API_KEY}
+
+    # The 20 GB default container disk fills up during driver setup; 40 GB leaves room for the pip cache.
+    container_disk_gb: 40
+
+    # Names are whitespace-separated exactly as they appear at https://cloud.vast.ai/create/.
+    gpu_type: ${env.VASTAI_GPU_TYPE | RTX PRO 6000 WS}
+    gpu_count: ${env.VASTAI_GPU_COUNT as integer | 1}
+
+    # VERIFIED selects any Vast-vetted host; cheapest tier whose billing/network behavior matches what model-compose assumes.
+    cloud_type: ${env.VASTAI_CLOUD_TYPE | VERIFIED}
+
+    # Pre-create a network volume in the Vast.ai dashboard. Qwen3.6-35B-A3B weights are ~70 GB in bf16; a 120 GB volume leaves room for the pip cache.
+    network_volume_id: ${env.VASTAI_VOLUME_ID}
+
+    idle_timeout: 10m
+
+    # First-time weight download over ~70 GB can take a while; bump this if your volume's region has slow egress.
+    start_timeout: 45m
+  action:
+    messages:
+      - role: system
+        content: ${input.system_prompt}
+      - role: user
+        content: ${input.user_prompt}
+    max_output_length: 8192
+    streaming: true
+    params:
+      temperature: 0.7
+      top_p: 0.95
+      do_sample: true
+    # `reasoning_parser` above routes '<think>...</think>' into reasoning blocks on their own chunks, so projecting `content[0].text` yields just the user-facing answer text once reasoning ends.
+    output: ${result[].choices[0].content[0].text}

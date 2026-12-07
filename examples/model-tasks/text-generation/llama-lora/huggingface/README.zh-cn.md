@@ -31,7 +31,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/text-generation-lora
+   cd examples/model-tasks/text-generation/llama-lora
    ```
 
 2. 为门控模型设置 HuggingFace 身份验证：

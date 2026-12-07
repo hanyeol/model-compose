@@ -24,7 +24,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/depth-estimation
+   cd examples/model-tasks/depth-estimation/depth-anything
    ```
 
 2. 추가 설정 불필요 — 모델과 의존성은 자동으로 관리됩니다.

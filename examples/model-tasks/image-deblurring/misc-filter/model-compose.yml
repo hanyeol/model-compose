@@ -1,0 +1,49 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Deblur Photo with MISCFilter
+  description: Reduce camera shake and motion blur with the MISCFilter deformable restorer.
+  job:
+    input: ${input}
+    output: ${output as image}
+
+# MISCFilter (CVPR 2024, MIT) is a single-forward deblurring network with a
+# CUDA deformable kernel. The three variant weights (RealBlur_J, RealBlur_R,
+# GoPro) share one Google Drive archive; the driver picks the `.pth` matching
+# `variant` after extraction. NVIDIA GPU + CuPy (CUDA 12) are required; there
+# is no CPU or MPS fallback.
+component:
+  type: model
+  task: image-deblurring
+  driver: custom
+  family: misc-filter
+  variant: RealBlur_J
+  model:
+    provider: local
+    path: ./models/MISCFilter
+    #url: https://drive.usercontent.google.com/download?id=1XsySc2rDCzoqZ0-Ph1dFYQ49_APb5Eay&export=download&confirm=t
+    #bundled: true
+  max_concurrent_count: 1
+  runtime:
+    type: virtualenv
+    path: .venv/misc-filter
+    remote:
+      type: ssh
+      host: 192.168.0.235
+      user: astaria
+      key: ~/.ssh/brain-wave-key.pem
+      working_dir: ~/Projects/model-compose/examples
+  action:
+    image: ${input.image as image}
+    params:
+      tile_size: ${input.tile_size as integer | 768}
+      tile_overlap: ${input.tile_overlap as integer | 96}
+      blend: ${input.blend as select/linear,cosine,gaussian,average | linear}
+      augmented_inference: ${input.augmented_inference as boolean | false}

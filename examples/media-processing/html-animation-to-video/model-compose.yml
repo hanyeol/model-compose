@@ -12,7 +12,7 @@ workflows:
     title: HTML to Video
     description: Render an HTML composition to an MP4 video via html_frame_renderer + video_encoder.
     jobs:
-      - id: frames
+      - id: extract-frames
         component: renderer
         input:
           frame_rate: ${input.frame_rate as select/24,30,60 | 30}
@@ -23,10 +23,10 @@ workflows:
       - id: encode
         component: encoder
         input:
-          frames: ${jobs.frames.output}
+          frames: ${jobs.extract-frames.output}
           frame_rate: ${input.frame_rate as select/24,30,60 | 30}
         output: ${output as video}
-        depends_on: [ frames ]
+        depends_on: [ extract-frames ]
 
 components:
   - id: renderer

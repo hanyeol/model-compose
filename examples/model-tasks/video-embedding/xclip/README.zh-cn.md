@@ -24,7 +24,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/video-embedding
+   cd examples/model-tasks/video-embedding/xclip
    ```
 
 2. 无需额外的环境配置 — X-CLIP 检查点将在首次运行时从 HuggingFace 下载。

@@ -42,7 +42,7 @@ Unlike cloud-based embedding APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-embedding
+   cd examples/model-tasks/text-embedding/sbert
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

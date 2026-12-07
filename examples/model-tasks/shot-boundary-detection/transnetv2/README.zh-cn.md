@@ -52,7 +52,7 @@ ln -s /path/to/transnetv2-weights ./models/transnetv2-weights
 
 导航到此示例目录：
 ```bash
-cd examples/model-tasks/shot-boundary-detection
+cd examples/model-tasks/shot-boundary-detection/transnetv2
 ```
 
 ## 运行方式

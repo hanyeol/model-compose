@@ -46,7 +46,7 @@ Compared to prompting a general chat model to return JSON, Kev is purpose-built 
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/typed-decision-kev
+   cd examples/model-tasks/typed-decision/kev
    ```
 
 2. No additional environment configuration required — the Kev checkpoint, base model, and dependencies are managed automatically.

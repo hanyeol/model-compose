@@ -27,7 +27,7 @@ Ming-Image 自带仓库代码的建模文件（`modeling_bailingmm2.py`、`proce
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-generation-ming-image-layer
+   cd examples/model-tasks/image-generation/ming-image-layer
    ```
 2. （可选）通过调用时将 `width` / `height` 降至 512×512，或在 `model-compose.yml` 中设置 `cpu_offload: true`，以降低峰值 VRAM。
 

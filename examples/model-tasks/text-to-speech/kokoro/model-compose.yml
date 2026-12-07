@@ -1,0 +1,33 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Text to Speech (Kokoro 82M)
+  description: Synthesize speech from text using the Kokoro 82M on-device TTS model.
+  job:
+    input: ${input}
+    output: ${output as audio/wav}
+
+component:
+  type: model
+  task: text-to-speech
+  driver: custom
+  family: kokoro
+  model: hexgrad/Kokoro-82M
+  # Kokoro is small enough to run on CPU at usable speeds; switch to cuda for
+  # lower latency.
+  device: cpu
+  max_concurrent_count: 1
+  action:
+    method: generate
+    text: ${input.text as text}
+    # Voice IDs follow the Kokoro naming scheme: a/b prefix for American/British
+    # English, f/m for female/male. Full catalog in the model card.
+    voice: ${input.voice | af_heart}
+    speed: ${input.speed as number | 1.0}

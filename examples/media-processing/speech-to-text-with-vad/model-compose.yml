@@ -33,10 +33,6 @@ workflow:
         spans: ${jobs.detect.output}
       depends_on: [ detect ]
 
-    # For each clip, run Whisper with the clip's VAD start_time set as
-    # `time_offset` so segment timestamps are absolute (offset into the
-    # original audio) rather than clip-relative. `${item}` binds to one
-    # `{audio, start_time, end_time}` clip from the stream.
     - id: transcribe
       type: for-each
       input: ${jobs.clip.output}
@@ -46,10 +42,7 @@ workflow:
           audio: ${item.audio}
           time_offset: ${item.start_time}
           language: ${input.language as select/en,ko,ja,zh | en}
-      # `for-each` with a stream input already produces a stream output.
-      # Each iteration's STT run yields a segment stream, so the raw
-      # shape is stream[stream[segment]]. `+` lazily flattens the outer
-      # stream so each pull yields one segment dict directly.
+      # `+` lazily flattens stream[stream[segment]] into a single segment stream.
       output:
         "+": ${output}
       depends_on: [ clip ]
@@ -57,10 +50,6 @@ workflow:
   output: ${jobs.transcribe.output as stream/json}
 
 components:
-  # Silero VAD in streaming mode: emits { start_time, end_time,
-  # confidence } dicts as speech regions are confirmed. Silero only
-  # supports 8kHz / 16kHz — 16kHz matches Whisper's native rate so
-  # the downstream clip -> STT path avoids an extra resample.
   - id: vad
     type: model
     task: voice-activity-detection
@@ -79,10 +68,6 @@ components:
         min_silence_duration: 500ms
         speech_padding_time: 100ms
 
-  # ffmpeg-driven clipper. Given one audio source and a stream of span
-  # dicts, produces one clip per span. `return_timestamp: true` wraps
-  # each clip as `{audio, start_time, end_time}` so the downstream
-  # for-each can pipe both the audio and its source span to STT.
   - id: clipper
     type: audio-clipper
     driver: ffmpeg
@@ -91,11 +76,7 @@ components:
       span: ${input.spans}
       return_timestamp: true
 
-  # Whisper turbo, streaming + per-segment timestamps. Consumed one
-  # clip at a time by the transcribe job's for-each; `time_offset`
-  # comes from the clip's VAD start_time so the emitted segments carry
-  # absolute positions in the original audio.
-  - id: stt
+  - id: transcribe
     type: model
     task: speech-to-text
     driver: huggingface
@@ -111,10 +92,8 @@ components:
       return_timestamps: true
       streaming: true
       max_output_length: 444
-      # VAD already trims silence, so clips are almost always real speech.
-      # Loosen Whisper's per-segment filters so short/quiet/noisy segments
-      # don't get silently dropped.
+      # VAD already trims silence; loosen Whisper's per-segment filters so short/quiet/noisy clips don't get dropped.
       params:
-        no_speech_threshold: 0.2         # default 0.6 — skip only when very confidently silent
-        log_prob_threshold: -2.5         # default -1.0 — keep lower-confidence segments
-        compression_ratio_threshold: 3.0 # default 2.4 — allow more repetition before flagging as hallucination
+        no_speech_threshold: 0.2         # default 0.6
+        log_prob_threshold: -2.5         # default -1.0
+        compression_ratio_threshold: 3.0 # default 2.4

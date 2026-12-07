@@ -1,0 +1,39 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# Fun-ASR is the Alibaba Tongyi Lab (FunAudioLLM) ASR stack. When `model:` is
+# left unset the driver defaults to FunAudioLLM/Fun-ASR-MLT-Nano-2512 — the
+# multilingual "Nano" variant that covers 30+ languages, including Chinese
+# and English. Fun-ASR expects language names in Chinese internally; the
+# driver maps common ISO codes (en, ko, ja, zh, ...) onto the model's
+# vocabulary automatically.
+
+workflow:
+  title: Speech to Text (Fun-ASR)
+  description: Transcribe speech into text with the FunAudioLLM Fun-ASR multilingual ASR model.
+  job:
+    input: ${input}
+    output:
+      transcription: ${output as text}
+
+component:
+  type: model
+  task: speech-to-text
+  driver: custom
+  family: fun-asr
+  # model: FunAudioLLM/Fun-ASR-MLT-Nano-2512   # driver default; uncomment to pin explicitly
+  device: auto
+  inverse_text_normalization: true
+  voice_activity_detection: true   # enable FunASR's built-in fsmn-vad with defaults
+  punctuation: true                # enable FunASR's built-in ct-punc for sentence-level timestamps
+  max_concurrent_count: 1
+  action:
+    audio: ${input.audio as audio}
+    language: ${input.language}   # optional ISO code, e.g. "en", "ko", "ja", "zh"
+    return_timestamps: ${input.return_timestamps as boolean | false}

@@ -19,33 +19,20 @@ component:
   task: talking-head
   driver: custom
   family: sadtalker
-  # v0.0.2-256 renders at 256x256 and runs on modest GPUs;
-  # switch to v0.0.2-512 for a 512x512 render at ~4x the VRAM/latency.
+  # Switch to v0.0.2-512 for a 512x512 render at ~4x the VRAM/latency.
   preset: v0.0.2-256
-  # Face preprocessing mode. Fixed per component because it selects which
-  # mapping checkpoint (crop vs full) is loaded — `full` keeps the whole
-  # portrait, `crop` restricts to the detected face box.
+  # Selects which mapping checkpoint loads (crop vs full); fixed per component.
   preprocess: full
-  # The vinthony/SadTalker HF repo bundles every checkpoint SadTalker needs
-  # (Audio2Coeff, face renderer, GFPGAN weights) under one snapshot.
-  model:
-    provider: huggingface
-    repository: vinthony/SadTalker
+  model: vinthony/SadTalker
   max_concurrent_count: 1
-  # SadTalker pins old numpy/numba/librosa versions that clash with the
-  # controller's site-packages. Isolate the model worker in its own venv.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/sadtalker
+  # SadTalker pins old numpy/numba/librosa; isolate the worker.
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     audio: ${input.audio as audio}
     params:
-      # Pair `still: true` with the component-level `preprocess: full` so the
-      # background stays static and only the mouth animates.
+      # Pair `still: true` with `preprocess: full` so only the mouth animates.
       still: ${input.still as boolean | true}
-      # gfpgan sharpens rendered faces; leave unset to skip the enhancer pass.
       enhancer: ${input.enhancer as select/gfpgan,RestoreFormer | gfpgan}
       expression_scale: ${input.expression_scale as number | 1.0}
       pose_style: ${input.pose_style as integer | 0}

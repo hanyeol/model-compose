@@ -35,7 +35,7 @@ With CLIP (image-text), embedding both sides and taking cosine reproduces CLIPSc
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/video-text-scoring
+   cd examples/model-tasks/video-text-scoring/xclip
    ```
 
 2. No additional environment configuration required — the model is downloaded and cached automatically on first run.

@@ -42,7 +42,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-background-removal
+   cd examples/model-tasks/image-background-removal/birefnet-full
    ```
 
 2. 추가 환경 설정 불필요 - 모델과 의존성이 자동 관리됨

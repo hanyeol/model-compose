@@ -28,7 +28,7 @@ workflow:
       3. Emit `{tracks, frame_count}` — each track carrying its segments
          in H:MM:SS.mmm timecode form.
   jobs:
-    - id: frames
+    - id: extract-frames
       component: frame-extractor
       input:
         video: ${input.video as video}
@@ -36,9 +36,9 @@ workflow:
 
     - id: track
       component: object-tracker
-      depends_on: [ frames ]
+      depends_on: [ extract-frames ]
       input:
-        frames: ${jobs.frames.output}
+        frames: ${jobs.extract-frames.output}
         frame_rate: ${input.sampled_frame_rate | 6.0}
         labels: ${input.labels as list}
         min_confidence: ${input.min_confidence | 0.25}

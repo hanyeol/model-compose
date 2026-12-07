@@ -34,7 +34,7 @@ Unlike face tracking, human pose has no identity embedding by default. Instead, 
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/pose-tracking
+   cd examples/model-tasks/pose-tracking/yolo
    ```
 
 2. No additional environment configuration required — the model and dependencies are managed automatically.

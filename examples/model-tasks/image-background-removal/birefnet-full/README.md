@@ -42,7 +42,7 @@ Unlike cloud-based background removal APIs (remove.bg, Photoroom), local model e
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-background-removal
+   cd examples/model-tasks/image-background-removal/birefnet-full
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

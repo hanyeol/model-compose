@@ -39,7 +39,7 @@ Compared to mesh-based image-to-3D output:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-3d-triposplat
+   cd examples/model-tasks/image-to-3d/triposplat
    ```
 
 2. (Optional) If your HuggingFace account is rate-limited, set `HF_TOKEN`:

@@ -29,7 +29,7 @@ The strategy is:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/showcase/upscale-video
+   cd examples/showcases/upscale-video
    ```
 
 2. Prepare a video file to upscale. Short clips are recommended — per-frame super-resolution is expensive.

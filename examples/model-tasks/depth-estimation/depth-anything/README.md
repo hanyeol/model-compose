@@ -24,7 +24,7 @@ This workflow produces a per-pixel depth map that:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/depth-estimation
+   cd examples/model-tasks/depth-estimation/depth-anything
    ```
 
 2. No additional configuration required — model and dependencies are managed automatically.

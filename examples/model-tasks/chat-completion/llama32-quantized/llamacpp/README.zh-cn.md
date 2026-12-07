@@ -17,7 +17,6 @@
 
 - 已安装 model-compose 并在 PATH 中可用
 - 已安装 `llama-cpp-python`（请参阅下方安装说明）
-- 在 `./models/llama-3.2-1b-instruct-q4_k_m.gguf` 路径下放置 GGUF instruct 模型文件
 
 ### 安装 llama-cpp-python
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### 下载 GGUF 模型
-
-```bash
-mkdir -p models
-
-# 从 HuggingFace 下载 Llama-3.2-1B-Instruct Q4_K_M
-curl -L -o models/llama-3.2-1b-instruct-q4_k_m.gguf \
-  https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-```
-
 ### 环境配置
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/chat-completion-llamacpp
+   cd examples/model-tasks/chat-completion/llama32-quantized/llamacpp
    ```
-
-2. 将 GGUF instruct 模型文件放置在 `./models/` 目录下。
 
 ## 如何运行
 
@@ -123,9 +110,9 @@ component:
   task: chat-completion
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF
+    filename: llama-3.2-1b-instruct-q4_k_m.gguf
   device: cuda        # macOS 上使用 "metal"
   n_gpu_layers: -1    # -1 = 卸载全部层
   context_length: 4096

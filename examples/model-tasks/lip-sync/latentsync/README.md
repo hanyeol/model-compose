@@ -39,7 +39,7 @@ Unlike cloud lip-sync services, running LatentSync locally provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/lip-sync-latentsync
+   cd examples/model-tasks/lip-sync/latentsync
    ```
 
 2. No additional environment configuration required — the LatentSync UNet is downloaded from Hugging Face and cached automatically on first run. The VAE (`stabilityai/sd-vae-ft-mse`) and InsightFace `buffalo_l` face detector are downloaded on first pipeline load.

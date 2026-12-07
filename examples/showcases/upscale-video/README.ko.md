@@ -29,7 +29,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/showcase/upscale-video
+   cd examples/showcases/upscale-video
    ```
 
 2. 업스케일할 비디오 파일을 준비합니다. 짧은 클립을 권장합니다 — 프레임별 초해상도는 비용이 큽니다.

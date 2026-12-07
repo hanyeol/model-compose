@@ -21,22 +21,22 @@ This workflow provides local active-speaker detection that:
 - `git` installed and available in your PATH (used on first run to clone the upstream Light-ASD source)
 - Sufficient system resources to run a small torch model (recommended: 4GB+ RAM)
 - Python environment with `torch`, `torchaudio`, `python_speech_features`, `insightface`, `opencv-python`, and `onnxruntime` (installed automatically on first run)
-- The `antelopev2` model pack placed at `./models/antelopev2` (face-tracking uses this; see the face-tracking example for the download layout)
 
 ### Model Setup
 
 - The Light-ASD checkpoint is fetched automatically on first run from the upstream GitHub repository and cached under `~/.cache/mindor/models/light_asd/`.
 - The upstream Light-ASD source is cloned to a temporary cache (keyed by git revision) and installed as the `lightasd` package next to the running `mindor` package on first run. Subsequent runs reuse the installed copy.
-- The `antelopev2` face-tracking pack is **not** auto-downloaded — see the face-tracking example README for how to place it under `./models/antelopev2`.
+- The `antelopev2` face-tracking pack is also auto-downloaded on first run and cached under `~/.cache/mindor/models/insightface/antelopev2/`.
 
 ### Environment Configuration
 
-1. Navigate to this example directory:
-   ```bash
-   cd examples/model-tasks/active-speaker-detection
-   ```
+Navigate to this example directory:
 
-2. Place the `antelopev2` pack under `./models/antelopev2` (same layout as the face-tracking example).
+```bash
+cd examples/model-tasks/active-speaker-detection/light-asd
+```
+
+No further configuration is required — all models are fetched on first run.
 
 ## How to Run
 
@@ -77,7 +77,7 @@ This workflow provides local active-speaker detection that:
 ### Face Tracking Model Component
 - **Type**: Model component with `face-tracking` task
 - **Family**: `insightface`
-- **Model**: local `./models/antelopev2` pack
+- **Model**: `antelopev2` pack (auto-downloaded on first run)
 - **Role in this workflow**: Produces the per-frame `detections` list that the speaker detector consumes. `return_tracks` is disabled and `return_detections` is enabled because only the frame-level bounding boxes are needed downstream.
 
 ### Active-Speaker Detection Model Component

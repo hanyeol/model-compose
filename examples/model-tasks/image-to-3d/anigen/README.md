@@ -40,7 +40,7 @@ Compared to cloud-hosted 3D-with-rig services:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-3d-anigen
+   cd examples/model-tasks/image-to-3d/anigen
    ```
 
 2. No HuggingFace token is required by default — the `VAST-AI/AniGen` snapshot is publicly downloadable. If you host behind an authenticated mirror, set `HF_TOKEN` in a `.env` file the usual way.

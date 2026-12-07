@@ -99,10 +99,6 @@ workflows:
           design_md: ${output as text}
         depends_on: [ analyze-design-tokens, extract-css-properties, inspect-component-styles ]
 
-  # ---------------------------------------------------------------------------
-  # Analysis workflows (tools for design-analyzer agent)
-  # ---------------------------------------------------------------------------
-
   - id: analyze-page-structure
     #private: true
     name: analyze_page_structure
@@ -815,10 +811,6 @@ workflows:
               ${input.analysis @(description All extracted design data as a formatted string)}
       output: ${output}
 
-  # ---------------------------------------------------------------------------
-  # Browser tool workflows (tools for sub-agents)
-  # ---------------------------------------------------------------------------
-
   - id: navigate-to-url
     #private: true
     name: navigate_to_url
@@ -1431,9 +1423,6 @@ components:
     type: http-client
     base_url: https://api.openai.com/v1
     actions:
-      # Canonical block-form input (used by agent components). Translates messages
-      # and tools to OpenAI Chat Completions wire format and returns a dict the
-      # agent's ReAct loop can consume directly.
       - id: chat
         default: true
         path: /chat/completions
@@ -1445,9 +1434,6 @@ components:
         body:
           model: gpt-4o
           max_tokens: 16384
-          # Canonical (block form) messages → OpenAI Chat Completions wire format.
-          # Default shape is {role, content} for system/user; assistant and tool
-          # override selectively via "?".
           messages:
             "*": ${input.messages}
             role: ${item.role}
@@ -1477,12 +1463,10 @@ components:
                 if_true:
                   tool_call_id: ${item.content[0].id}
                   content: ${item.content[0].content}
-          # Canonical tool schemas → OpenAI's function-tool wrapper.
           tools:
             "*": ${input.tools}
             type: function
             function: ${item}
-        # OpenAI response → canonical assistant message the agent consumes.
         output:
           role: assistant
           content:
@@ -1500,10 +1484,6 @@ components:
                 name: ${item.function.name}
                 arguments: ${item.function.arguments as json}
 
-      # Plain text-in, text-out. Direct jobs that just want to send a prompt
-      # (or a fully-formed messages list) and get the assistant's reply back
-      # use this action; nothing about `messages`/`tools` is rewritten.
-      # Returns the assistant message content as a plain string.
       - id: text
         path: /chat/completions
         method: POST
@@ -1517,10 +1497,6 @@ components:
           messages: ${input.messages}
           tools: ${input.tools}
         output: ${response.choices[0].message.content as text}
-
-  # ---------------------------------------------------------------------------
-  # Agents
-  # ---------------------------------------------------------------------------
 
   - id: component-inspector
     type: agent
@@ -1589,10 +1565,6 @@ components:
     action:
       prompt: |
         ${input.instructions}
-
-  # ---------------------------------------------------------------------------
-  # CSS property extractor (sub-agent of design-analyzer)
-  # ---------------------------------------------------------------------------
 
   - id: css-property-extractor
     type: agent

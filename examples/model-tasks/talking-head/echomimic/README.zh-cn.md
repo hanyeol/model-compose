@@ -38,7 +38,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/talking-head-echomimic
+   cd examples/model-tasks/talking-head/echomimic
    ```
 
 2. 无需额外的环境配置 — EchoMimic 检查点包（v1 为 `BadToBest/EchoMimic`，v2 为 `BadToBest/EchoMimicV2`）在首次运行时从 Hugging Face 自动下载并缓存。

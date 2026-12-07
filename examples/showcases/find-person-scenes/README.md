@@ -29,7 +29,7 @@ The strategy is:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/showcase/find-person-scenes
+   cd examples/showcases/find-person-scenes
    ```
 
 2. Prepare a target face image (a clear, front-facing photo of the person you want to find) and the video you want to search.

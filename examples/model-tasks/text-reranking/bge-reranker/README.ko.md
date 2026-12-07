@@ -46,7 +46,7 @@
 
 1. 이 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/text-reranking
+   cd examples/model-tasks/text-reranking/bge-reranker
    ```
 
 2. 추가 환경 구성 불필요 — 첫 실행 시 모델이 자동으로 다운로드 및 캐시됩니다.

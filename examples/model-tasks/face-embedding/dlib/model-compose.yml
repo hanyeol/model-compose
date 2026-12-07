@@ -1,0 +1,36 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Extract Face Embedding
+  description: Extract a dlib 128-d face identity embedding from an input image.
+  job:
+    input: ${input}
+    output:
+      embedding: ${output as json}
+
+component:
+  type: model
+  task: face-embedding
+  driver: custom
+  family: dlib
+  max_concurrent_count: 1
+  # dlib ships its own HOG detector and shape predictor; the resnet weights
+  # file is fetched on first run and cached. Override `recognition_model_path`
+  # or `landmark_predictor_path` to point at a pre-downloaded copy.
+  action:
+    image: ${input.face_image as image}
+    landmark_predictor_path: shape_predictor_68_face_landmarks.dat
+    recognition_model_path: dlib_face_recognition_resnet_model_v1.dat
+    params:
+      upsampling: ${input.upsampling | 1}
+      detection_threshold: ${input.detection_threshold as number | 0.0}
+      num_jitters: ${input.num_jitters | 1}
+      landmark_type: ${input.landmark_type | 68_point}
+      normalize_embeddings: ${input.normalize_embeddings as boolean | true}

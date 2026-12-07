@@ -44,7 +44,7 @@ Pixal3D 계열이 이미지가 암시하는 형상을 *생성*하는 반면, Wor
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-to-3d-world-mirror
+   cd examples/model-tasks/image-to-3d/world-mirror
    ```
 
 2. `.env.sample`을 복사해 `tencent/HY-World-2.0`에 접근 가능한 HuggingFace 토큰을 입력하세요:

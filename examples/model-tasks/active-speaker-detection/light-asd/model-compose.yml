@@ -29,7 +29,7 @@ workflow:
          and emits per-track `speaking_segments`.
       4. Emit `{speakers, active_timeline, frame_count, track_count}`.
   jobs:
-    - id: frames
+    - id: extract-frames
       component: frame-extractor
       input:
         video: ${input.video as video}
@@ -37,16 +37,16 @@ workflow:
 
     - id: track
       component: face-tracker
-      depends_on: [ frames ]
+      depends_on: [ extract-frames ]
       input:
-        frames: ${jobs.frames.output}
+        frames: ${jobs.extract-frames.output}
         frame_rate: ${input.sampled_frame_rate | 25.0}
 
     - id: detect
       component: active-speaker-detector
-      depends_on: [ frames, track ]
+      depends_on: [ extract-frames, track ]
       input:
-        frames: ${jobs.frames.output}
+        frames: ${jobs.extract-frames.output}
         frame_rate: ${input.sampled_frame_rate | 25.0}
         audio: ${input.video}
         tracks: ${jobs.track.output.detections}
@@ -69,9 +69,11 @@ components:
     driver: custom
     family: insightface
     max_concurrent_count: 1
-    model:
-      provider: local
-      path: ./models/antelopev2
+    # Default `antelopev2` pack (downloaded on first use); uncomment and
+    # edit `path` to use a pre-downloaded local copy instead.
+    # model:
+    #   provider: local
+    #   path: ./models/antelopev2
     action:
       frames: ${input.frames}
       frame_rate: ${input.frame_rate}
@@ -84,8 +86,8 @@ components:
     task: active-speaker-detection
     driver: custom
     family: light-asd
-    max_concurrent_count: 1
     preset: finetuning-talkset
+    max_concurrent_count: 1
     action:
       frames: ${input.frames}
       frame_rate: ${input.frame_rate}

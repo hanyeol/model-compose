@@ -17,7 +17,6 @@ This workflow provides local text embedding that:
 
 - model-compose installed and available in your PATH
 - `llama-cpp-python` installed (see installation below)
-- A GGUF embedding model placed at `./models/nomic-embed-text-v1.5.Q4_K_M.gguf`
 
 ### Install llama-cpp-python
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### Download a GGUF Embedding Model
-
-```bash
-mkdir -p models
-
-# Download nomic-embed-text-v1.5 Q4_K_M from HuggingFace
-curl -L -o models/nomic-embed-text-v1.5.Q4_K_M.gguf \
-  https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
-```
-
 ### Environment Configuration
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-embedding-llamacpp
+   cd examples/model-tasks/text-embedding/sbert-quantized/llamacpp
    ```
-
-2. Place your GGUF embedding model file under `./models/`.
 
 ## How to Run
 
@@ -86,7 +73,7 @@ curl -L -o models/nomic-embed-text-v1.5.Q4_K_M.gguf \
 ### Text Embedding Model Component
 - **Type**: Model component with text-embedding task
 - **Driver**: `llamacpp`
-- **Model**: GGUF quantized embedding model (nomic-embed-text-v1.5 Q4_K_M by default)
+- **Model**: GGUF quantized embedding model (all-MiniLM-L6-v2 Q4_K_M by default)
 - **Features**:
   - CPU-optimized inference with llama.cpp
   - Automatic `embedding=True` mode activation
@@ -118,12 +105,12 @@ component:
   task: text-embedding
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/nomic-embed-text-v1.5.Q4_K_M.gguf
-    format: gguf
+    provider: huggingface
+    repository: leliuga/all-MiniLM-L6-v2-GGUF
+    filename: all-MiniLM-L6-v2.Q4_K_M.gguf
   device: cuda        # or "metal" on macOS
   n_gpu_layers: -1    # -1 = offload all layers
-  context_length: 2048
+  context_length: 512
   action:
     text: ${input.text}
     params:
@@ -155,7 +142,7 @@ component:
 
 ### Minimum Requirements (CPU)
 - **RAM**: 1GB+ (depends on model size and quantization)
-- **Disk Space**: Model file size (nomic-embed Q4_K_M ≈ 80MB)
+- **Disk Space**: Model file size (all-MiniLM-L6-v2 Q4_K_M ≈ 21MB)
 - **CPU**: Any modern x86_64 or ARM64 processor
 
 ### Recommended (GPU)
@@ -166,7 +153,8 @@ component:
 
 | Model | Dimensions | Size (Q4) | Use Case |
 |-------|-----------|-----------|---------|
-| `nomic-ai/nomic-embed-text-v1.5-GGUF` | 768 | ~80MB | General purpose |
+| `leliuga/all-MiniLM-L6-v2-GGUF` | 384 | ~21MB | Lightweight general purpose (default) |
+| `nomic-ai/nomic-embed-text-v1.5-GGUF` | 768 | ~80MB | Higher-quality general purpose |
 | `CompendiumLabs/bge-large-en-v1.5-gguf` | 1024 | ~300MB | High quality English |
 | `CompendiumLabs/bge-m3-gguf` | 1024 | ~600MB | Multilingual |
 

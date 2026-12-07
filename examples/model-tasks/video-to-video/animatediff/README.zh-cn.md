@@ -39,7 +39,7 @@
 
 1. 导航到此示例目录：
    ```bash
-   cd examples/model-tasks/video-to-video-animatediff
+   cd examples/model-tasks/video-to-video/animatediff
    ```
 
 2. 无需额外的环境配置 — 基础检查点（`Realistic_Vision_V5.1_noVAE`）、运动适配器（`animatediff-motion-adapter-v1-5-3`）与 IP-Adapter（`h94/IP-Adapter`）在首次运行时从 HuggingFace Hub 下载，并缓存到 `~/.cache/huggingface/` 下。

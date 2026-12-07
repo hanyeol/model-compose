@@ -17,7 +17,6 @@ This workflow provides local chat completion that:
 
 - model-compose installed and available in your PATH
 - `llama-cpp-python` installed (see installation below)
-- A GGUF instruct model placed at `./models/llama-3.2-1b-instruct-q4_k_m.gguf`
 
 ### Install llama-cpp-python
 
@@ -32,24 +31,12 @@ CMAKE_ARGS="-DLLAMA_METAL=on" pip install llama-cpp-python
 CMAKE_ARGS="-DLLAMA_CUDA=on" pip install llama-cpp-python
 ```
 
-### Download a GGUF Model
-
-```bash
-mkdir -p models
-
-# Download Llama-3.2-1B-Instruct Q4_K_M from HuggingFace
-curl -L -o models/llama-3.2-1b-instruct-q4_k_m.gguf \
-  https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-```
-
 ### Environment Configuration
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/chat-completion-llamacpp
+   cd examples/model-tasks/chat-completion/llama32-quantized/llamacpp
    ```
-
-2. Place your GGUF instruct model file under `./models/`.
 
 ## How to Run
 
@@ -123,9 +110,9 @@ component:
   task: chat-completion
   driver: llamacpp
   model:
-    provider: local
-    path: ./models/llama-3.2-1b-instruct-q4_k_m.gguf
-    format: gguf
+    provider: huggingface
+    repository: hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF
+    filename: llama-3.2-1b-instruct-q4_k_m.gguf
   device: cuda        # or "metal" on macOS
   n_gpu_layers: -1    # -1 = offload all layers
   context_length: 4096

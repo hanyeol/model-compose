@@ -1,0 +1,32 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Screenshot to Text (Pix2Struct)
+  description: Parse screenshots, charts, and UI into structured text using Google's Pix2Struct.
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-to-text
+  driver: huggingface
+  architecture: pix2struct
+  # Pix2Struct is pretrained for screenshot parsing; task-specific fine-tunes
+  # like `google/pix2struct-chartqa-base` or `google/pix2struct-docvqa-base`
+  # plug in with the same architecture.
+  model: google/pix2struct-base
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # Pix2Struct accepts a header text prompt rendered onto the image; leave it
+    # empty for the default screenshot-parsing behaviour.
+    prompt: ${input.prompt as text}

@@ -1,0 +1,33 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Image + Text to Text (LLaVA-NeXT)
+  description: Ask LLaVA-NeXT (Mistral-7B) to describe or answer questions about an image at higher resolutions.
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-text-to-text
+  driver: huggingface
+  architecture: llava-next
+  # LLaVA-NeXT (v1.6) ships several LLM backbones; the Mistral-7B variant is a
+  # good default for English. Swap to `llava-hf/llava-v1.6-34b-hf` for stronger
+  # reasoning or `llava-hf/llama3-llava-next-8b-hf` for the Llama-3 backbone.
+  model: llava-hf/llava-v1.6-mistral-7b-hf
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    prompt: ${input.prompt as text}
+    max_output_length: 512
+    params:
+      do_sample: false

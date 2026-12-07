@@ -26,9 +26,10 @@ component:
   task: hand-detection
   driver: custom
   family: blazehand
-  model:
-    provider: local
-    url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
+  # Default model (downloaded on first use); uncomment and edit to override.
+  # model:
+  #   provider: local
+  #   url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
   max_concurrent_count: 1
   action:
     image: ${input.image as image}

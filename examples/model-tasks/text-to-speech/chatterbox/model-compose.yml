@@ -1,0 +1,72 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflows:
+  # Default workflow. Synthesizes speech with Chatterbox's built-in English
+  # speaker — no reference audio required.
+  - id: generate
+    default: true
+    title: Text to Speech (Chatterbox)
+    description: Synthesize English speech with the default Chatterbox speaker; sliders control exaggeration and CFG.
+    job:
+      component: tts
+      action: generate-voice
+      input:
+        text: ${input.text as text}
+        exaggeration: ${input.exaggeration as number | 0.5}
+        cfg_weight: ${input.cfg_weight as number | 0.5}
+        temperature: ${input.temperature as number | 0.8}
+      output: ${output}
+
+  # Non-default workflow. Clones the speaker from a short reference clip
+  # (5+ seconds recommended) and reads `text` in that voice.
+  - id: clone
+    title: Voice Cloning (Chatterbox)
+    description: Zero-shot voice cloning from a reference audio clip of 5+ seconds.
+    job:
+      component: tts
+      action: clone-voice
+      input:
+        text: ${input.text as text}
+        reference_audio: ${input.reference_audio as audio}
+        exaggeration: ${input.exaggeration as number | 0.5}
+        cfg_weight: ${input.cfg_weight as number | 0.5}
+        temperature: ${input.temperature as number | 0.8}
+      output: ${output}
+
+component:
+  id: tts
+  type: model
+  task: text-to-speech
+  driver: custom
+  family: chatterbox
+  # `ChatterboxTTS.from_pretrained` auto-downloads the ResembleAI weights on
+  # first use, so this repo ID is a documentation pointer rather than a
+  # provider-specific knob. Use `device: cuda` for fast synthesis; CPU works
+  # but is noticeably slower.
+  model: ResembleAI/chatterbox
+  device: auto
+  max_concurrent_count: 1
+  actions:
+    - id: generate-voice
+      method: generate
+      text: ${input.text}
+      exaggeration: ${input.exaggeration}
+      cfg_weight: ${input.cfg_weight}
+      temperature: ${input.temperature}
+      output: ${result as audio/wav}
+
+    - id: clone-voice
+      method: clone
+      text: ${input.text}
+      reference_audio: ${input.reference_audio}
+      exaggeration: ${input.exaggeration}
+      cfg_weight: ${input.cfg_weight}
+      temperature: ${input.temperature}
+      output: ${result as audio/wav}

@@ -27,7 +27,7 @@ TTS 模型生成的 PCM 音频流无需写入磁盘，直接传递给 STT 模型
 ### 环境配置
 
 ```bash
-cd examples/model-tasks/text-to-speech-to-text
+cd examples/model-pipelines/text-to-speech-to-text
 ```
 
 无需额外配置——模型和依赖项会自动管理。

@@ -34,7 +34,7 @@
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-text-scoring
+   cd examples/model-tasks/image-text-scoring/clip
    ```
 
 2. 无需额外环境配置——模型在首次运行时自动下载并缓存。

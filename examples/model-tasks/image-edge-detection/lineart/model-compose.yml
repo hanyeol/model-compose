@@ -1,0 +1,35 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Lineart Map
+  description: Produce an anime/illustration-style line extraction suitable as a ControlNet lineart conditioning input.
+  job:
+    input: ${input}
+    output: ${output as image;base64}
+
+# Lineart (ResNet-9 U-Net generator from the Anime2Sketch family) is bundled by
+# ControlNet 1.1 under the `lllyasviel/Annotators` repo. The output is already
+# inverted so edges come out bright on a dark background — matching the
+# ControlNet convention — which is the opposite of the raw Anime2Sketch output.
+component:
+  type: model
+  task: image-edge-detection
+  driver: custom
+  family: lineart
+  # `realistic` loads `sk_model.pth` (detailed line extraction, the default)
+  # `coarse`    loads `sk_model2.pth` (simplified lines)
+  variant: realistic
+  model: lllyasviel/Annotators
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    # invert: true          # flip to dark lines on bright background
+    # params:
+    #   image_size: 768     # raise for finer lines; lower for speed

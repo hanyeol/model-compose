@@ -39,7 +39,7 @@ TripoSplat 代码与权重以 **MIT License** 发布，可直接用于商业用�
 
 1. 进入示例目录：
    ```bash
-   cd examples/model-tasks/image-to-3d-triposplat
+   cd examples/model-tasks/image-to-3d/triposplat
    ```
 
 2. （可选）若你的 HuggingFace 账号受频率限制，设置 `HF_TOKEN`：

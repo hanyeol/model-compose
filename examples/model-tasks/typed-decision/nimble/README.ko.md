@@ -45,7 +45,7 @@
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/typed-decision-nimble
+   cd examples/model-tasks/typed-decision/nimble
    ```
 
 2. 별도 환경 설정 불필요 — 모델, 어댑터, 의존성이 자동으로 관리됩니다.

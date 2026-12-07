@@ -27,7 +27,7 @@ TTS 모델이 생성한 PCM 오디오 스트림은 디스크에 기록하지 않
 ### 환경 구성
 
 ```bash
-cd examples/model-tasks/text-to-speech-to-text
+cd examples/model-pipelines/text-to-speech-to-text
 ```
 
 추가 설정은 필요하지 않습니다 — 모델과 의존성은 자동으로 관리됩니다.

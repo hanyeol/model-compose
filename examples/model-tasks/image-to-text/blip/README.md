@@ -41,7 +41,7 @@ Unlike cloud-based vision APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/image-to-text
+   cd examples/model-tasks/image-to-text/blip
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

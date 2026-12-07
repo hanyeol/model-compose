@@ -41,9 +41,6 @@ components:
     actions:
       - id: concat
         method: concat
-        # Two audios are stitched in order. Different sample rates or channel
-        # layouts are resampled through ffmpeg's concat filter so they line
-        # up safely.
         audios:
           - ${input.first as audio}
           - ${input.second as audio}
@@ -51,32 +48,18 @@ components:
 
       - id: overlay-single
         method: overlay
-        # `overlay` as a single string is auto-wrapped into a one-element list,
-        # and `placement` as a single object is likewise wrapped, so the common
-        # single-overlay case stays terse.
         audio: ${input.base as audio}
         overlay: ${input.overlay as audio}
         placement:
-          # `start_time` delays the overlay so it plays at a specific point on
-          # the base's timeline. `gain` and `pan` shape the overlay before it
-          # is mixed with the base. `fade_in`/`fade_out` are applied relative
-          # to `start_time`/`end_time`.
           start_time: ${input.start_time | 2s}
           gain: ${input.gain | 0.8}
           fade_in: 500ms
-        # `duration_mode: base` stops the output when the base ends (typical
-        # background-music-under-narration case). Use `longest` to keep rolling
-        # until the last stream ends, or `shortest` to stop as soon as any
-        # stream ends.
+        # `duration_mode: base` stops when the base ends; use `longest` or `shortest` to change termination.
         duration_mode: ${input.duration_mode as select/base,longest,shortest | base}
         format: mp3
 
       - id: overlay-multiple
         method: overlay
-        # Two overlays mixed into the base at different points in time — the
-        # first is a narration, the second is a sound effect placed later.
-        # Each overlay has its own placement; a single placement object would
-        # broadcast to every overlay.
         audio: ${input.base as audio}
         overlay:
           - ${input.narration as audio}

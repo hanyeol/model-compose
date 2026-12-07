@@ -1,0 +1,36 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Document OCR (LightOnOCR)
+  description: Extract structured text from a document image using LightOnAI's LightOnOCR-2 1B.
+  job:
+    input: ${input}
+    output:
+      generated: ${output as text}
+
+component:
+  type: model
+  task: image-text-to-text
+  driver: huggingface
+  architecture: lighton-ocr
+  model: lightonai/LightOnOCR-2-1B
+  # LightOnOCR-2 ships configs that use processor/model classes introduced in
+  # transformers >= 5.0. If you're on an older transformers, upgrade first.
+  max_concurrent_count: 1
+  action:
+    image: ${input.image as image}
+    prompt: ${input.prompt as text}
+    # OCR outputs can be long for dense pages; 2048 keeps a full A4 within one
+    # generation window.
+    max_output_length: 2048
+    params:
+      # Greedy decoding gives the most faithful OCR; raise temperature only if
+      # you deliberately want paraphrased output.
+      do_sample: false

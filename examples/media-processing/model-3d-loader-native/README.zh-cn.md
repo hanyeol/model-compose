@@ -1,6 +1,6 @@
 # Model 3D Loader (Native) 示例
 
-此示例使用 trimesh 将 3D 模型文件（GLB、OBJ、PLY、STL、GLTF、DAE、3MF、OFF 等）加载为管道中的 `Model3DStreamResource`。
+此示例使用 trimesh 将 3D 模型文件（GLB、OBJ、PLY、STL、GLTF、DAE、3MF、OFF、STEP 等）加载为管道中的 `Model3DStreamResource`。
 
 ## 概述
 
@@ -17,13 +17,12 @@
 ### 前置条件
 
 - 已安装 model-compose 并在 PATH 中可用。
-- Python 环境可安装 `trimesh`（首次运行会自动安装）。
+- Python 环境可安装 `trimesh` 和 `cascadio`（首次运行会自动安装二者；`cascadio` 负责 STEP 曲面细分）。
 - 不需要 GPU。
 
-### Native 与 Blender 的选择
+### 驱动
 
-- **Native（本示例）**：trimesh 可以干净地处理常见交换格式。无需外部软件。格式支持范围由 trimesh 决定（GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF 及少数其他格式）。
-- **Blender**（参见 `../model-3d-loader-blender/`）：可打开 `.blend` 场景并在导出前运行修改器。当输入是 Blender 项目文件，或需要从较大场景中选择特定对象/集合时需要使用。
+Native 驱动使用 trimesh，可以干净地处理常见交换格式 —— 无需外部软件。格式支持范围由 trimesh 决定（GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF 及少数其他格式）。STEP CAD 文件（`.step`/`.stp`）通过捆绑的 `cascadio` 依赖在加载时被曲面细分为网格。
 
 ## 运行方式
 
@@ -75,7 +74,8 @@
 ## 注意事项
 
 - **默认 GLB**：生成嵌入纹理的单个二进制文件。对期望单一文件的下游消费者是最简单的格式。
-- **trimesh 的 `.fbx` 导出有限**：FBX 是专有格式，trimesh 的编写器仅覆盖几何体。对于带有骨架或复杂材质的场景，请使用 Blender 驱动。
-- **不支持动画**：trimesh 以几何体为中心。输入中的动画数据（关键帧、骨架）会被丢弃。若必须保留动画数据，请使用 Blender 驱动并设置 `include_animations: true`。
+- **trimesh 的 `.fbx` 导出有限**：FBX 是专有格式，trimesh 的编写器仅覆盖几何体。骨架和复杂材质无法往返保留。
+- **STEP 仅支持输入**：cascadio 只能读取 `.step`/`.stp`，不支持写入。加载 STEP 输入时，请选择多边形输出格式（GLB/GLTF/OBJ/PLY/STL）。
+- **不支持动画**：trimesh 以几何体为中心。输入中的动画数据（关键帧、骨架）会被丢弃。
 - **不支持的导出格式会报错**：若 trimesh 无法将加载的网格类型导出为请求的格式（例如从包含多个几何体的场景导出 STL），会抛出 `ValueError`。驱动会以清晰的错误信息呈现出来。
 - **链式示例**：`model-3d-loader` → `model-3d-converter`（格式转换）→ `model-3d-renderer`（图像预览）是预览用户上传 3D 资产的常见管道。

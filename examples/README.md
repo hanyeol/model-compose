@@ -66,8 +66,9 @@ The examples are organized into the following top-level categories:
 |---|---|
 | [`model-providers/`](./model-providers/) | External model APIs (OpenAI, Anthropic, xAI, Google, ElevenLabs, vLLM) |
 | [`model-tasks/`](./model-tasks/) | Local model tasks (chat, embedding, TTS, vision, etc.) via HuggingFace / llama.cpp / vLLM |
+| [`model-pipelines/`](./model-pipelines/) | Multi-task model pipelines (e.g. TTS → STT round-trip) |
 | [`agents/`](./agents/) | Autonomous agents with ReAct loops and tool use |
-| [`showcase/`](./showcase/) | End-to-end pipelines combining multiple components |
+| [`showcases/`](./showcases/) | End-to-end pipelines combining multiple components |
 | [`media-processing/`](./media-processing/) | Audio, video, and image processing components |
 | [`media-broadcast/`](./media-broadcast/) | Live broadcasting pipelines (RTMP, YouTube Live) |
 | [`web-automation/`](./web-automation/) | Web scraping and browser automation |
@@ -116,98 +117,293 @@ External model APIs accessed through HTTP clients.
 
 ### Local Model Tasks
 
-Local model execution via HuggingFace, llama.cpp, or vLLM.
+Local model execution via HuggingFace, llama.cpp, vLLM, SGLang, or custom drivers. Each example sits at `model-tasks/<task>/<family>[/<driver>]/`. See [docs/supported-models.md](../docs/supported-models.md) for the full architecture/family matrix with checkpoints, hardware, and licenses.
 
-#### Chat & Text Generation
-- [chat-completion/huggingface](./model-tasks/chat-completion/huggingface/) — Chat with a HuggingFace LLM
-- [chat-completion/llamacpp](./model-tasks/chat-completion/llamacpp/) — Chat with a GGUF model via llama.cpp
-- [text-generation](./model-tasks/text-generation/) — Text generation
-- [text-generation-lora](./model-tasks/text-generation-lora/) — Text generation with LoRA adapters
-- [text-generation-llamacpp](./model-tasks/text-generation-llamacpp/) — Text generation via llama.cpp
+#### chat-completion
+- [beam/huggingface](./model-tasks/chat-completion/beam/huggingface/) — Reflection Beam 1.0
+- [command-a/huggingface](./model-tasks/chat-completion/command-a/huggingface/) — Cohere Command A (CC-BY-NC-4.0)
+- [deepseek-v4/vllm](./model-tasks/chat-completion/deepseek-v4/vllm/) — DeepSeek V4.1 Flash
+- [flint/huggingface](./model-tasks/chat-completion/flint/huggingface/) — Recursive Flint
+- [gemma4/huggingface](./model-tasks/chat-completion/gemma4/huggingface/) — Google Gemma 4
+- [glm/huggingface](./model-tasks/chat-completion/glm/huggingface/) — Z.ai GLM 4.5 Air
+- [gpt-oss/huggingface](./model-tasks/chat-completion/gpt-oss/huggingface/) — OpenAI gpt-oss
+- [granite4/huggingface](./model-tasks/chat-completion/granite4/huggingface/) — IBM Granite 4.2
+- [hermes4/huggingface](./model-tasks/chat-completion/hermes4/huggingface/) — Nous Hermes 4 (405B)
+- [hy3/huggingface](./model-tasks/chat-completion/hy3/huggingface/) — Tencent Hy3
+- [inkling/vllm](./model-tasks/chat-completion/inkling/vllm/) — Thinking Machines Inkling-Small
+- [kimi-k2/vllm](./model-tasks/chat-completion/kimi-k2/vllm/) — MoonshotAI Kimi K2.6
+- [lfm2/huggingface](./model-tasks/chat-completion/lfm2/huggingface/) — LiquidAI LFM2.5
+- [ling/huggingface](./model-tasks/chat-completion/ling/huggingface/) — inclusionAI Ling 3.0 Flash
+- [llama32-quantized/llamacpp](./model-tasks/chat-completion/llama32-quantized/llamacpp/) — Llama 3.2 (GGUF, llama.cpp)
+- [llama4/huggingface](./model-tasks/chat-completion/llama4/huggingface/) — Meta Llama 4 Scout (gated)
+- [longcat/huggingface](./model-tasks/chat-completion/longcat/huggingface/) — Meituan LongCat 2.0
+- [mimo/vllm](./model-tasks/chat-completion/mimo/vllm/) — Xiaomi MiMo V2.6
+- [minimax-m3/vllm](./model-tasks/chat-completion/minimax-m3/vllm/) — MiniMax M3
+- [mistral-large/vllm](./model-tasks/chat-completion/mistral-large/vllm/) — Mistral Large 4
+- [muse-spark/vllm](./model-tasks/chat-completion/muse-spark/vllm/) — Meta Muse Spark Open
+- [nemotron3/huggingface](./model-tasks/chat-completion/nemotron3/huggingface/) — NVIDIA Nemotron 3 Super FP8
+- [nex/huggingface](./model-tasks/chat-completion/nex/huggingface/) — Nex AGI Nex-N2.5 mini
+- [phi4/huggingface](./model-tasks/chat-completion/phi4/huggingface/) — Microsoft Phi 4
+- [qwen25/sglang](./model-tasks/chat-completion/qwen25/sglang/) — Qwen2.5 via SGLang
+- [qwen25/sglang-stream](./model-tasks/chat-completion/qwen25/sglang-stream/) — Qwen2.5 streaming (SGLang)
+- [qwen25/vllm](./model-tasks/chat-completion/qwen25/vllm/) — Qwen2.5 via vLLM
+- [qwen25/vllm-stream](./model-tasks/chat-completion/qwen25/vllm-stream/) — Qwen2.5 streaming (vLLM)
+- [qwen36-fp8/vllm-stream-vastai](./model-tasks/chat-completion/qwen36-fp8/vllm-stream-vastai/) — Qwen3.6 FP8 on Vast.ai
+- [qwen36/huggingface-stream-vastai](./model-tasks/chat-completion/qwen36/huggingface-stream-vastai/) — Qwen3.6 HF on Vast.ai
+- [reka-flash/huggingface](./model-tasks/chat-completion/reka-flash/huggingface/) — Reka Flash 3
+- [smollm3/huggingface](./model-tasks/chat-completion/smollm3/huggingface/) — SmolLM3 chat
+- [step/vllm](./model-tasks/chat-completion/step/vllm/) — StepFun Step 3.7 Flash
+- [ternary-bonsai-quantized/llamacpp](./model-tasks/chat-completion/ternary-bonsai-quantized/llamacpp/) — Ternary Bonsai 2 (Q2_0 GGUF)
+- [xing/huggingface](./model-tasks/chat-completion/xing/huggingface/) — XingChen Xing4.0
 
-#### Text Processing
-- [summarization](./model-tasks/summarization/) — Summarize text
-- [summarization-stream](./model-tasks/summarization-stream/) — Streaming summarization
-- [translation](./model-tasks/translation/) — Translate text
-- [translation-stream](./model-tasks/translation-stream/) — Streaming translation
-- [text-classification](./model-tasks/text-classification/) — Classify text
-- [text-reranking](./model-tasks/text-reranking/) — Rerank documents against a query
-- [typed-decision-nimble](./model-tasks/typed-decision-nimble/) — Typed decisions with per-candidate probabilities (Bespoke Nimble-9B)
-- [typed-decision-kev](./model-tasks/typed-decision-kev/) — One-shot typed decisions with per-candidate probabilities (Kev-4B)
+#### text-generation
+- [llama-lora/huggingface](./model-tasks/text-generation/llama-lora/huggingface/) — Text generation with LoRA adapters
+- [qwen2-quantized/llamacpp](./model-tasks/text-generation/qwen2-quantized/llamacpp/) — Qwen2 GGUF (llama.cpp)
+- [qwen3/huggingface](./model-tasks/text-generation/qwen3/huggingface/) — Qwen3 via HuggingFace
+- [qwen3/sglang](./model-tasks/text-generation/qwen3/sglang/) — Qwen3 via SGLang
+- [qwen3/vllm](./model-tasks/text-generation/qwen3/vllm/) — Qwen3 via vLLM
+- [smollm3/huggingface](./model-tasks/text-generation/smollm3/huggingface/) — SmolLM3 via HuggingFace
+- [smollm3/sglang](./model-tasks/text-generation/smollm3/sglang/) — SmolLM3 via SGLang
+- [smollm3/vllm](./model-tasks/text-generation/smollm3/vllm/) — SmolLM3 via vLLM
 
-#### Embeddings
-- [text-embedding](./model-tasks/text-embedding/) — Text embeddings
-- [text-embedding-llamacpp](./model-tasks/text-embedding-llamacpp/) — Embeddings via llama.cpp
-- [text-embedding-lfm2](./model-tasks/text-embedding-lfm2/) — Multilingual embeddings via LFM2.5-Encoder-350M
-- [face-embedding](./model-tasks/face-embedding/) — Face embeddings (InsightFace)
-- [voice-embedding](./model-tasks/voice-embedding/) — Speaker embeddings (pyannote.audio)
-- [music-embedding-sampleid](./model-tasks/music-embedding-sampleid/) — Music embeddings (Sony Sample ID)
-- [video-embedding](./model-tasks/video-embedding/) — Video-level embeddings (X-CLIP)
+#### text-to-text
+- [bart](./model-tasks/text-to-text/bart/) — Summarize text (BART)
+- [bart-stream](./model-tasks/text-to-text/bart-stream/) — Summarize text streaming (BART)
+- [m2m100](./model-tasks/text-to-text/m2m100/) — Translate text (M2M100)
+- [m2m100-stream](./model-tasks/text-to-text/m2m100-stream/) — Translate text streaming (M2M100)
+- [marian](./model-tasks/text-to-text/marian/) — Translate text (Marian)
+- [mbart](./model-tasks/text-to-text/mbart/) — Translate text (mBART-50)
+- [pegasus](./model-tasks/text-to-text/pegasus/) — Summarize text (PEGASUS)
+- [t5](./model-tasks/text-to-text/t5/) — Instructed text-to-text (FLAN-T5)
 
-#### Vision
-- [image-to-text](./model-tasks/image-to-text/) — Image captioning
-- [image-text-to-text/huggingface](./model-tasks/image-text-to-text/huggingface/) — VLM (Qwen2.5-VL) via HuggingFace
-- [image-text-to-text/vllm](./model-tasks/image-text-to-text/vllm/) — VLM OCR (olmOCR) via vLLM
-- [image-text-scoring](./model-tasks/image-text-scoring/) — CLIPScore + caption ranking (CLIP)
-- [video-text-scoring](./model-tasks/video-text-scoring/) — Text-to-video scoring + zero-shot video classification (X-CLIP)
-- [image-generation-qwen-image](./model-tasks/image-generation-qwen-image/) — Image generation with Qwen-Image 2.1
-- [image-upscaling](./model-tasks/image-upscaling/) — Upscale images
-- [image-background-removal](./model-tasks/image-background-removal/) — Remove image backgrounds
-- [image-segmentation](./model-tasks/image-segmentation/) — Segmentation masks with SAM
-- [face-swap](./model-tasks/face-swap/) — Face swapping
-- [pose-detection](./model-tasks/pose-detection/) — Human pose detection
-- [object-detection](./model-tasks/object-detection/) — Object detection with YOLO
+#### text-embedding
+- [arctic](./model-tasks/text-embedding/arctic/) — Snowflake Arctic Embed
+- [bge](./model-tasks/text-embedding/bge/) — BAAI BGE
+- [clip](./model-tasks/text-embedding/clip/) — CLIP (text side)
+- [e5](./model-tasks/text-embedding/e5/) — Intfloat E5
+- [granite](./model-tasks/text-embedding/granite/) — IBM Granite Embedding
+- [gte](./model-tasks/text-embedding/gte/) — Alibaba GTE
+- [jina](./model-tasks/text-embedding/jina/) — Jina v2
+- [lfm2](./model-tasks/text-embedding/lfm2/) — LiquidAI LFM2.5 Encoder
+- [modernbert](./model-tasks/text-embedding/modernbert/) — ModernBERT
+- [nomic](./model-tasks/text-embedding/nomic/) — Nomic
+- [nv-embed](./model-tasks/text-embedding/nv-embed/) — NVIDIA NV-Embed v2
+- [qwen3-embedding](./model-tasks/text-embedding/qwen3-embedding/) — Qwen3-Embedding
+- [sbert](./model-tasks/text-embedding/sbert/) — Sentence-Transformers (all-MiniLM)
+- [sbert-quantized/llamacpp](./model-tasks/text-embedding/sbert-quantized/llamacpp/) — SBERT GGUF (llama.cpp)
+- [sfr](./model-tasks/text-embedding/sfr/) — Salesforce SFR-Embedding-Mistral
+- [siglip](./model-tasks/text-embedding/siglip/) — SigLIP (text side)
+- [stella](./model-tasks/text-embedding/stella/) — NovaSearch Stella
 
-#### 3D Reconstruction
-- [image-to-3d-anigen](./model-tasks/image-to-3d-anigen/) — Rigged 3D mesh from a single image (AniGen)
-- [image-to-3d-pixal3d](./model-tasks/image-to-3d-pixal3d/) — Textured 3D mesh from a single image (Pixal3D)
-- [image-to-3d-pixal3d-mv](./model-tasks/image-to-3d-pixal3d-mv/) — Textured 3D mesh from multi-view images (Pixal3D MV)
-- [image-to-3d-world-mirror](./model-tasks/image-to-3d-world-mirror/) — 3D scene reconstruction with HunyuanWorld-Mirror 2.0
+#### text-classification
+- [toxic-comment](./model-tasks/text-classification/toxic-comment/) — Toxic comment classifier
+- [zero-shot-nli](./model-tasks/text-classification/zero-shot-nli/) — Zero-shot NLI classification
 
-#### Video
-- [video-to-video-animatediff](./model-tasks/video-to-video-animatediff/) — Restyle a video with a prompt via AnimateDiff (SD 1.5)
-- [shot-boundary-detection](./model-tasks/shot-boundary-detection/) — Detect shot boundaries with TransNetV2
-- [object-tracking](./model-tasks/object-tracking/) — Track objects across video frames (YOLO + ByteTrack/BoT-SORT)
-- [face-tracking](./model-tasks/face-tracking/) — Track faces across video frames (InsightFace)
-- [pose-tracking](./model-tasks/pose-tracking/) — Track human poses across video frames (YOLOv8-pose)
+#### text-reranking
+- [bge-reranker](./model-tasks/text-reranking/bge-reranker/) — BGE reranker v2-m3
+- [cross-encoder-marco](./model-tasks/text-reranking/cross-encoder-marco/) — MS MARCO cross-encoder
+- [gte-reranker](./model-tasks/text-reranking/gte-reranker/) — Alibaba GTE reranker
+- [jina-reranker](./model-tasks/text-reranking/jina-reranker/) — Jina reranker v2
+- [qwen3-reranker](./model-tasks/text-reranking/qwen3-reranker/) — Qwen3 reranker
 
-#### Talking Head / Lip Sync
-- [talking-head-sadtalker](./model-tasks/talking-head-sadtalker/) — Portrait talking-head with SadTalker
-- [talking-head-echomimic](./model-tasks/talking-head-echomimic/) — Portrait/half-body talking-head with EchoMimic
-- [talking-head-float](./model-tasks/talking-head-float/) — Emotion-conditioned talking-head with Float
-- [talking-head-hallo2](./model-tasks/talking-head-hallo2/) — High-resolution long-form talking-head with Hallo2
-- [talking-head-hallo3](./model-tasks/talking-head-hallo3/) — DiT-based talking-head with Hallo3 (CogVideoX-5B)
-- [talking-head-sonic](./model-tasks/talking-head-sonic/) — Portrait talking-head with Sonic
-- [lip-sync-wav2lip](./model-tasks/lip-sync-wav2lip/) — Lip sync with Wav2Lip
-- [lip-sync-latentsync](./model-tasks/lip-sync-latentsync/) — Lip sync with LatentSync
-- [lip-sync-musetalk](./model-tasks/lip-sync-musetalk/) — Lip sync with MuseTalk
+#### typed-decision
+- [clef](./model-tasks/typed-decision/clef/) — Cloudflare Clef
+- [kev](./model-tasks/typed-decision/kev/) — Jared Palmer Kev-4B
+- [laya](./model-tasks/typed-decision/laya/) — Convai Laya
+- [nimble](./model-tasks/typed-decision/nimble/) — Bespoke Nimble-9B
 
-#### Speech / Audio
-- [speech-to-text](./model-tasks/speech-to-text/) — Speech recognition
-- [speech-to-text-crisper-whisper](./model-tasks/speech-to-text-crisper-whisper/) — Verbatim transcription with CrisperWhisper 2.0
-- [speech-to-text-vibevoice](./model-tasks/speech-to-text-vibevoice/) — Long-form transcription with VibeVoice-ASR
-- [speech-to-text-vibevoice-streaming](./model-tasks/speech-to-text-vibevoice-streaming/) — Streaming transcription with VibeVoice-ASR-Streaming
-- [text-to-speech-generate](./model-tasks/text-to-speech-generate/) — Basic TTS
-- [text-to-speech-design](./model-tasks/text-to-speech-design/) — TTS with voice design
-- [text-to-speech-design-fireredtts3](./model-tasks/text-to-speech-design-fireredtts3/) — Voice design with FireRedTTS3-Instruct
-- [text-to-speech-edit-fireredtts3](./model-tasks/text-to-speech-edit-fireredtts3/) — Speech editing with FireRedTTS3-Instruct
-- [text-to-speech-clone](./model-tasks/text-to-speech-clone/) — Voice cloning TTS
-- [text-to-speech-clone-cosyvoice](./model-tasks/text-to-speech-clone-cosyvoice/) — Zero-shot voice cloning with CosyVoice2
-- [text-to-speech-clone-fireredtts3](./model-tasks/text-to-speech-clone-fireredtts3/) — Zero-shot voice cloning with FireRedTTS3-Base
-- [text-to-speech-clone-luxtts](./model-tasks/text-to-speech-clone-luxtts/) — Zero-shot voice cloning with LuxTTS (ZipVoice)
-- [text-to-speech-clone-tada](./model-tasks/text-to-speech-clone-tada/) — Voice cloning with HumeAI TADA
-- [text-to-speech-to-text](./model-tasks/text-to-speech-to-text/) — TTS → STT round-trip
-- [audio-text-alignment](./model-tasks/audio-text-alignment/) — Word-level forced alignment (Wav2Vec2 CTC)
-- [voice-activity-detection](./model-tasks/voice-activity-detection/) — Detect speech segments with Silero VAD
-- [speaker-diarization](./model-tasks/speaker-diarization/) — "Who spoke when" with pyannote.audio
+#### audio-text-alignment
+- [wav2vec2](./model-tasks/audio-text-alignment/wav2vec2/) — Wav2Vec2 CTC forced alignment
 
-#### Music
-- [music-generation](./model-tasks/music-generation/) — Music generation
-- [music-generation-yue2](./model-tasks/music-generation-yue2/) — Full-song generation with YuE2 (score + acoustic synthesis)
-- [music-source-separation](./model-tasks/music-source-separation/) — Vocal stem separation with Demucs v4
-- [music-source-separation-mdx23c-drumsep](./model-tasks/music-source-separation-mdx23c-drumsep/) — Per-piece drum stem separation with MDX23C DrumSep
-- [music-transcription](./model-tasks/music-transcription/) — Notes/MIDI transcription with Spotify Basic Pitch
-- [music-beat-tracking-beat-this](./model-tasks/music-beat-tracking-beat-this/) — Detect beats and downbeats with Beat This!
+#### image-generation
+- [flux](./model-tasks/image-generation/flux/) — FLUX.1-dev
+- [flux-2](./model-tasks/image-generation/flux-2/) — FLUX.2-dev (gated)
+- [flux-2-klein](./model-tasks/image-generation/flux-2-klein/) — FLUX.2 Klein
+- [hunyuan-image](./model-tasks/image-generation/hunyuan-image/) — Tencent Hunyuan-Image
+- [ming-image-design](./model-tasks/image-generation/ming-image-design/) — Ming-Image Design layout
+- [ming-image-layer](./model-tasks/image-generation/ming-image-layer/) — Ming-Image multi-layer decompose
+- [qwen-image](./model-tasks/image-generation/qwen-image/) — Qwen-Image 2.1
+- [qwen-image-edit-2509](./model-tasks/image-generation/qwen-image-edit-2509/) — Qwen-Image-Edit 2509
+- [qwen-image-pruna](./model-tasks/image-generation/qwen-image-pruna/) — Qwen-Image 2.1 + Pruna LoRA
+- [sdxl](./model-tasks/image-generation/sdxl/) — Stable Diffusion XL
+
+#### image-text-to-text
+- [glm-ocr](./model-tasks/image-text-to-text/glm-ocr/) — GLM-OCR document VLM
+- [idefics3](./model-tasks/image-text-to-text/idefics3/) — HuggingFaceM4 Idefics3
+- [internvl](./model-tasks/image-text-to-text/internvl/) — OpenGVLab InternVL
+- [lighton-ocr](./model-tasks/image-text-to-text/lighton-ocr/) — LightOnOCR-2
+- [llava](./model-tasks/image-text-to-text/llava/) — LLaVA 1.5
+- [llava-next](./model-tasks/image-text-to-text/llava-next/) — LLaVA-NeXT
+- [muse-glimmer](./model-tasks/image-text-to-text/muse-glimmer/) — Meta Muse-Glimmer
+- [olm-ocr/vllm](./model-tasks/image-text-to-text/olm-ocr/vllm/) — olmOCR via vLLM
+- [qwen2-vl](./model-tasks/image-text-to-text/qwen2-vl/) — Qwen2-VL
+- [qwen25-vl/huggingface](./model-tasks/image-text-to-text/qwen25-vl/huggingface/) — Qwen2.5-VL
+- [qwen3-27b](./model-tasks/image-text-to-text/qwen3-27b/) — Qwen3.6-27B multimodal
+- [reka-edge](./model-tasks/image-text-to-text/reka-edge/) — Reka Edge VLM
+- [ui-tars](./model-tasks/image-text-to-text/ui-tars/) — ByteDance UI-TARS GUI agent
+
+#### image-to-text
+- [blip](./model-tasks/image-to-text/blip/) — BLIP captioning
+- [blip2](./model-tasks/image-to-text/blip2/) — BLIP-2 Q-Former VQA
+- [donut](./model-tasks/image-to-text/donut/) — Donut document VQA
+- [git](./model-tasks/image-to-text/git/) — Microsoft GIT captioning
+- [kosmos2](./model-tasks/image-to-text/kosmos2/) — Kosmos-2 grounded description
+- [pix2struct](./model-tasks/image-to-text/pix2struct/) — Pix2Struct screenshot-to-text
+- [rapidocr](./model-tasks/image-to-text/rapidocr/) — RapidOCR ONNX
+
+#### image-embedding
+- [clip](./model-tasks/image-embedding/clip/) — CLIP image embedding
+- [dinov2](./model-tasks/image-embedding/dinov2/) — DINOv2 self-supervised
+- [nemotron-embed-vl](./model-tasks/image-embedding/nemotron-embed-vl/) — NVIDIA Llama Nemotron VL
+- [siglip](./model-tasks/image-embedding/siglip/) — SigLIP image embedding
+
+#### image-background-removal
+- [ben2](./model-tasks/image-background-removal/ben2/) — BEN2 ONNX
+- [birefnet](./model-tasks/image-background-removal/birefnet/) — BiRefNet Lite ONNX
+- [birefnet-full](./model-tasks/image-background-removal/birefnet-full/) — BiRefNet full HF
+
+#### image-segmentation
+- [sam](./model-tasks/image-segmentation/sam/) — Segment Anything (SAM 2)
+
+#### image-upscaling
+- [esrgan](./model-tasks/image-upscaling/esrgan/) — ESRGAN
+- [hat](./model-tasks/image-upscaling/hat/) — HAT Sharper ONNX
+- [ldsr](./model-tasks/image-upscaling/ldsr/) — Latent Diffusion SR
+- [real-esrgan](./model-tasks/image-upscaling/real-esrgan/) — Real-ESRGAN
+- [swinir](./model-tasks/image-upscaling/swinir/) — SwinIR
+
+#### image-edge-detection
+- [hed](./model-tasks/image-edge-detection/hed/) — HED soft-edge
+- [lineart](./model-tasks/image-edge-detection/lineart/) — Lineart (realistic/coarse)
+- [pidinet](./model-tasks/image-edge-detection/pidinet/) — PiDiNet soft-edge
+
+#### image-deblurring
+- [hi-diff](./model-tasks/image-deblurring/hi-diff/) — HI-Diff diffusion deblurring
+- [misc-filter](./model-tasks/image-deblurring/misc-filter/) — Classical filter deblurring
+
+#### image-text-scoring
+- [clip](./model-tasks/image-text-scoring/clip/) — CLIPScore pairwise/rank
+- [siglip](./model-tasks/image-text-scoring/siglip/) — SigLIP score pairwise/rank
+
+#### image-to-3d
+- [anigen](./model-tasks/image-to-3d/anigen/) — AniGen rigged mesh
+- [hi3d](./model-tasks/image-to-3d/hi3d/) — Hi3D v1.0 refinement
+- [pixal3d](./model-tasks/image-to-3d/pixal3d/) — Pixal3D single image
+- [pixal3d-mv](./model-tasks/image-to-3d/pixal3d-mv/) — Pixal3D multi-view
+- [triposplat](./model-tasks/image-to-3d/triposplat/) — TripoSplat Gaussian splat
+- [world-mirror](./model-tasks/image-to-3d/world-mirror/) — HunyuanWorld-Mirror 2.0
+
+#### depth-estimation
+- [depth-anything](./model-tasks/depth-estimation/depth-anything/) — Depth Anything V2
+- [dpt](./model-tasks/depth-estimation/dpt/) — Intel DPT
+
+#### object-detection / object-tracking
+- [object-detection/yolo](./model-tasks/object-detection/yolo/) — YOLO object detection
+- [object-tracking/yolo](./model-tasks/object-tracking/yolo/) — YOLO + ByteTrack/BoT-SORT
+
+#### face-detection
+- [blazeface](./model-tasks/face-detection/blazeface/) — MediaPipe BlazeFace
+- [insightface](./model-tasks/face-detection/insightface/) — InsightFace antelopev2
+- [yolo](./model-tasks/face-detection/yolo/) — YOLO face detector
+
+#### face-embedding
+- [dlib](./model-tasks/face-embedding/dlib/) — dlib ResNet (schema-only)
+- [facenet](./model-tasks/face-embedding/facenet/) — facenet-pytorch (schema-only)
+- [insightface](./model-tasks/face-embedding/insightface/) — InsightFace antelopev2
+
+#### face-swap / face-tracking / face-emotion
+- [face-swap/insightface](./model-tasks/face-swap/insightface/) — InSwapper via InsightFace
+- [face-tracking/insightface](./model-tasks/face-tracking/insightface/) — InsightFace face tracking
+- [face-tracking/yolo](./model-tasks/face-tracking/yolo/) — YOLO face tracking
+- [face-emotion-classification/hsemotion](./model-tasks/face-emotion-classification/hsemotion/) — HSEmotion
+
+#### pose / hand
+- [pose-detection/blazepose](./model-tasks/pose-detection/blazepose/) — MediaPipe BlazePose
+- [pose-detection/yolo](./model-tasks/pose-detection/yolo/) — YOLO pose
+- [pose-tracking/yolo](./model-tasks/pose-tracking/yolo/) — YOLOv8-pose + ByteTrack
+- [hand-detection/blazehand](./model-tasks/hand-detection/blazehand/) — MediaPipe Hand Landmarker
+
+#### active-speaker-detection / human-mesh-recovery
+- [active-speaker-detection/light-asd](./model-tasks/active-speaker-detection/light-asd/) — Light-ASD
+- [human-mesh-recovery/gvhmr](./model-tasks/human-mesh-recovery/gvhmr/) — GVHMR temporal SMPL-X
+- [human-mesh-recovery/hmr2](./model-tasks/human-mesh-recovery/hmr2/) — HMR2 single-image SMPL
+
+#### speech-to-text
+- [crisper-whisper](./model-tasks/speech-to-text/crisper-whisper/) — CrisperWhisper 2.0 verbatim
+- [faster-whisper](./model-tasks/speech-to-text/faster-whisper/) — Faster-Whisper CT2
+- [fun-asr](./model-tasks/speech-to-text/fun-asr/) — Fun-ASR with VAD + punctuation
+- [vibevoice](./model-tasks/speech-to-text/vibevoice/) — VibeVoice-ASR long-form
+- [vibevoice-streaming](./model-tasks/speech-to-text/vibevoice-streaming/) — VibeVoice-ASR streaming
+- [voxtral](./model-tasks/speech-to-text/voxtral/) — Mistral Voxtral (gated)
+- [whisper](./model-tasks/speech-to-text/whisper/) — Whisper large-v3-turbo
+
+#### text-to-speech
+- [chatterbox](./model-tasks/text-to-speech/chatterbox/) — ResembleAI Chatterbox TTS
+- [cosyvoice-clone](./model-tasks/text-to-speech/cosyvoice-clone/) — CosyVoice2 zero-shot cloning
+- [fireredtts3-clone](./model-tasks/text-to-speech/fireredtts3-clone/) — FireRedTTS3-Base cloning
+- [fireredtts3-design](./model-tasks/text-to-speech/fireredtts3-design/) — FireRedTTS3-Instruct design
+- [fireredtts3-edit](./model-tasks/text-to-speech/fireredtts3-edit/) — FireRedTTS3-Instruct speech editing
+- [kokoro](./model-tasks/text-to-speech/kokoro/) — Kokoro 82M
+- [luxtts-clone](./model-tasks/text-to-speech/luxtts-clone/) — LuxTTS ZipVoice cloning
+- [qwen-tts-clone](./model-tasks/text-to-speech/qwen-tts-clone/) — Qwen3-TTS voice cloning
+- [qwen-tts-design](./model-tasks/text-to-speech/qwen-tts-design/) — Qwen3-TTS voice design
+- [qwen-tts-generate](./model-tasks/text-to-speech/qwen-tts-generate/) — Qwen3-TTS preset voice
+- [supertonic](./model-tasks/text-to-speech/supertonic/) — Supertonic 3
+- [tada-clone](./model-tasks/text-to-speech/tada-clone/) — HumeAI TADA cloning
+
+#### voice / speaker
+- [voice-activity-detection/silero](./model-tasks/voice-activity-detection/silero/) — Silero VAD
+- [voice-embedding/pyannote](./model-tasks/voice-embedding/pyannote/) — pyannote.audio speaker embedding
+- [speaker-diarization/pyannote](./model-tasks/speaker-diarization/pyannote/) — pyannote diarization 3.1
+- [speaker-diarization/nemotron](./model-tasks/speaker-diarization/nemotron/) — NVIDIA Nemotron 3 Diarization
+- [audio-source-separation/sam-audio](./model-tasks/audio-source-separation/sam-audio/) — SAM-Audio segmentation
+
+#### music
+- [music-generation/ace-step](./model-tasks/music-generation/ace-step/) — ACE-Step 1.5
+- [music-generation/midi-ddsp](./model-tasks/music-generation/midi-ddsp/) — MIDI-DDSP synthesis
+- [music-generation/minimax-music3](./model-tasks/music-generation/minimax-music3/) — MiniMax-Music3
+- [music-generation/yue2](./model-tasks/music-generation/yue2/) — YuE2 full-song
+- [music-source-separation/demucs](./model-tasks/music-source-separation/demucs/) — Demucs v4
+- [music-source-separation/mdx-net](./model-tasks/music-source-separation/mdx-net/) — UVR-MDX-Net
+- [music-source-separation/mdx23c-drumsep](./model-tasks/music-source-separation/mdx23c-drumsep/) — MDX23C drumsep
+- [music-source-separation/mel-band-roformer](./model-tasks/music-source-separation/mel-band-roformer/) — Mel-Band RoFormer vocal
+- [music-transcription/basic-pitch](./model-tasks/music-transcription/basic-pitch/) — Spotify Basic Pitch
+- [music-transcription/game](./model-tasks/music-transcription/game/) — openvpi GAME vocal transcription
+- [music-transcription/piano-transcription](./model-tasks/music-transcription/piano-transcription/) — High-resolution piano transcription
+- [music-beat-tracking/beat-this](./model-tasks/music-beat-tracking/beat-this/) — Beat This!
+- [music-embedding/sampleid](./model-tasks/music-embedding/sampleid/) — Sony Sample ID
+- [music-pitch-estimation/pesto](./model-tasks/music-pitch-estimation/pesto/) — PESTO self-supervised pitch
+- [music-performance/virtuoso-net](./model-tasks/music-performance/virtuoso-net/) — VirtuosoNet expressive piano
+
+#### video
+- [video-embedding/videomae](./model-tasks/video-embedding/videomae/) — VideoMAE
+- [video-embedding/xclip](./model-tasks/video-embedding/xclip/) — X-CLIP
+- [video-text-scoring/xclip](./model-tasks/video-text-scoring/xclip/) — X-CLIP video-text scoring
+- [video-to-video/animatediff](./model-tasks/video-to-video/animatediff/) — AnimateDiff (SD 1.5)
+- [video-to-video/minimax-h3](./model-tasks/video-to-video/minimax-h3/) — MiniMax-H3 ref2va
+- [video-to-video/wan-animate](./model-tasks/video-to-video/wan-animate/) — Wan-Animate 14B
+- [image-to-video/minimax-h3](./model-tasks/image-to-video/minimax-h3/) — MiniMax-H3 I2V
+- [image-to-video/minimax-h3-runpod](./model-tasks/image-to-video/minimax-h3-runpod/) — MiniMax-H3 I2V on RunPod
+- [image-to-video/pi-h3](./model-tasks/image-to-video/pi-h3/) — pi-H3 I2V
+- [image-to-video/wan](./model-tasks/image-to-video/wan/) — Wan 2.2 I2V
+- [text-to-video/minimax-h3](./model-tasks/text-to-video/minimax-h3/) — MiniMax-H3 T2V
+- [text-to-video/minimax-h3-runpod](./model-tasks/text-to-video/minimax-h3-runpod/) — MiniMax-H3 T2V on RunPod
+- [text-to-video/minimax-h3-turbo](./model-tasks/text-to-video/minimax-h3-turbo/) — MiniMax-H3 T2V turbo
+- [text-to-video/pi-h3](./model-tasks/text-to-video/pi-h3/) — pi-H3 T2V
+- [text-to-video/wan](./model-tasks/text-to-video/wan/) — Wan 2.2 T2V
+- [shot-boundary-detection/transnetv2](./model-tasks/shot-boundary-detection/transnetv2/) — TransNetV2 shot boundaries
+
+#### avatar / lip sync
+- [lip-sync/latentsync](./model-tasks/lip-sync/latentsync/) — LatentSync
+- [lip-sync/musetalk](./model-tasks/lip-sync/musetalk/) — MuseTalk
+- [lip-sync/wav2lip](./model-tasks/lip-sync/wav2lip/) — Wav2Lip
+- [talking-head/echomimic](./model-tasks/talking-head/echomimic/) — EchoMimic portrait/half-body
+- [talking-head/float](./model-tasks/talking-head/float/) — Float emotion-conditioned
+- [talking-head/hallo2](./model-tasks/talking-head/hallo2/) — Hallo2 high-resolution
+- [talking-head/hallo3](./model-tasks/talking-head/hallo3/) — Hallo3 DiT (CogVideoX-5B)
+- [talking-head/sadtalker](./model-tasks/talking-head/sadtalker/) — SadTalker
+- [talking-head/sonic](./model-tasks/talking-head/sonic/) — Sonic
+- [motion-generation/kimodo](./model-tasks/motion-generation/kimodo/) — Kimodo motion generation
 
 ### Agents
 
@@ -228,12 +424,12 @@ Autonomous agents with ReAct loops and tool use.
 
 End-to-end pipelines combining multiple components.
 
-- [analyze-disk-usage](./showcase/analyze-disk-usage/) — Collect disk usage → GPT-4o analysis
-- [make-inspiring-quote-voice](./showcase/make-inspiring-quote-voice/) — Generate a quote → convert to speech
-- [find-person-scenes](./showcase/find-person-scenes/) — Locate a target person's scenes in a video via face embedding
-- [vibevoice-realtime-tts](./showcase/vibevoice-realtime-tts/) — Real-time WebSocket TTS with Microsoft VibeVoice
-- [upscale-video](./showcase/upscale-video/) — Frame-by-frame super-resolution upscaling of a video (preserves audio)
-- [echo-server](./showcase/echo-server/) — Minimal HTTP echo server
+- [analyze-disk-usage](./showcases/analyze-disk-usage/) — Collect disk usage → GPT-4o analysis
+- [make-inspiring-quote-voice](./showcases/make-inspiring-quote-voice/) — Generate a quote → convert to speech
+- [find-person-scenes](./showcases/find-person-scenes/) — Locate a target person's scenes in a video via face embedding
+- [vibevoice-realtime-tts](./showcases/vibevoice-realtime-tts/) — Real-time WebSocket TTS with Microsoft VibeVoice
+- [upscale-video](./showcases/upscale-video/) — Frame-by-frame super-resolution upscaling of a video (preserves audio)
+- [echo-server](./showcases/echo-server/) — Minimal HTTP echo server
 
 ### Media Processing
 

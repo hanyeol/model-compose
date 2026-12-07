@@ -1,0 +1,35 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: Speech to Text (Voxtral Small 24B)
+  description: Transcribe audio using Mistral AI's Voxtral Small 24B multilingual speech model.
+  job:
+    input: ${input}
+    output:
+      transcription: ${output as json}
+
+component:
+  type: model
+  task: speech-to-text
+  driver: huggingface
+  architecture: voxtral
+  # Voxtral Small 24B is gated on HuggingFace. Accept the license at
+  # https://huggingface.co/mistralai/Voxtral-Small-24B-2507, then export HF_TOKEN.
+  model:
+    provider: huggingface
+    repository: mistralai/Voxtral-Small-24B-2507
+    token: ${env.HF_TOKEN}
+  device: cuda
+  max_concurrent_count: 1
+  action:
+    audio: ${input.audio as audio}
+    language: ${input.language}
+    task: ${input.task as select/transcribe,translate | transcribe}
+    return_timestamps: true

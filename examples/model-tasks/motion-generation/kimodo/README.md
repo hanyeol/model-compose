@@ -29,7 +29,7 @@ The response payload contains, among others:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/motion-generation-kimodo
+   cd examples/model-tasks/motion-generation/kimodo
    ```
 
 2. No additional environment configuration required — Kimodo and its PyTorch dependencies are installed automatically on first startup.

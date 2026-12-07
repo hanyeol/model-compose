@@ -41,7 +41,7 @@
 
 1. 예제 디렉토리로 이동:
    ```bash
-   cd examples/model-tasks/image-to-3d-pixal3d
+   cd examples/model-tasks/image-to-3d/pixal3d
    ```
 
 2. Pixal3D의 배경 제거 단계에서 사용하는 게이트 저장소 `briaai/RMBG-2.0`의 라이선스를 https://huggingface.co/briaai/RMBG-2.0 에서 수락하고, `.env.sample`을 복사해 접근 가능한 HuggingFace 토큰을 입력하세요:

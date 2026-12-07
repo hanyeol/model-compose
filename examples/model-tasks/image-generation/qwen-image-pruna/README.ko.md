@@ -69,7 +69,7 @@ Sigmas (두 v0.2 변형 공통): `[1.0, 0.925, 0.85, 0.625, 0.375, 0.125]`
 
 1. 예제 디렉토리로 이동합니다:
    ```bash
-   cd examples/model-tasks/image-generation-qwen-image-pruna
+   cd examples/model-tasks/image-generation/qwen-image-pruna
    ```
 
 2. https://huggingface.co/Qwen/Qwen-Image-2.1 에서 Qwen Research License를 수락한 뒤, `.env`를 샘플에서 복사하고 접근 권한이 있는 액세스 토큰을 붙여넣습니다:

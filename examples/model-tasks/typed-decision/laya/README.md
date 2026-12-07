@@ -46,7 +46,7 @@ Compared to prompting a general chat model to return JSON, Laya is purpose-built
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/typed-decision-laya
+   cd examples/model-tasks/typed-decision/laya
    ```
 
 2. No additional environment configuration required — the Laya checkpoint and dependencies are managed automatically.

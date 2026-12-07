@@ -41,7 +41,7 @@ Streaming ASR trades a slightly different output shape for much lower latency:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/speech-to-text-vibevoice-streaming
+   cd examples/model-tasks/speech-to-text/vibevoice-streaming
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

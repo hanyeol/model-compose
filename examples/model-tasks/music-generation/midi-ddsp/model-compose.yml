@@ -1,0 +1,48 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# The upstream midi-ddsp package bundles URMP-trained checkpoints inside the installed Python package, but those weights are not exposed via the HuggingFace Hub, so model-compose cannot auto-download them. Point `model:` at a local directory laid out like the URMP release:
+#
+#   <model-dir>/
+#     synthesis_generator/50000(.index, .data-*)
+#     expression_generator/5000(.index, .data-*)
+#     train.log
+#
+# You can obtain this layout by running the `midi_ddsp_download_model_weights` command shipped with the `midi-ddsp` package after `pip install midi-ddsp`, then copying (or symlinking) the resulting directory to `./models` below.
+
+workflow:
+  title: Synthesize MIDI (MIDI-DDSP)
+  description: Render a monophonic MIDI file into expressive instrumental audio with MIDI-DDSP.
+  job:
+    input: ${input}
+    output: ${output as audio/wav}
+
+component:
+  type: model
+  task: music-generation
+  driver: custom
+  family: midi-ddsp
+  model:
+    provider: local
+    path: ./models
+  device: auto
+  max_concurrent_count: 1
+  action:
+    midi: ${input.midi as file}
+    instrument: ${input.instrument as select/violin,viola,cello,double-bass,flute,oboe,clarinet,saxophone,bassoon,trumpet,horn,trombone,tuba | violin}
+    params:
+      pitch_offset: ${input.pitch_offset as integer | 0}
+      speed_rate:   ${input.speed_rate as number | 1.0}
+      # Optional per-request expression overrides (0.0-1.0).
+      # vibrato_extent:     0.5
+      # vibrato_attack:     0.5
+      # brightness:         0.5
+      # attack_noise:       0.5
+      # volume:             0.5
+      # volume_fluctuation: 0.5

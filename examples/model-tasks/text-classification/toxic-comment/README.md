@@ -42,7 +42,7 @@ Unlike cloud-based classification APIs, local model execution provides:
 
 1. Navigate to this example directory:
    ```bash
-   cd examples/model-tasks/text-classification
+   cd examples/model-tasks/text-classification/toxic-comment
    ```
 
 2. No additional environment configuration required - model and dependencies are managed automatically.

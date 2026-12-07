@@ -1,6 +1,6 @@
 # Model 3D Loader (Native) Example
 
-This example loads 3D model files (GLB, OBJ, PLY, STL, GLTF, DAE, 3MF, OFF, ...) into the pipeline as a `Model3DStreamResource`, using trimesh for parsing and re-export.
+This example loads 3D model files (GLB, OBJ, PLY, STL, GLTF, DAE, 3MF, OFF, STEP, ...) into the pipeline as a `Model3DStreamResource`, using trimesh for parsing and re-export.
 
 ## Overview
 
@@ -17,13 +17,12 @@ Use this component to:
 ### Prerequisites
 
 - model-compose installed and available in your PATH.
-- Python environment where `trimesh` can be installed (first run installs it automatically).
+- Python environment where `trimesh` and `cascadio` can be installed (first run installs both automatically; `cascadio` powers STEP tessellation).
 - No GPU required.
 
-### Why Native vs Blender
+### Driver
 
-- **Native (this example)**: trimesh handles common exchange formats cleanly. No external software. Format support is bounded by trimesh (GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF and a few others).
-- **Blender** (see `../model-3d-loader-blender/`): Opens `.blend` scenes and runs modifiers before export. Required when the input is a Blender project file or when you need to select a specific object/collection from a larger scene.
+The native driver uses trimesh and handles common exchange formats cleanly — no external software. Format support is bounded by trimesh (GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF and a few others). STEP CAD files (`.step`/`.stp`) are tessellated into meshes on load through the bundled `cascadio` dependency.
 
 ## How to Run
 
@@ -75,7 +74,8 @@ Use this component to:
 ## Notes
 
 - **GLB default**: Produces a single binary with embedded textures. The easiest format for downstream consumers that expect a single file.
-- **`.fbx` export via trimesh is limited**: FBX is a proprietary format and trimesh's writer covers only geometry. For scenes with armature or complex materials, use the Blender driver.
-- **No animation support**: trimesh is geometry-focused. Animation data in the input (keyframes, armatures) is dropped. Use the Blender driver with `include_animations: true` when animation data must survive.
+- **`.fbx` export via trimesh is limited**: FBX is a proprietary format and trimesh's writer covers only geometry. Armatures and complex materials do not round-trip.
+- **STEP is input-only**: cascadio can read `.step`/`.stp` but cannot write them. Pick a polygon output format (GLB/GLTF/OBJ/PLY/STL) when loading STEP inputs.
+- **No animation support**: trimesh is geometry-focused. Animation data in the input (keyframes, armatures) is dropped.
 - **Error on unsupported export format**: trimesh raises `ValueError` if it cannot export the requested format for the loaded mesh type (e.g. STL from a scene with multiple geometries). The driver surfaces this with a clear error.
 - **Chaining example**: `model-3d-loader` → `model-3d-converter` (format change) → `model-3d-renderer` (image preview) is a common pipeline when previewing user-uploaded 3D assets.

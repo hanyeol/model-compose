@@ -24,17 +24,12 @@ component:
   # LeonJoe13/Sonic ships only Sonic's own weights plus RIFE and yoloface;
   # the service fetches the SVD-XT base and whisper-tiny separately on first
   # run and places them into `checkpoints/<subdir>/` next to these.
-  model:
-    provider: huggingface
-    repository: LeonJoe13/Sonic
+  model: LeonJoe13/Sonic
   max_concurrent_count: 1
   # Sonic's upstream layout mixes a root-level sonic.py with a `src/` package;
   # isolate the model worker so the install-time rewrites don't leak into the
   # controller's site-packages.
-  runtime:
-    type: virtualenv
-    driver: python
-    path: .venv/sonic
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     audio: ${input.audio as audio}

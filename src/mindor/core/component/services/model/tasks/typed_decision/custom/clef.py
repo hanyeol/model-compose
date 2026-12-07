@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ClefTypedDecisionModelComponentConfig
@@ -11,6 +12,9 @@ from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import TypedDecisionTaskAction
 import sys
 
+if TYPE_CHECKING:
+    import torch
+
 class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
     config: TypedDecisionModelActionConfig
 
@@ -20,15 +24,13 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
         config: TypedDecisionModelActionConfig,
         model: Any,
         processor: Any,
-        device: str,
-        model_path: str,
+        device: torch.device,
     ):
         super().__init__(owner, config)
 
         self.model: Any = model
         self.processor: Any = processor
-        self.device: str = device
-        self.model_path: str = model_path
+        self.device: torch.device = device
 
     async def _score_batch(
         self,
@@ -44,8 +46,6 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
             from joint_schema_model import collate_records, encode_record
             import torch
 
-            device = torch.device(self.device) if self.device not in (None, "auto") else next(self.model.parameters()).device
-
             results: List[Dict[str, Any]] = []
 
             for text, images_ in zip(texts, images):
@@ -55,7 +55,7 @@ class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
                     record["images"] = images_
 
                 record = encode_record(self.processor.tokenizer, record, processor=self.processor)
-                records = collate_records([ record ], self.processor.tokenizer.pad_token_id, device)
+                records = collate_records([ record ], self.processor.tokenizer.pad_token_id, self.device)
 
                 with torch.inference_mode():
                     logits = self.model(records)[0]
@@ -114,7 +114,7 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
 
         self.model: Optional[Any] = None
         self.processor: Optional[Any] = None
-        self.model_path: Optional[str] = None
+        self.device: Optional[torch.device] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Clef ships the `joint_schema_model` module inside its HF repo (no pip package),
@@ -130,7 +130,7 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
-        def _load() -> Tuple[Any, Any, str]:
+        def _load() -> Tuple[Any, Any]:
             # joint_schema_model lives at the snapshot root rather than as an installable package,
             # so put the snapshot on sys.path before importing it.
             if model_path not in sys.path:
@@ -139,14 +139,15 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
             from joint_schema_model import load_release_model
 
             loaded_model, loaded_processor = load_release_model(model_path, device=device)
-            return loaded_model, loaded_processor, model_path
+            return loaded_model, loaded_processor
 
-        self.model, self.processor, self.model_path = await self._run_in_executor(_load)
+        self.model, self.processor = await self._run_in_executor(_load)
+        self.device = device
 
     async def _unload_model(self) -> None:
         self.model = None
         self.processor = None
-        self.model_path = None
+        self.device = None
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await ClefTypedDecisionTaskAction(
@@ -154,6 +155,5 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
             action,
             self.model,
             self.processor,
-            self.config.device,
-            self.model_path,
+            self.device,
         ).run(context)

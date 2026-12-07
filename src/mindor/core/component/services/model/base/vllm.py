@@ -9,6 +9,7 @@ from mindor.dsl.schema.component.impl.model.tasks.base.vllm import VllmEngineOpt
 from mindor.core.foundation.package.cuda import is_cuda_installed
 from mindor.core.logger import logging
 from .common import ModelTaskDriver
+import os
 
 if TYPE_CHECKING:
     from vllm import AsyncLLMEngine, AsyncEngineArgs
@@ -105,8 +106,10 @@ class VllmModelTaskDriver(ModelTaskDriver):
             if model.cache_dir is not None:
                 params["download_dir"] = model.cache_dir
 
-            if model.token is not None:
-                params["hf_token"] = model.token
+            token = model.token or os.environ.get("HF_TOKEN")
+
+            if token:
+                params["hf_token"] = token
 
             if model.trust_remote_code is not None:
                 params["trust_remote_code"] = model.trust_remote_code

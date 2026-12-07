@@ -3,7 +3,14 @@ from typing import TYPE_CHECKING
 
 from typing import Type, Union, Literal, Optional, Dict, List, Set, Annotated, Mapping, Any
 from abc import ABC, abstractmethod
-from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType, ModelConfig, ModelPrecision
+from mindor.dsl.schema.component import (
+    ModelComponentConfig,
+    ModelTaskType,
+    ModelDriverType,
+    ModelConfig,
+    HuggingfaceModelConfig,
+    ModelPrecision,
+)
 from mindor.dsl.schema.action import ModelActionConfig
 from mindor.core.foundation.package.torch import is_torch_installed, empty_torch_cache
 from mindor.core.foundation.package.libc import malloc_trim
@@ -13,7 +20,7 @@ from ....action.base import ComponentAction
 from ....context import ComponentActionContext
 from ..utils.provision import ModelProvisioner
 from ..utils.device import DeviceResolver, DeviceSpec
-import asyncio, platform
+import asyncio, os, platform
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
@@ -98,20 +105,6 @@ class ModelTaskDriver(ComponentDriver):
     async def _provision_model(self, model: ModelConfig, prefetch: bool = False) -> str:
         return await self._model_provisioner.provision(model, prefetch=prefetch)
 
-    def _resolve_device(self, device: str, use_torch: bool = True) -> Union[torch.device, DeviceSpec]:
-        return self._device_resolver.resolve(device, use_torch=use_torch)
-
-    def _resolve_torch_dtype(self, precision: ModelPrecision) -> torch.dtype:
-        import torch
-
-        if precision == ModelPrecision.FLOAT8_E4M3:
-            return getattr(torch, "float8_e4m3fn", None) or getattr(torch, "float8_e4m3")
-
-        if precision == ModelPrecision.FLOAT8_E5M2:
-            return getattr(torch, "float8_e5m2")
-
-        return getattr(torch, precision.value)
-
     def _load_model_checkpoint(self, model: torch.nn.Module, model_path: str) -> None:
         import torch
 
@@ -126,6 +119,26 @@ class ModelTaskDriver(ComponentDriver):
                 return checkpoint[key]
 
         return checkpoint
+
+    def _resolve_device(self, device: str, use_torch: bool = True) -> Union[torch.device, DeviceSpec]:
+        return self._device_resolver.resolve(device, use_torch=use_torch)
+
+    def _resolve_torch_dtype(self, precision: ModelPrecision) -> torch.dtype:
+        import torch
+
+        if precision == ModelPrecision.FLOAT8_E4M3:
+            return getattr(torch, "float8_e4m3fn", None) or getattr(torch, "float8_e4m3")
+
+        if precision == ModelPrecision.FLOAT8_E5M2:
+            return getattr(torch, "float8_e5m2")
+
+        return getattr(torch, precision.value)
+
+    def _resolve_huggingface_token(self, model: ModelConfig) -> Optional[str]:
+        if isinstance(model, HuggingfaceModelConfig):
+            return model.token or os.environ.get("HF_TOKEN")
+
+        return None
 
     def _apply_peft_adapters(self, adapters: List[Any]) -> None:
         # Overridden by drivers that support PEFT adapters.

@@ -19,7 +19,7 @@ from mindor.dsl.schema.action import AppliedPeftAdapterConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from ..common import ModelTaskDriver
 from ...utils.huggingface import is_checkpoint_prequantized
-import asyncio
+import asyncio, os
 
 if TYPE_CHECKING:
     from transformers import PreTrainedModel
@@ -173,8 +173,10 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
             if model.local_files_only:
                 params["local_files_only"] = True
 
-            if model.token:
-                params["token"] = model.token
+            token = model.token or os.environ.get("HF_TOKEN")
+
+            if token:
+                params["token"] = token
 
             if model.trust_remote_code is not None:
                 params["trust_remote_code"] = model.trust_remote_code

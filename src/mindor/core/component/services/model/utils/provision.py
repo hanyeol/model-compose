@@ -176,7 +176,7 @@ class ModelProvisioner:
                     cache_dir=os.path.expanduser(model.cache_dir) if model.cache_dir else None,
                     allow_patterns=model.allow_patterns,
                     local_files_only=model.local_files_only,
-                    token=model.token,
+                    token=model.token or os.environ.get("HF_TOKEN"),
                 )
 
             return model.repository

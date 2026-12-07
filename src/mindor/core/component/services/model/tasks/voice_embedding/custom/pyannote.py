@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Any
-from mindor.dsl.schema.component import ModelComponentConfig, PyannoteVoiceEmbeddingModelComponentConfig, HuggingfaceModelConfig
+from mindor.dsl.schema.component import ModelComponentConfig, PyannoteVoiceEmbeddingModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, VoiceEmbeddingModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
@@ -116,7 +116,7 @@ class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
             dtype = None
 
         def _load() -> Any:
-            token = self.config.model.token if isinstance(self.config.model, HuggingfaceModelConfig) else None
+            token = self._resolve_huggingface_token(self.config.model)
             model = Model.from_pretrained(model_path, token=token)
 
             if model is None:

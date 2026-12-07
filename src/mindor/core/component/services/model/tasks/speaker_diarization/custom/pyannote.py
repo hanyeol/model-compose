@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Dict, Optional, List, Iterator, Any
 from collections.abc import AsyncIterator
-from mindor.dsl.schema.component import ModelComponentConfig, PyannoteSpeakerDiarizationModelComponentConfig, HuggingfaceModelConfig
+from mindor.dsl.schema.component import ModelComponentConfig, PyannoteSpeakerDiarizationModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, SpeakerDiarizationModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
@@ -192,7 +192,7 @@ class PyannoteSpeakerDiarizationTaskDriver(ModelTaskDriver):
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            token = self.config.model.token if isinstance(self.config.model, HuggingfaceModelConfig) else None
+            token = self._resolve_huggingface_token(self.config.model)
             pipeline = Pipeline.from_pretrained(model_path, token=token)
 
             if pipeline is None:

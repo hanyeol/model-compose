@@ -26,6 +26,7 @@ from unittest.mock import AsyncMock, MagicMock
 from mindor.core.component.context import ComponentActionContext
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.dsl.schema.action import HuggingfaceSpeechToTextModelActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 transformers_required = pytest.mark.skipif(
@@ -100,7 +101,7 @@ def whisper_action_factory():
     def _factory(config: HuggingfaceSpeechToTextModelActionConfig) -> WhisperHuggingfaceSpeechToTextTaskAction:
         # The base action class only defines the abstract ``_transcribe_batch``;
         # tests must construct a concrete architecture-specific subclass.
-        return WhisperHuggingfaceSpeechToTextTaskAction(config, model, processor, device)
+        return WhisperHuggingfaceSpeechToTextTaskAction(make_mock_action_owner(), config, model, processor, device)
 
     return _factory
 

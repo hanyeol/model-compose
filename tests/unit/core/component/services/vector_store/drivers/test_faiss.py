@@ -12,6 +12,8 @@ from mindor.core.component.services.vector_store.drivers.faiss import (
     FaissIndexManager,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 pytest.importorskip("faiss", reason="faiss-cpu is not installed")
 
 
@@ -134,7 +136,7 @@ def test_faiss_action_execution():
     async def _run():
         mgr = FaissIndexManager(dimension=2, metric="l2")
         config = MagicMock()
-        action = FaissVectorStoreAction(config=config, index_manager=mgr, lock=asyncio.Lock())
+        action = FaissVectorStoreAction(make_mock_action_owner(), config=config, index_manager=mgr, lock=asyncio.Lock())
 
         res_ins = await action._insert("coll", vector_ids=["p1"], vectors=[[0.5, 0.5]], metadatas=[{"tag": "x"}], params={}, cancellation_token=None)
         assert res_ins["affected_rows"] == 1

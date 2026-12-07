@@ -11,6 +11,8 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _params(**overrides) -> Dict[str, Any]:
     base = {
@@ -38,12 +40,14 @@ class TestSegmentChunkIsFlat:
 
     def test_segment_chunk_has_no_nested_segment_key(self):
         action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         chunk = action._build_segment_chunk(0, _tracked_segment(), _params())
 
         assert "segment" not in chunk
 
     def test_segment_chunk_carries_expected_flat_fields(self):
         action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         chunk = action._build_segment_chunk(4, _tracked_segment(score=0.88), _params())
 
         assert chunk["type"] == "segment"
@@ -56,6 +60,7 @@ class TestSegmentChunkIsFlat:
 
     def test_optional_fields_are_flat_when_enabled(self):
         action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         tracked_segment = {
             "start":       0.0,
             "end":         0.5,

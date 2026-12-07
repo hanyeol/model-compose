@@ -31,6 +31,7 @@ from mindor.dsl.schema.action import (
     HuggingfaceDatasetsSelectActionConfig,
     HuggingfaceDatasetsMapActionConfig,
 )
+from tests.async_helpers import make_mock_action_owner
 
 @pytest.fixture
 def anyio_backend():
@@ -85,7 +86,7 @@ class TestHuggingfaceDatasetsContract:
         )
         ctx = _make_context({"input.dataset": sample_dataset})
 
-        result = await HuggingfaceDatasetsAction(config).run(ctx)
+        result = await HuggingfaceDatasetsAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, Dataset)
         assert len(result) == 3
@@ -101,7 +102,7 @@ class TestHuggingfaceDatasetsContract:
         )
         ctx = _make_context({"input.dataset": sample_dataset})
 
-        result = await HuggingfaceDatasetsAction(config).run(ctx)
+        result = await HuggingfaceDatasetsAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, Dataset)
         assert list(result.column_names) == ["question"]
@@ -116,7 +117,7 @@ class TestHuggingfaceDatasetsContract:
         )
         ctx = _make_context({"input.dataset": sample_dataset})
 
-        result = await HuggingfaceDatasetsAction(config).run(ctx)
+        result = await HuggingfaceDatasetsAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, Dataset)
         assert "text" in result.column_names

@@ -39,7 +39,7 @@ from mindor.dsl.schema.action import (
 )
 from mindor.dsl.schema.action.impl.audio_feature_extractor.impl.common import AudioFeature
 
-from tests.async_helpers import assert_does_not_block, make_action_context
+from tests.async_helpers import assert_does_not_block, make_action_context, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -138,7 +138,7 @@ class TestActionRunSignature:
 
     @pytest.mark.anyio
     async def test_service_run_can_be_called_with_just_action_and_context(self, sine_2s_wav):
-        owner = MagicMock()
+        owner = make_mock_action_owner()
         owner.id = "t"
         owner.config = MagicMock()
         service = FFmpegAudioFeatureExtractorDriver(owner, daemon=False)
@@ -170,7 +170,7 @@ class TestNonBlockingBehavior:
         context = make_action_context(input={"audio": _wav_input(sine_10s_wav)})
 
         result = await assert_does_not_block(
-            FFmpegAudioFeatureExtractorAction(config).run(context),
+            FFmpegAudioFeatureExtractorAction(make_mock_action_owner(), config).run(context),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -184,7 +184,7 @@ class TestNonBlockingBehavior:
         context = make_action_context(input={"audio": _wav_input(sine_10s_wav)})
 
         result = await assert_does_not_block(
-            FFmpegAudioFeatureExtractorAction(config).run(context),
+            FFmpegAudioFeatureExtractorAction(make_mock_action_owner(), config).run(context),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -202,7 +202,7 @@ class TestBatchInput:
             input={"audios": [_wav_input(sine_2s_wav) for _ in range(3)]},
         )
 
-        result = await FFmpegAudioFeatureExtractorAction(config).run(context)
+        result = await FFmpegAudioFeatureExtractorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, list)
         assert len(result) == 3
@@ -236,7 +236,7 @@ class TestCancellation:
         start = time.monotonic()
 
         try:
-            await FFmpegAudioFeatureExtractorAction(config).run(context)
+            await FFmpegAudioFeatureExtractorAction(make_mock_action_owner(), config).run(context)
         except (asyncio.CancelledError, RuntimeError):
             pass
 

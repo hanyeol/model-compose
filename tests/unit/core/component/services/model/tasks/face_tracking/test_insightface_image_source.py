@@ -18,6 +18,8 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 FRAME_PERIOD = 0.5
 
@@ -58,6 +60,7 @@ def _add(action, cluster_tracks, face, stash: bool, extractor):
 def test_returned_face_drops_image_source_when_stash_disabled() -> None:
     frame = _frame()
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     cluster_tracks: Dict[int, Dict[str, Any]] = {}
 
     returned, _ = _add(action, cluster_tracks, _face(), stash=False, extractor=_extractor(frame))
@@ -69,6 +72,7 @@ def test_returned_face_drops_image_source_when_stash_disabled() -> None:
 def test_returned_face_keeps_image_source_when_stash_enabled() -> None:
     frame = _frame()
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     cluster_tracks: Dict[int, Dict[str, Any]] = {}
 
     returned, _ = _add(action, cluster_tracks, _face(), stash=True, extractor=_extractor(frame))
@@ -84,6 +88,7 @@ def test_best_face_carries_pil_image_regardless_of_stash() -> None:
     # path, which is the whole point of return_track_image.
     frame = _frame()
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
 
     for stash in (False, True):
         cluster_tracks: Dict[int, Dict[str, Any]] = {}

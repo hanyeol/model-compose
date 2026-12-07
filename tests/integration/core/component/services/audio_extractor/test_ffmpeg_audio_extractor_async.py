@@ -37,7 +37,7 @@ from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.dsl.schema.action import AudioExtractorActionConfig
 
-from tests.async_helpers import assert_does_not_block, make_action_context, collect_async
+from tests.async_helpers import assert_does_not_block, make_action_context, collect_async, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -144,7 +144,7 @@ class TestNonBlockingBehavior:
         context = make_action_context(input={"file": FileStreamResource(sample_video_path)})
 
         result = await assert_does_not_block(
-            FFmpegAudioExtractorAction(action_config).run(context),
+            FFmpegAudioExtractorAction(make_mock_action_owner(), action_config).run(context),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -163,7 +163,7 @@ class TestNonBlockingBehavior:
         context = make_action_context(input={"file": FileStreamResource(sample_video_path)})
 
         result = await assert_does_not_block(
-            FFmpegAudioExtractorAction(action_config).run(context),
+            FFmpegAudioExtractorAction(make_mock_action_owner(), action_config).run(context),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -191,7 +191,7 @@ class TestBatchInput:
             input={"files": [FileStreamResource(sample_video_path) for _ in range(3)]},
         )
 
-        result = await FFmpegAudioExtractorAction(action_config).run(context)
+        result = await FFmpegAudioExtractorAction(make_mock_action_owner(), action_config).run(context)
 
         assert isinstance(result, list)
         assert len(result) == 3
@@ -216,7 +216,7 @@ class TestStreamingInput:
         )
         context = make_action_context(input={"stream": _paths()})
 
-        result = await FFmpegAudioExtractorAction(action_config).run(context)
+        result = await FFmpegAudioExtractorAction(make_mock_action_owner(), action_config).run(context)
         assert isinstance(result, AsyncIterator)
 
         items = await assert_does_not_block(
@@ -281,7 +281,7 @@ class TestCancellation:
 
             raised = None
             try:
-                result = await FFmpegAudioExtractorAction(action_config).run(context)
+                result = await FFmpegAudioExtractorAction(make_mock_action_owner(), action_config).run(context)
                 # If the run happened to finish before our fire task could cancel
                 # (rare — most audio decodes of a 60s source take >100ms), don't
                 # fail. Just ensure we cleaned up.

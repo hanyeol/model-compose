@@ -20,6 +20,8 @@ from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics
     YoloPoseTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 FRAME_PERIOD = 0.5
 
@@ -71,6 +73,7 @@ def _add(action, track_segments, poses: List[Dict[str, Any]], params: Dict[str, 
 def test_tracked_pose_drops_image_source_when_detection_image_disabled() -> None:
     frame = _frame()
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     track_segments: Dict[int, Dict[str, Any]] = {}
 
     tracked_poses, _ = _add(
@@ -87,6 +90,7 @@ def test_tracked_pose_drops_image_source_when_detection_image_disabled() -> None
 def test_tracked_pose_keeps_image_source_when_detection_image_enabled() -> None:
     frame = _frame()
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     track_segments: Dict[int, Dict[str, Any]] = {}
 
     tracked_poses, _ = _add(
@@ -107,6 +111,7 @@ def test_best_pose_keeps_image_source_regardless_of_detection_image_flag() -> No
     # `return_detection_image: false`, segment crops would silently vanish.
     frame = _frame()
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
 
     for detection_image in (False, True):
         track_segments: Dict[int, Dict[str, Any]] = {}
@@ -126,6 +131,7 @@ def test_no_image_source_stashed_when_extractor_is_none() -> None:
     # tracking path must handle `extract_image_source=None` without pinning
     # anything on best_pose or tracked_poses.
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     track_segments: Dict[int, Dict[str, Any]] = {}
 
     tracked_poses, _ = action._add_poses_to_tracks(

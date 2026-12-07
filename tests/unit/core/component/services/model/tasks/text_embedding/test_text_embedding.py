@@ -30,6 +30,8 @@ from mindor.core.component.services.model.tasks.text_embedding.common import Tex
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.dsl.schema.action import TextEmbeddingModelActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -44,7 +46,7 @@ class _FakeEmbeddingAction(TextEmbeddingTaskAction):
     """
 
     def __init__(self, config: TextEmbeddingModelActionConfig):
-        super().__init__(config)
+        super().__init__(make_mock_action_owner(), config)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
 

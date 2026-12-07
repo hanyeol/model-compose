@@ -30,7 +30,7 @@ from mindor.core.component.services.sentence_splitter.drivers.native import (
 )
 from mindor.dsl.schema.action import NativeSentenceSplitterActionConfig
 
-from tests.async_helpers import assert_does_not_block, make_action_context
+from tests.async_helpers import assert_does_not_block, make_action_context, make_mock_action_owner
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ class TestNativeSentenceSplitterActionContract:
         )
         context = make_action_context(input={"text": "unused"})
 
-        result = await NativeSentenceSplitterAction(config).run(context)
+        result = await NativeSentenceSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert result == ["First sentence.", "Second one!", "Third?"]
 
@@ -79,7 +79,7 @@ class TestNativeSentenceSplitterActionContract:
         )
         context = make_action_context()
 
-        result = await NativeSentenceSplitterAction(config).run(context)
+        result = await NativeSentenceSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, list)
         assert result == [["A.", "B."], ["One.", "Two."]]
@@ -91,7 +91,7 @@ class TestNativeSentenceSplitterActionContract:
         config = NativeSentenceSplitterActionConfig(text="${input.text}")
         context = make_action_context(input={"text": "Hi. There."})
 
-        result = await NativeSentenceSplitterAction(config).run(context)
+        result = await NativeSentenceSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert result == ["Hi.", "There."]
 
@@ -122,7 +122,7 @@ class TestNativeSentenceSplitterActionFragmentedInput:
         config = NativeSentenceSplitterActionConfig(text="${input.text}")
         context = make_action_context(input={"text": fragmented})
 
-        result = await NativeSentenceSplitterAction(config).run(context)
+        result = await NativeSentenceSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert result == ["The quick brown fox.", "Jumps over the lazy dog."]
 
@@ -139,7 +139,7 @@ class TestNativeSentenceSplitterActionFragmentedInput:
         config = NativeSentenceSplitterActionConfig(text="${input.text}", streaming=True)
         context = make_action_context(input={"text": fragmented})
 
-        result = await NativeSentenceSplitterAction(config).run(context)
+        result = await NativeSentenceSplitterAction(make_mock_action_owner(), config).run(context)
         assert isinstance(result, StreamChunkIterator)
 
         collected = [chunk async for chunk in result]
@@ -166,7 +166,7 @@ class TestNativeSentenceSplitterActionNonBlocking:
             side_effect=_slow_factory,
         ):
             result = await assert_does_not_block(
-                NativeSentenceSplitterAction(config).run(context),
+                NativeSentenceSplitterAction(make_mock_action_owner(), config).run(context),
                 tick_interval_s=0.01,
                 min_ticks=5,
             )

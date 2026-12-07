@@ -30,7 +30,7 @@ from mindor.core.component.services.model_tokenizer.tasks.text.huggingface impor
 )
 from mindor.dsl.schema.action import ModelTokenizerActionConfig
 
-from tests.async_helpers import assert_does_not_block
+from tests.async_helpers import assert_does_not_block, make_mock_action_owner
 
 
 _TOKENIZER_REPO = "sentence-transformers/all-MiniLM-L6-v2"
@@ -92,7 +92,7 @@ def _make_context(text: Any) -> ComponentActionContext:
 
 def _make_action(tokenizer: Any, method: str, **kwargs) -> HuggingfaceTextModelTokenizerTaskAction:
     config = TypeAdapter(ModelTokenizerActionConfig).validate_python({"method": method, **kwargs})
-    return HuggingfaceTextModelTokenizerTaskAction(config, tokenizer)
+    return HuggingfaceTextModelTokenizerTaskAction(make_mock_action_owner(), config, tokenizer)
 
 
 class TestHuggingfaceTokenizerContract:

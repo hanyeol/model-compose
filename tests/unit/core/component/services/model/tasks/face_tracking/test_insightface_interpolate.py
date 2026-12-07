@@ -15,6 +15,8 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _frame(timestamp: float, faces: List[Tuple[Dict[str, Any], int]]) -> Dict[str, Any]:
     return {"timestamp": timestamp, "tracked_faces": list(faces)}
@@ -40,6 +42,7 @@ def test_interpolates_without_frame_rate() -> None:
         _frame(1.0, [(_face((40, 40, 140, 140)), 1)]),
     ]
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_faces(frames, merge_gap=1.0, max_track_distance=0.0)
 
     assert _interpolated_count(frames, 1) == 1
@@ -52,6 +55,7 @@ def test_uniform_stride_matches_streaming_period() -> None:
         _frame(1.0, [(_face(), 1)]),
     ]
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_faces(frames, merge_gap=0.4, max_track_distance=0.0)
 
     assert _interpolated_count(frames, 1) == 0
@@ -87,6 +91,7 @@ def test_vfr_max_track_distance_uses_prior_interval() -> None:
         _frame(1.0, [(_face((400, 0, 500, 100)), 1)]),  # anchor-pair-2 landing: 350 px jump
     ]
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_faces(frames, merge_gap=1.0, max_track_distance=0.5)
 
     # Pair 1: 50 px jump across gap_frames=2 → allowance 100 → accepted → 1

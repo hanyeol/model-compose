@@ -30,6 +30,8 @@ from mindor.core.component.services.model.tasks.text_classification.common impor
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.dsl.schema.action import TextClassificationModelActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -44,7 +46,7 @@ class _FakeClassificationAction(TextClassificationTaskAction):
     """
 
     def __init__(self, config: TextClassificationModelActionConfig, labels: Optional[List[str]] = None):
-        super().__init__(config, labels)
+        super().__init__(make_mock_action_owner(), config, labels)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
         self.labels_seen: List[Optional[List[str]]] = []

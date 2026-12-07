@@ -19,6 +19,8 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _frame(height: int = 200, width: int = 300) -> np.ndarray:
     return np.arange(height * width * 3, dtype=np.uint8).reshape(height, width, 3)
@@ -84,6 +86,7 @@ def test_build_face_with_image_uses_subregion_origin() -> None:
     }
 
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     materialized = action._build_face_with_image(face, crop_margin_ratio=0.2)
 
     from_full = InsightfaceFaceTrackingTaskAction._crop_face_image(frame, bbox, 0.2)

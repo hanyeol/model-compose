@@ -29,6 +29,8 @@ from mindor.core.component.services.model.tasks.image_embedding.common import Im
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.dsl.schema.action import ImageEmbeddingModelActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -53,7 +55,7 @@ class _FakeEmbeddingAction(ImageEmbeddingTaskAction):
     """
 
     def __init__(self, config: ImageEmbeddingModelActionConfig):
-        super().__init__(config)
+        super().__init__(make_mock_action_owner(), config)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
 

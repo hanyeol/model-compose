@@ -36,7 +36,7 @@ from mindor.dsl.schema.action.impl.media import (
     VideoEncoderConfig,
 )
 
-from tests.async_helpers import assert_does_not_block
+from tests.async_helpers import assert_does_not_block, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -154,7 +154,7 @@ class TestFFmpegVideoConverterAsync:
         ctx = _make_context(sample_mp4_path)
 
         result = await assert_does_not_block(
-            FFmpegVideoConverterAction(config).run(ctx),
+            FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -199,7 +199,7 @@ class TestFFmpegVideoConverterAsync:
         ctx = _make_context([sample_mp4_path, sample_mp4_path])
 
         result = await assert_does_not_block(
-            FFmpegVideoConverterAction(config).run(ctx),
+            FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -250,7 +250,7 @@ class TestFFmpegVideoConverterAsync:
 
         with pytest.raises((asyncio.CancelledError, RuntimeError)):
             await asyncio.wait_for(
-                FFmpegVideoConverterAction(config).run(ctx),
+                FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx),
                 timeout=15.0,
             )
 

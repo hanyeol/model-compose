@@ -28,6 +28,8 @@ from mindor.core.component.services.agent_skill_store.loader import (
     AgentSkillParser,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 _SAMPLE_SKILLS: Dict[str, str] = {
     "pdf": """---
@@ -105,6 +107,7 @@ def make_repository(skills: Optional[Dict[str, str]] = None):
 
 def make_action(action_config, repository=None, repository_actions=None) -> AgentSkillStoreAction:
     return AgentSkillStoreAction(
+        make_mock_action_owner(),
         action_config,
         repository or make_repository(),
         repository_actions or AgentSkillRepositoryActions(),

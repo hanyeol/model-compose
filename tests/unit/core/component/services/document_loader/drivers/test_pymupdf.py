@@ -11,6 +11,8 @@ from mindor.core.component.services.document_loader.drivers.pymupdf import (
     PymupdfDocumentLoaderAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 
 def test_pymupdf_driver_registration():
@@ -57,7 +59,7 @@ def test_pymupdf_action_extract_text():
             extraction_mode="text",
         )
 
-        action = PymupdfDocumentLoaderAction(config=action_config)
+        action = PymupdfDocumentLoaderAction(make_mock_action_owner(), config=action_config)
 
         with patch.object(action, "_resolve_source_path", return_value=("test.pdf", False)):
             with patch.object(action, "_open_pdf", return_value=mock_doc):
@@ -92,7 +94,7 @@ def test_pymupdf_action_streaming():
             streaming=True,
         )
 
-        action = PymupdfDocumentLoaderAction(config=action_config)
+        action = PymupdfDocumentLoaderAction(make_mock_action_owner(), config=action_config)
 
         pages = []
         with patch.object(action, "_resolve_source_path", return_value=("test.pdf", False)):

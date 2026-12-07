@@ -18,6 +18,7 @@ from mindor.core.component.services.file_store.drivers.azure_blob import (
 from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.dsl.schema.action import AzureBlobFileStoreActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 ActionAdapter = TypeAdapter(AzureBlobFileStoreActionConfig)
@@ -70,6 +71,7 @@ def _make_action(clients, config: dict, base_path: str | None = None) -> AzureBl
     _, container_client = clients
     normalized = (base_path.rstrip("/") + "/") if base_path else None
     return AzureBlobFileStoreAction(
+        make_mock_action_owner(),
         _action(config),
         container_client,
         location=AzureBlobLocation(container=CONTAINER),

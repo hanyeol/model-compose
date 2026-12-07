@@ -20,6 +20,8 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 FRAME_RATE = 2.0
 FRAME_PERIOD = 1.0 / FRAME_RATE
 
@@ -67,6 +69,7 @@ def _run(frames: List[List[Dict[str, Any]]], params: Dict[str, Any]) -> Dict[str
     """
     # Instantiate without going through __init__ (which needs a real model handle).
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     cluster_tracks: Dict[int, Dict[str, Any]] = {}
     centroids_state: Dict[str, Any] = {"centroids": [], "counts": []}
 
@@ -173,6 +176,7 @@ class TestFloatingPointRobustness:
         # rate=5, offset=3600 is one of the reproduced pathological pairs:
         # (offset + n/rate) - prev_ts exceeds 1/rate by ~2.7e-13 on some n.
         action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         params = _default_params(merge_gap=0.0)
         segments = _segments(self._run_at(action, frame_rate=5.0, offset=3600.0, num_frames=10, params=params))
         assert len(segments) == 1
@@ -181,6 +185,7 @@ class TestFloatingPointRobustness:
         # rate=7.5, offset=12.5: another combo where the derivation paths
         # diverge and would spuriously split contiguous detections.
         action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         params = _default_params(merge_gap=0.0)
         segments = _segments(self._run_at(action, frame_rate=7.5, offset=12.5, num_frames=10, params=params))
         assert len(segments) == 1

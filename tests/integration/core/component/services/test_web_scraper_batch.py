@@ -18,6 +18,7 @@ import pytest
 from mindor.core.component.context import ComponentActionContext
 from mindor.core.component.services.web_scraper import WebScraperAction
 from mindor.dsl.schema.action import WebScraperActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 @pytest.fixture
@@ -73,7 +74,7 @@ def _make_context(url_value: Any) -> ComponentActionContext:
 def _make_action(**config_kwargs) -> WebScraperAction:
     payload = {"url": "${input.url}", **config_kwargs}
     config = WebScraperActionConfig(**payload)
-    return WebScraperAction(config, headers={}, cookies={}, timeout=None)
+    return WebScraperAction(make_mock_action_owner(), config, headers={}, cookies={}, timeout=None)
 
 
 @pytest.mark.anyio

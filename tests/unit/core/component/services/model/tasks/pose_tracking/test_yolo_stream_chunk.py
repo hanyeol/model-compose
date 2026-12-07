@@ -11,6 +11,8 @@ from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics
     YoloPoseTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _params(**overrides) -> Dict[str, Any]:
     base = {
@@ -38,12 +40,14 @@ def _tracked_segment(score: float = 0.9) -> Dict[str, Any]:
 class TestSegmentChunkIsFlat:
     def test_segment_chunk_has_no_nested_segment_key(self):
         action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         chunk = action._build_segment_chunk(7, _tracked_segment(), _params())
 
         assert "segment" not in chunk
 
     def test_segment_chunk_carries_expected_flat_fields(self):
         action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         chunk = action._build_segment_chunk(7, _tracked_segment(score=0.82), _params())
 
         assert chunk["type"] == "segment"

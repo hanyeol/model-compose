@@ -20,6 +20,8 @@ from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics
     YoloPoseTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _frame(height: int = 200, width: int = 300) -> PILImage.Image:
     pixels = np.arange(height * width * 3, dtype=np.uint8).reshape(height, width, 3)
@@ -56,6 +58,7 @@ def test_crop_via_subregion_matches_full_frame(padding: float) -> None:
     }
 
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     from_full = action._crop_pose_image(pose_full, padding)
     from_sub = action._crop_pose_image(pose_sub, padding)
 
@@ -81,6 +84,7 @@ def test_crop_at_frame_edge_clips_same_from_subregion() -> None:
     }
 
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     from_full = action._crop_pose_image(pose_full, 0.2)
     from_sub = action._crop_pose_image(pose_sub, 0.2)
 
@@ -130,6 +134,7 @@ def test_crop_tracks_smoothed_bbox_under_motion(padding: float, smoothing: float
     }
 
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     from_full = action._crop_pose_image(pose_full, padding)
     from_sub = action._crop_pose_image(pose_sub, padding)
 

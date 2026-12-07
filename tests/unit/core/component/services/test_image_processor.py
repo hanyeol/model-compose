@@ -26,6 +26,8 @@ from mindor.core.component.services.image_processor.drivers.native import Native
 from mindor.dsl.schema.action import ImageProcessorActionConfig
 from pydantic import TypeAdapter
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -58,7 +60,7 @@ class TestImageProcessorSingleInput:
     @pytest.mark.anyio
     async def test_no_output_returns_single_image(self):
         config = _grayscale_config(output=None)
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         image = _make_image()
         context = ComponentActionContext("run-1", { "image": image })
@@ -70,7 +72,7 @@ class TestImageProcessorSingleInput:
     @pytest.mark.anyio
     async def test_passthrough_output_returns_single_image(self):
         config = _grayscale_config(output="${result}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         image = _make_image()
         context = ComponentActionContext("run-2", { "image": image })
@@ -85,7 +87,7 @@ class TestImageProcessorSingleInput:
         result (PILImage) is a single object, so the outer container is decided solely
         by the input shape — a single input returns a single value, not an iterator."""
         config = _grayscale_config(output="${result[]}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         image = _make_image()
         context = ComponentActionContext("run-3", { "image": image })
@@ -100,7 +102,7 @@ class TestImageProcessorSingleInput:
         PIL Image attributes are not resolved by the renderer, so the rendered value is
         None — what matters here is that the return is a single value (not an iterator)."""
         config = _grayscale_config(output="${result.size}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         image = _make_image(size=(16, 9))
         context = ComponentActionContext("run-4", { "image": image })
@@ -118,7 +120,7 @@ class TestImageProcessorListInput:
     @pytest.mark.anyio
     async def test_no_output_returns_list(self):
         config = _grayscale_config(output=None)
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image(color=(c, 0, 0)) for c in (50, 100, 150) ]
         context = ComponentActionContext("run-5", { "image": images })
@@ -131,7 +133,7 @@ class TestImageProcessorListInput:
     @pytest.mark.anyio
     async def test_passthrough_output_returns_list(self):
         config = _grayscale_config(output="${result}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image(), _make_image() ]
         context = ComponentActionContext("run-6", { "image": images })
@@ -146,7 +148,7 @@ class TestImageProcessorListInput:
         """Same as the single-input case: `${result[]}` alone doesn't activate streaming.
         A list input keeps a list-shaped output."""
         config = _grayscale_config(output="${result[]}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image() for _ in range(4) ]
         context = ComponentActionContext("run-7", { "image": images })
@@ -161,7 +163,7 @@ class TestImageProcessorListInput:
         is a list, `.size` does not resolve; the rendered value falls through to the
         source's field-resolver default (None)."""
         config = _grayscale_config(output="${result.size}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image(), _make_image() ]
         context = ComponentActionContext("run-8", { "image": images })
@@ -177,7 +179,7 @@ class TestImageProcessorStreamInput:
     @pytest.mark.anyio
     async def test_no_output_returns_async_iterator(self):
         config = _grayscale_config(output=None)
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image() for _ in range(3) ]
         context = ComponentActionContext("run-9", { "image": _make_async_iter(images) })
@@ -191,7 +193,7 @@ class TestImageProcessorStreamInput:
     @pytest.mark.anyio
     async def test_passthrough_output_returns_async_iterator(self):
         config = _grayscale_config(output="${result}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image() for _ in range(3) ]
         context = ComponentActionContext("run-10", { "image": _make_async_iter(images) })
@@ -205,7 +207,7 @@ class TestImageProcessorStreamInput:
     @pytest.mark.anyio
     async def test_stream_output_returns_async_iterator(self):
         config = _grayscale_config(output="${result}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image() for _ in range(5) ]
         context = ComponentActionContext("run-11", { "image": _make_async_iter(images) })
@@ -222,7 +224,7 @@ class TestImageProcessorStreamInput:
         (identity-preserving outer container) — even when the output template is not a
         plain passthrough. The template is applied at the workflow boundary, not here."""
         config = _grayscale_config(output="${result.size}")
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image() for _ in range(3) ]
         context = ComponentActionContext("run-12", { "image": _make_async_iter(images) })
@@ -243,7 +245,7 @@ class TestImageProcessorOtherMethods:
             "height": 4,
             "scale_mode": "stretch",
         })
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         image = _make_image(size=(16, 16))
         context = ComponentActionContext("run-13", { "image": image })
@@ -259,7 +261,7 @@ class TestImageProcessorOtherMethods:
             "image": "${input.image}",
             "direction": "horizontal",
         })
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image() for _ in range(2) ]
         context = ComponentActionContext("run-14", { "image": images })
@@ -277,7 +279,7 @@ class TestImageProcessorOtherMethods:
             "angle": 90,
             "expand": True,
         })
-        action = ImageProcessorAction(config)
+        action = ImageProcessorAction(make_mock_action_owner(), config)
 
         images = [ _make_image(size=(8, 4)) for _ in range(2) ]
         context = ComponentActionContext("run-15", { "image": _make_async_iter(images) })
@@ -301,7 +303,7 @@ class TestImageProcessorAllMethods:
         })
         image = _make_image(size=(8, 8))
         context = ComponentActionContext("run-c1", { "image": image })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
         assert result.size == (4, 4)
@@ -310,7 +312,7 @@ class TestImageProcessorAllMethods:
     async def test_grayscale(self):
         config = _grayscale_config()
         context = ComponentActionContext("run-c2", { "image": _make_image() })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert result.mode == "L"
 
@@ -320,7 +322,7 @@ class TestImageProcessorAllMethods:
             "method": "blur", "image": "${input.image}", "radius": 1.5,
         })
         context = ComponentActionContext("run-c3", { "image": _make_image() })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
 
@@ -330,7 +332,7 @@ class TestImageProcessorAllMethods:
             "method": "sharpen", "image": "${input.image}", "factor": 1.5,
         })
         context = ComponentActionContext("run-c4", { "image": _make_image() })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
 
@@ -343,7 +345,7 @@ class TestImageProcessorAllMethods:
             "method": method, "image": "${input.image}", "factor": 1.2,
         })
         context = ComponentActionContext(f"run-c5-{method}", { "image": _make_image() })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
         assert result.size == (8, 8)
@@ -355,7 +357,7 @@ class TestImageProcessorAllMethods:
             "method": "adjust-gamma", "image": "${input.image}", "gamma": 2.0,
         })
         context = ComponentActionContext("adjust-gamma", { "image": source })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         # Same formula as adjust-color gamma path; 64 → ~128.
         assert all(abs(channel - 128) <= 1 for channel in result.getpixel((0, 0)))
@@ -367,7 +369,7 @@ class TestImageProcessorAllMethods:
         })
         context = ComponentActionContext("adjust-gamma-zero", { "image": _make_image() })
         with pytest.raises(ValueError, match="gamma.*positive"):
-            await ImageProcessorAction(config).run(context)
+            await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
     @pytest.mark.anyio
     async def test_adjust_hue_rotates_red_to_green(self):
@@ -376,7 +378,7 @@ class TestImageProcessorAllMethods:
             "method": "adjust-hue", "image": "${input.image}", "hue": 120,
         })
         context = ComponentActionContext("adjust-hue", { "image": red })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         pixel = result.getpixel((0, 0))
         assert pixel[1] > 240 and pixel[0] < 10 and pixel[2] < 10
@@ -395,7 +397,7 @@ class TestImageProcessorAllMethods:
         })
         context = ComponentActionContext("run-c5-gamma", { "image": _make_image() })
         with pytest.raises(ValueError, match="gamma.*positive"):
-            await ImageProcessorAction(config).run(context)
+            await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
     @pytest.mark.anyio
     async def test_adjust_color_brightness_only_scales_pixels(self):
@@ -405,7 +407,7 @@ class TestImageProcessorAllMethods:
             "method": "adjust-color", "image": "${input.image}", "brightness": 0.5,
         })
         context = ComponentActionContext("run-c5-bright", { "image": source })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
         assert result.getpixel((0, 0)) == (50, 50, 50)
@@ -418,7 +420,7 @@ class TestImageProcessorAllMethods:
             "method": "adjust-color", "image": "${input.image}", "gamma": 2.0,
         })
         context = ComponentActionContext("run-c5-gamma-apply", { "image": source })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         pixel = result.getpixel((0, 0))
         assert all(abs(channel - 128) <= 1 for channel in pixel)
@@ -434,11 +436,11 @@ class TestImageProcessorAllMethods:
             "method": "adjust-color", "image": "${input.image}", "hue": 240,
         })
 
-        green_pixel = (await ImageProcessorAction(config_green).run(
+        green_pixel = (await ImageProcessorAction(make_mock_action_owner(), config_green).run(
             ComponentActionContext("hue-green", { "image": red })
         )).getpixel((0, 0))
 
-        blue_pixel = (await ImageProcessorAction(config_blue).run(
+        blue_pixel = (await ImageProcessorAction(make_mock_action_owner(), config_blue).run(
             ComponentActionContext("hue-blue", { "image": red })
         )).getpixel((0, 0))
 
@@ -453,7 +455,7 @@ class TestImageProcessorAllMethods:
             "method": "adjust-color", "image": "${input.image}", "brightness": 0.5, "gamma": 1.5, "hue": 90,
         })
         context = ComponentActionContext("alpha", { "image": source })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert result.mode == "RGBA"
         assert result.getpixel((0, 0))[3] == 128
@@ -464,7 +466,7 @@ class TestImageProcessorAllMethods:
             "method": "flip", "image": "${input.image}", "direction": "vertical",
         })
         context = ComponentActionContext("run-c6", { "image": _make_image() })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
 
@@ -485,7 +487,7 @@ class TestImageProcessorResizeModes:
         })
         image = _make_image(size=(16, 8))
         context = ComponentActionContext(f"run-r-{scale_mode}", { "image": image })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert result.size == expected_size
 
@@ -497,7 +499,7 @@ class TestImageProcessorResizeModes:
         })
         image = _make_image(size=(16, 16))
         context = ComponentActionContext("run-r-w", { "image": image })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         # height defaults to original
         assert result.size == (4, 16)
@@ -510,7 +512,7 @@ class TestImageProcessorResizeModes:
         })
         image = _make_image(size=(16, 16))
         context = ComponentActionContext("run-r-h", { "image": image })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert result.size == (16, 4)
 
@@ -526,7 +528,7 @@ class TestImageProcessorErrors:
         context = ComponentActionContext("run-e1", { "image": _make_image() })
 
         with pytest.raises(ValueError, match="'width' or 'height'"):
-            await ImageProcessorAction(config).run(context)
+            await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
     @pytest.mark.anyio
     async def test_resize_invalid_scale_mode(self):
@@ -537,7 +539,7 @@ class TestImageProcessorErrors:
         context = ComponentActionContext("run-e2", { "image": _make_image() })
 
         with pytest.raises(ValueError, match="Invalid scale_mode"):
-            await ImageProcessorAction(config).run(context)
+            await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
     @pytest.mark.anyio
     async def test_flip_invalid_direction(self):
@@ -547,7 +549,7 @@ class TestImageProcessorErrors:
         context = ComponentActionContext("run-e3", { "image": _make_image() })
 
         with pytest.raises(ValueError, match="Invalid flip direction"):
-            await ImageProcessorAction(config).run(context)
+            await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
 
 class TestImageProcessorBatchSize:
@@ -561,7 +563,7 @@ class TestImageProcessorBatchSize:
         })
         images = [ _make_image() for _ in range(4) ]
         context = ComponentActionContext(f"run-b-{batch_size}", { "image": images })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, list)
         assert len(result) == 4
@@ -574,7 +576,7 @@ class TestImageProcessorBatchSize:
         })
         images = [ _make_image() for _ in range(5) ]
         context = ComponentActionContext("run-b-stream", { "image": _make_async_iter(images) })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, AsyncIterator)
         items = await _collect(result)
@@ -589,7 +591,7 @@ class TestImageProcessorEmptyInput:
     async def test_empty_list(self):
         config = _grayscale_config()
         context = ComponentActionContext("run-empty-list", { "image": [] })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert result == []
 
@@ -597,7 +599,7 @@ class TestImageProcessorEmptyInput:
     async def test_empty_stream(self):
         config = _grayscale_config()
         context = ComponentActionContext("run-empty-stream", { "image": _make_async_iter([]) })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         # Stream input + passthrough output triggers stream mode -> AsyncIterator.
         assert isinstance(result, AsyncIterator)
@@ -618,7 +620,7 @@ class TestImageProcessorVariableInterpolation:
             "method": "grayscale", "image": "${input.image}",
         })
         context = ComponentActionContext("run-v1", { "image": _make_image() })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert result.mode == "L"
 
@@ -629,7 +631,7 @@ class TestImageProcessorVariableInterpolation:
             "factor": "${input.factor}",
         })
         context = ComponentActionContext("run-v2", { "image": _make_image(), "factor": 1.5 })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
 
@@ -640,7 +642,7 @@ class TestImageProcessorVariableInterpolation:
             "direction": "${input.dir}",
         })
         context = ComponentActionContext("run-v3", { "image": _make_image(), "dir": "vertical" })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, PILImage.Image)
 
@@ -652,7 +654,7 @@ class TestImageProcessorVariableInterpolation:
         })
         images = [ _make_image() for _ in range(3) ]
         context = ComponentActionContext("run-v4", { "image": images, "bs": 2 })
-        result = await ImageProcessorAction(config).run(context)
+        result = await ImageProcessorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, list)
         assert len(result) == 3

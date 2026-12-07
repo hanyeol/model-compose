@@ -19,6 +19,8 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.dsl.schema.action import TextToTextModelActionConfig
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -37,7 +39,7 @@ class _FakeTextToTextAction(TextToTextTaskAction):
     """
 
     def __init__(self, config: TextToTextModelActionConfig, stream_chunks: int = 3):
-        super().__init__(config)
+        super().__init__(make_mock_action_owner(), config)
         self.stream_chunks = stream_chunks
         self.batches_seen: List[List[str]] = []
 

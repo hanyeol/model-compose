@@ -38,7 +38,7 @@ from mindor.dsl.schema.action import (
     RedisKeyValueSetActionConfig,
 )
 
-from tests.async_helpers import assert_does_not_block
+from tests.async_helpers import assert_does_not_block, make_mock_action_owner
 
 
 @pytest.fixture
@@ -93,11 +93,13 @@ class TestRedisContract:
     @pytest.mark.anyio
     async def test_set_then_get(self, redis_client, integration_context):
         await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueSetActionConfig(method="set", key="k1", value="v1"),
             redis_client,
         ).run(integration_context)
 
         result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueGetActionConfig(method="get", key="k1"),
             redis_client,
         ).run(integration_context)
@@ -107,23 +109,27 @@ class TestRedisContract:
     @pytest.mark.anyio
     async def test_set_then_exists_then_delete(self, redis_client, integration_context):
         await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueSetActionConfig(method="set", key="k2", value="v2"),
             redis_client,
         ).run(integration_context)
 
         exists_before = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueExistsActionConfig(method="exists", key="k2"),
             redis_client,
         ).run(integration_context)
         assert exists_before == {"key": "k2", "exists": True}
 
         deleted = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueDeleteActionConfig(method="delete", key="k2"),
             redis_client,
         ).run(integration_context)
         assert deleted == {"key": "k2", "deleted": True}
 
         exists_after = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueExistsActionConfig(method="exists", key="k2"),
             redis_client,
         ).run(integration_context)
@@ -134,11 +140,13 @@ class TestRedisContract:
         payload = {"name": "Alice", "roles": ["admin", "user"]}
 
         await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueSetActionConfig(method="set", key="obj", value=payload),
             redis_client,
         ).run(integration_context)
 
         result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueGetActionConfig(method="get", key="obj"),
             redis_client,
         ).run(integration_context)
@@ -156,10 +164,12 @@ class TestRedisNonBlocking:
             # enough asyncio activity to make a serial/blocking impl obvious.
             for i in range(200):
                 await RedisKeyValueStoreAction(
+                    make_mock_action_owner(),
                     RedisKeyValueSetActionConfig(method="set", key=f"k:{i}", value=f"v{i}"),
                     redis_client,
                 ).run(integration_context)
                 got = await RedisKeyValueStoreAction(
+                    make_mock_action_owner(),
                     RedisKeyValueGetActionConfig(method="get", key=f"k:{i}"),
                     redis_client,
                 ).run(integration_context)
@@ -197,6 +207,7 @@ class TestRedisThreadAffinity:
 
         try:
             await RedisKeyValueStoreAction(
+                make_mock_action_owner(),
                 RedisKeyValueSetActionConfig(method="set", key="thread-check", value="x"),
                 redis_client,
             ).run(integration_context)

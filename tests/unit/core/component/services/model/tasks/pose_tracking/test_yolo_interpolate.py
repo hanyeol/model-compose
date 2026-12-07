@@ -14,6 +14,8 @@ from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics
     YoloPoseTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _frame(timestamp: float, poses: List[Tuple[Dict[str, Any], int]]) -> Dict[str, Any]:
     return {"timestamp": timestamp, "tracked_poses": list(poses)}
@@ -40,6 +42,7 @@ def test_interpolates_without_frame_rate() -> None:
         _frame(1.0, [(_pose((40, 40, 80, 80)), 1)]),
     ]
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_poses(frames, merge_gap=1.0)
 
     assert _interpolated_count(frames, 1) == 1
@@ -55,6 +58,7 @@ def test_uniform_stride_matches_streaming_period() -> None:
         _frame(1.0, [(_pose(), 1)]),
     ]
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_poses(frames, merge_gap=0.4)
 
     assert _interpolated_count(frames, 1) == 0
@@ -82,6 +86,7 @@ def test_vfr_uses_prior_interval_not_fixed_rate() -> None:
         _frame(0.4, [(_pose(), 1)]),
     ]
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_poses(frames, merge_gap=0.0)
 
     assert _interpolated_count(frames, 1) == 0

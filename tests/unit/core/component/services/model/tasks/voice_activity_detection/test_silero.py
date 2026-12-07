@@ -22,6 +22,8 @@ from typing import List
 import numpy as np
 import pytest
 
+from tests.async_helpers import make_mock_action_owner
+
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.resources import StreamResource
@@ -85,6 +87,7 @@ def action(silero_model):
         output = None
 
     a = SileroVoiceActivityDetectionTaskAction.__new__(SileroVoiceActivityDetectionTaskAction)
+    a.owner = make_mock_action_owner()
     a.config = _Cfg()
     a.device = None
     a.model = silero_model

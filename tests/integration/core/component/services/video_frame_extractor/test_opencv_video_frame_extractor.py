@@ -28,6 +28,8 @@ from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.dsl.schema.action import OpencvVideoFrameExtractorActionConfig as VideoFrameExtractorActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 pytestmark = pytest.mark.skipif(
     not shutil.which("ffmpeg"),
@@ -173,7 +175,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_extracts_all_frames_by_default(self, sample_video):
         config = make_config(sample_video)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -183,7 +185,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_frame_interval_skips_frames(self, sample_video):
         config = make_config(sample_video, frame_interval=2)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -193,7 +195,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_max_frame_count_limits_output(self, sample_video):
         config = make_config(sample_video, max_frame_count=5)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -203,7 +205,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_each_frame_has_expected_keys(self, sample_video):
         config = make_config(sample_video, max_frame_count=3)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -217,7 +219,7 @@ class TestOpenCVCollectMode:
     async def test_timestamps_respect_interval(self, sample_video):
         """At fps=10 with frame_interval=3, timestamps step by 0.3s."""
         config = make_config(sample_video, frame_interval=3, max_frame_count=5)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -229,7 +231,7 @@ class TestOpenCVCollectMode:
     async def test_timestamps_match_frame_rate(self, sample_video):
         """OpenCV computes timestamp from frame index / fps; fps=10 gives 0.0, 0.1, 0.2..."""
         config = make_config(sample_video, max_frame_count=3)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -244,7 +246,7 @@ class TestOpenCVCollectMode:
     async def test_start_time_skips_initial_frames(self, sample_video):
         """start_time=1s skips first 10 frames at fps=10."""
         config = make_config(sample_video, start_time="1s")
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -257,7 +259,7 @@ class TestOpenCVCollectMode:
     async def test_end_time_truncates_output(self, sample_video):
         """end_time=1s extracts roughly the first second (~10 frames at fps=10)."""
         config = make_config(sample_video, end_time="1s")
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -267,7 +269,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_invalid_frame_interval_raises(self, sample_video):
         config = make_config(sample_video, frame_interval=0)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         with pytest.raises(ValueError, match="frame_interval"):
@@ -276,7 +278,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_invalid_max_frame_count_raises(self, sample_video):
         config = make_config(sample_video, max_frame_count=0)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         with pytest.raises(ValueError, match="max_frame_count"):
@@ -288,7 +290,7 @@ class TestOpenCVCollectMode:
     @pytest.mark.anyio
     async def test_registers_result_source(self, sample_video):
         config = make_config(sample_video, max_frame_count=2)
-        action = OpenCVVideoFrameExtractorAction(config)
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         await action.run(ctx)
@@ -304,7 +306,7 @@ class TestOpenCVCollectMode:
 class TestOpenCVSingleVideoStream:
     @pytest.mark.anyio
     async def test_returns_async_iterator_of_frames(self, sample_video):
-        action = OpenCVVideoFrameExtractorAction(make_config(sample_video, streaming=True))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, streaming=True))
         result = await action.run(make_context())
 
         assert isinstance(result, StreamChunkIterator)
@@ -322,7 +324,7 @@ class TestOpenCVSingleVideoStream:
 class TestOpenCVListInputCollect:
     @pytest.mark.anyio
     async def test_returns_list_of_frame_lists(self, sample_videos):
-        action = OpenCVVideoFrameExtractorAction(make_config(sample_videos))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos))
         ctx = make_context(resolved_video=[_media_source(p) for p in sample_videos])
         result = await action.run(ctx)
 
@@ -338,7 +340,7 @@ class TestOpenCVListInputCollect:
 class TestOpenCVListInputStream:
     @pytest.mark.anyio
     async def test_returns_list_of_stream_iterators(self, sample_videos):
-        action = OpenCVVideoFrameExtractorAction(make_config(sample_videos, streaming=True))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos, streaming=True))
         ctx = make_context(resolved_video=[_media_source(p) for p in sample_videos])
         result = await action.run(ctx)
 
@@ -361,7 +363,7 @@ class TestOpenCVListInputStream:
 class TestOpenCVAsyncInputCollect:
     @pytest.mark.anyio
     async def test_yields_per_video_frame_lists(self, sample_videos):
-        action = OpenCVVideoFrameExtractorAction(make_config(sample_videos[0]))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos[0]))
         ctx = make_context(resolved_video=_async_media_iter(sample_videos))
         result = await action.run(ctx)
 
@@ -380,7 +382,7 @@ class TestOpenCVAsyncInputCollect:
 class TestOpenCVAsyncInputStream:
     @pytest.mark.anyio
     async def test_yields_per_video_stream_iterators(self, sample_videos):
-        action = OpenCVVideoFrameExtractorAction(make_config(sample_videos[0], streaming=True))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos[0], streaming=True))
         ctx = make_context(resolved_video=_async_media_iter(sample_videos))
         result = await action.run(ctx)
 
@@ -404,7 +406,7 @@ class TestOpenCVFilenameFormat:
 
     @pytest.mark.anyio
     async def test_collect_emits_filename(self, sample_video):
-        action = OpenCVVideoFrameExtractorAction(
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, max_frame_count=3, filename_format="frame-%04d.png")
         )
         result = await action.run(make_context())
@@ -416,7 +418,7 @@ class TestOpenCVFilenameFormat:
 
     @pytest.mark.anyio
     async def test_stream_emits_filename(self, sample_video):
-        action = OpenCVVideoFrameExtractorAction(
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, streaming=True, max_frame_count=3, filename_format="shot-%d.jpg")
         )
         result = await action.run(make_context())
@@ -426,7 +428,7 @@ class TestOpenCVFilenameFormat:
 
     @pytest.mark.anyio
     async def test_no_format_omits_filename(self, sample_video):
-        action = OpenCVVideoFrameExtractorAction(
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, max_frame_count=2)
         )
         result = await action.run(make_context())

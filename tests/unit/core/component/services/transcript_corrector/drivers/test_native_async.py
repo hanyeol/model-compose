@@ -38,6 +38,7 @@ from tests.async_helpers import (
     assert_does_not_block,
     collect_async,
     make_action_context,
+    make_mock_action_owner,
 )
 
 
@@ -88,7 +89,7 @@ class TestSingleTranscriptListInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, list)
         assert [r["text"] for r in result] == ["hello world", "this is a test"]
@@ -104,7 +105,7 @@ class TestSingleTranscriptListInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert isinstance(result, list) and result
         assert all(seg.get("estimated") for seg in result)
         assert " ".join(seg["text"] for seg in result) == "hello world"
@@ -117,7 +118,7 @@ class TestSingleTranscriptListInput:
             transcript=[_seg("helo wrld this is a tst", 0.0, 1.0)],
         )
         context = make_action_context()
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert result[0]["text"] == "hello world this is a test"
 
     @pytest.mark.anyio
@@ -134,7 +135,7 @@ class TestSingleTranscriptListInput:
             },
         )
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert result[0]["text"] == "hello world"
 
 
@@ -156,7 +157,7 @@ class TestSingleTranscriptFragmentedStream:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         # Fragmented input is a single transcript; without streaming=True the
         # collected result is a flat list.
         assert isinstance(result, list)
@@ -177,7 +178,7 @@ class TestSingleTranscriptFragmentedStream:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         # Single-transcript + streaming=True returns a StreamChunkIterator directly.
         assert isinstance(result, StreamChunkIterator)
         chunks = await collect_async(result)
@@ -199,7 +200,7 @@ class TestMultiTranscriptListInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert isinstance(result, list)
         assert len(result) == 2
         assert [t[0]["text"] for t in result] == ["hello world", "hello world"]
@@ -217,7 +218,7 @@ class TestMultiTranscriptListInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert len(result[0]) == 1
         assert len(result[1]) == 1  # NOT zero — independent cursors
 
@@ -233,7 +234,7 @@ class TestMultiTranscriptListInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert isinstance(result, list)
         assert len(result) == 2
         for per_transcript in result:
@@ -260,7 +261,7 @@ class TestMultiTranscriptStreamingInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         # Streaming outer → the run() returns an async iterator over per-transcript results.
         drained = await collect_async(result)
         assert len(drained) == 2
@@ -285,7 +286,7 @@ class TestMultiTranscriptStreamingInput:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         drained = await collect_async(result)
         assert [t[0]["text"] for t in drained] == ["hello world", "hello world"]
 
@@ -303,7 +304,7 @@ class TestOutputInterpolation:
         )
         context = make_action_context()
 
-        result = await NativeTranscriptCorrectorAction(config).run(context)
+        result = await NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context)
         assert result == "hello world"
 
 
@@ -329,7 +330,7 @@ class TestNonBlocking:
             side_effect=_slow_factory,
         ):
             result = await assert_does_not_block(
-                NativeTranscriptCorrectorAction(config).run(context),
+                NativeTranscriptCorrectorAction(make_mock_action_owner(), config).run(context),
                 tick_interval_s=0.01,
                 min_ticks=5,
             )

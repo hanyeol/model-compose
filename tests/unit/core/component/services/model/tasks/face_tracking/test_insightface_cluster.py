@@ -27,10 +27,14 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _action() -> InsightfaceFaceTrackingTaskAction:
     # Skip __init__: it requires a live FaceAnalysis handle we don't need here.
-    return InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
+    return action
 
 
 def _unit_embedding(dim: int, index: int) -> np.ndarray:

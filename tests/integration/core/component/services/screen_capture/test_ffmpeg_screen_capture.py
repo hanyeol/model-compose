@@ -46,6 +46,8 @@ from mindor.dsl.schema.action.impl.media import (
     VideoEncoderConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 ffmpeg_required = pytest.mark.skipif(
     shutil.which("ffmpeg") is None, reason="ffmpeg not available on PATH"
@@ -160,7 +162,7 @@ class TestVideoInputArgs:
     """OS-specific ffmpeg input flags for the video track."""
 
     def test_darwin_avfoundation(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Darwin", display=2, frame_rate=15)
         assert argv[:2] == ["-f", "avfoundation"]
         assert "-framerate" in argv and "15" in argv
@@ -168,26 +170,26 @@ class TestVideoInputArgs:
         assert "2:none" in argv
 
     def test_windows_gdigrab(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Windows", display=0, frame_rate=30)
         assert argv[:2] == ["-f", "gdigrab"]
         assert "desktop" in argv
 
     def test_linux_x11grab_uses_display_env(self, monkeypatch):
         monkeypatch.setenv("DISPLAY", ":1")
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Linux", display=0, frame_rate=30)
         assert argv[:2] == ["-f", "x11grab"]
         assert ":1" in argv
 
     def test_linux_x11grab_default_display(self, monkeypatch):
         monkeypatch.delenv("DISPLAY", raising=False)
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Linux", display=0, frame_rate=30)
         assert ":0.0" in argv
 
     def test_unsupported_platform_raises(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         with pytest.raises(NotImplementedError, match="platform"):
             action._build_video_input_args("Plan9", display=0, frame_rate=30)
 
@@ -200,13 +202,13 @@ class TestVideoInputArgsWithRegion:
     def test_darwin_region_stays_at_input_unchanged(self):
         # avfoundation can't crop at input; the region is applied via the
         # -vf crop filter in _start_video_capture, not here.
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Darwin", display=0, frame_rate=30, region=self._REGION)
         assert "-video_size" not in argv
         assert "-offset_x" not in argv
 
     def test_windows_region_uses_offset_and_video_size(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Windows", display=0, frame_rate=30, region=self._REGION)
         assert "-offset_x" in argv and "100" in argv
         assert "-offset_y" in argv and "50" in argv
@@ -215,7 +217,7 @@ class TestVideoInputArgsWithRegion:
 
     def test_linux_region_baked_into_display_spec(self, monkeypatch):
         monkeypatch.setenv("DISPLAY", ":0")
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_video_input_args("Linux", display=0, frame_rate=30, region=self._REGION)
         # x11grab reads the offset from the display spec.
         assert ":0+100,50" in argv
@@ -227,34 +229,34 @@ class TestAudioInputArgs:
     which is served by the audiotee sidecar path — see TestMacosSystemAudio)."""
 
     def test_darwin_microphone(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_audio_input_args("Darwin", ScreenCaptureAudioSource.MICROPHONE)
         assert argv == ["-f", "avfoundation", "-i", ":default"]
 
     def test_linux_system_uses_pulse_monitor(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_audio_input_args("Linux", ScreenCaptureAudioSource.SYSTEM)
         assert argv[:2] == ["-f", "pulse"]
         # The monitor source is the whole point of the Linux system path.
         assert "default.monitor" in argv
 
     def test_linux_microphone(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_audio_input_args("Linux", ScreenCaptureAudioSource.MICROPHONE)
         assert argv == ["-f", "pulse", "-i", "default"]
 
     def test_windows_system_wasapi_loopback(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_audio_input_args("Windows", ScreenCaptureAudioSource.SYSTEM)
         assert argv[:2] == ["-f", "dshow"]
 
     def test_windows_microphone(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         argv = action._build_audio_input_args("Windows", ScreenCaptureAudioSource.MICROPHONE)
         assert argv[:2] == ["-f", "dshow"]
 
     def test_unsupported_combination_raises(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         with pytest.raises(NotImplementedError, match="Audio source"):
             action._build_audio_input_args("Plan9", ScreenCaptureAudioSource.MICROPHONE)
 
@@ -263,20 +265,20 @@ class TestFormatResolvers:
     """Container / codec / muxer resolution — pure logic, easy to break silently."""
 
     def test_default_video_format_is_streaming_container(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         assert action._resolve_container_format(None) == "ts"
 
     def test_video_format_lowercased(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         encoding = VideoAudioEncodingParams(format="MP4")
         assert action._resolve_container_format(encoding) == "mp4"
 
     def test_default_video_codec(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         assert action._resolve_video_codec(None) == "libx264"
 
     def test_video_codec_override(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         encoding = VideoAudioEncodingParams(video=VideoEncoderParams(codec="libvpx-vp9"))
         assert action._resolve_video_codec(encoding) == "libvpx-vp9"
 
@@ -298,7 +300,7 @@ class TestFormatResolvers:
         ],
     )
     def test_audio_only_containers_pass_through(self, format, expected):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         encoding = VideoAudioEncodingParams(format=format)
         assert action._resolve_audio_format(encoding) == expected
 
@@ -311,23 +313,23 @@ class TestFormatResolvers:
         ],
     )
     def test_video_containers_map_to_matching_audio_container(self, format, expected):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         encoding = VideoAudioEncodingParams(format=format)
         assert action._resolve_audio_format(encoding) == expected
 
     def test_default_audio_format(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         assert action._resolve_audio_format(None) == "aac"
 
     def test_audio_codec_defaults_to_libopus_for_ogg(self):
         # Emitting an ogg container with aac inside would be invalid; the
         # resolver has to know to pick opus.
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         assert action._resolve_audio_codec(None, "ogg") == "libopus"
         assert action._resolve_audio_codec(None, "aac") == "aac"
 
     def test_audio_codec_explicit_override_wins(self):
-        action = FFmpegScreenCaptureAction(_make_config())
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config())
         encoding = VideoAudioEncodingParams(audio=AudioEncoderParams(codec="flac"))
         assert action._resolve_audio_codec(encoding, "wav") == "flac"
 
@@ -378,7 +380,7 @@ async def test_video_only_returns_video_stream_resource(monkeypatch):
     )
     monkeypatch.setenv("DISPLAY", ":0")
 
-    action = FFmpegScreenCaptureAction(_make_config(include_video=True, include_audio=False))
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config(include_video=True, include_audio=False))
     result = await action.run(_make_context())
 
     assert set(result.keys()) == {"video", "audio", "capture_pts"}
@@ -410,7 +412,7 @@ async def test_audio_only_returns_audio_stream_resource(monkeypatch):
         lambda: "Linux",
     )
 
-    action = FFmpegScreenCaptureAction(
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(),
         _make_config(
             include_video=False,
             include_audio=True,
@@ -444,7 +446,7 @@ async def test_video_plus_audio_spawns_two_processes(monkeypatch):
         lambda: "Linux",
     )
 
-    action = FFmpegScreenCaptureAction(
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(),
         _make_config(
             include_video=True,
             include_audio=True,
@@ -476,7 +478,7 @@ async def test_duration_appends_t_flag_to_ffmpeg(monkeypatch):
         lambda: "Linux",
     )
 
-    action = FFmpegScreenCaptureAction(
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(),
         _make_config(include_video=True, include_audio=False, duration=5)
     )
     result = await action.run(_make_context())
@@ -499,7 +501,7 @@ async def test_infinite_duration_omits_t_flag(monkeypatch):
         lambda: "Linux",
     )
 
-    action = FFmpegScreenCaptureAction(
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(),
         _make_config(include_video=True, include_audio=False, duration=None)
     )
     result = await action.run(_make_context())
@@ -519,7 +521,7 @@ async def test_mp4_container_gets_fragmentation_flags(monkeypatch):
         lambda: "Linux",
     )
 
-    action = FFmpegScreenCaptureAction(
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(),
         _make_config(
             include_video=True,
             include_audio=False,
@@ -546,7 +548,7 @@ async def test_mpegts_container_does_not_add_movflags(monkeypatch):
         lambda: "Linux",
     )
 
-    action = FFmpegScreenCaptureAction(_make_config(include_video=True, include_audio=False))
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config(include_video=True, include_audio=False))
     result = await action.run(_make_context())
 
     assert "-movflags" not in seen[0]
@@ -561,7 +563,7 @@ async def test_unsupported_video_source_raises_not_implemented():
     class _WindowSource:
         value = "window"
 
-    action = FFmpegScreenCaptureAction(_make_config(include_video=True))
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(), _make_config(include_video=True))
     with pytest.raises(NotImplementedError, match="video_source 'window'"):
         await action._start_video_capture(
             "Linux",
@@ -600,7 +602,7 @@ class TestRegionDispatch:
         )
         monkeypatch.setenv("DISPLAY", ":0")
 
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 video_source=ScreenCaptureVideoSource.REGION,
                 region=self._REGION,
@@ -627,7 +629,7 @@ class TestRegionDispatch:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Darwin",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 video_source=ScreenCaptureVideoSource.REGION,
                 region=self._REGION,
@@ -655,7 +657,7 @@ class TestRegionDispatch:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Windows",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 video_source=ScreenCaptureVideoSource.REGION,
                 region=self._REGION,
@@ -680,7 +682,7 @@ class TestRegionDispatch:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Linux",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 video_source=ScreenCaptureVideoSource.REGION,
                 region=ScreenCaptureRegion(x=0, y=0, width=0, height=100),
@@ -697,7 +699,7 @@ class TestRegionDispatch:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Linux",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 video_source=ScreenCaptureVideoSource.REGION,
                 region=ScreenCaptureRegion(x=-5, y=0, width=100, height=100),
@@ -737,7 +739,7 @@ class TestRegionDispatch:
 
         ctx.render_variable = AsyncMock(side_effect=render_variable)
 
-        action = FFmpegScreenCaptureAction(config)
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), config)
         with pytest.raises(ValueError, match="'region' must be provided"):
             await action.run(ctx)
 
@@ -761,7 +763,7 @@ async def test_output_template_overrides_return_value(monkeypatch):
 
     ctx.render_variable = AsyncMock(side_effect=render_variable)
 
-    action = FFmpegScreenCaptureAction(
+    action = FFmpegScreenCaptureAction(make_mock_action_owner(),
         _make_config(include_video=True, include_audio=False, output="${result.capture_pts}")
     )
     result = await action.run(ctx)
@@ -807,7 +809,7 @@ class TestEncodingRendering:
 
         ctx.render_scalar = AsyncMock(side_effect=render_scalar)
 
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 include_video=True,
                 include_audio=False,
@@ -855,7 +857,7 @@ class TestEncodingRendering:
 
         ctx.render_scalar = AsyncMock(side_effect=render_scalar)
 
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 include_video=True,
                 include_audio=False,
@@ -891,7 +893,7 @@ class TestSourceInterpolation:
         )
         # Pass a raw string in place of the enum; pydantic keeps it as-is because
         # the field is Union[enum, str].
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(video_source="display", include_video=True, include_audio=False)
         )
         result = await action.run(_make_context())
@@ -907,7 +909,7 @@ class TestSourceInterpolation:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Linux",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 include_video=False,
                 include_audio=True,
@@ -928,7 +930,7 @@ class TestSourceInterpolation:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Linux",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(video_source="hologram", include_video=True, include_audio=False)
         )
         with pytest.raises(ValueError, match="video_source"):
@@ -940,7 +942,7 @@ class TestSourceInterpolation:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.platform.system",
             lambda: "Linux",
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 include_video=False,
                 include_audio=True,
@@ -965,7 +967,7 @@ class TestMacosSystemAudio:
             "mindor.core.component.services.screen_capture.drivers.ffmpeg.shutil.which",
             lambda name: None,
         )
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 include_video=False,
                 include_audio=True,
@@ -990,7 +992,7 @@ class TestMacosSystemAudio:
             lambda name: {"audiotee": "/fake/audiotee", "ffmpeg": "/fake/ffmpeg"}.get(name),
         )
 
-        action = FFmpegScreenCaptureAction(
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(),
             _make_config(
                 include_video=False,
                 include_audio=True,
@@ -1044,7 +1046,7 @@ class TestLiveCapture:
             frame_rate=10,
             display=self._display_index(),
         )
-        action = FFmpegScreenCaptureAction(config)
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), config)
         result = await action.run(_make_context())
 
         try:
@@ -1076,7 +1078,7 @@ class TestLiveCapture:
             include_audio=True,
             audio_source=ScreenCaptureAudioSource.MICROPHONE,
         )
-        action = FFmpegScreenCaptureAction(config)
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), config)
         result = await action.run(_make_context())
 
         try:
@@ -1102,7 +1104,7 @@ class TestLiveCapture:
             frame_rate=10,
             display=self._display_index(),
         )
-        action = FFmpegScreenCaptureAction(config)
+        action = FFmpegScreenCaptureAction(make_mock_action_owner(), config)
         result = await action.run(_make_context())
 
         try:

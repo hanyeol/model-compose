@@ -11,6 +11,7 @@ from mindor.core.component.context import ComponentActionContext
 from mindor.core.component.services.shell.drivers.local import LocalShellAction
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.dsl.schema.action import LocalShellActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 @pytest.fixture
@@ -57,7 +58,7 @@ def _make_action(output: Any = None, **kwargs) -> LocalShellAction:
     if output is not None:
         payload["output"] = output
     config = LocalShellActionConfig(**payload)
-    return LocalShellAction(config, base_dir=None, env=None)
+    return LocalShellAction(make_mock_action_owner(), config, base_dir=None, env=None)
 
 
 class TestNonStreamingMode:

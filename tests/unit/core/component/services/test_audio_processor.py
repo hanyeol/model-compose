@@ -23,6 +23,8 @@ from mindor.core.foundation.streaming.audio import PcmStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.dsl.schema.action import AudioProcessorActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -81,7 +83,7 @@ class TestAudioProcessorSingleInput:
     @pytest.mark.anyio
     async def test_no_output_returns_single_resource(self):
         config = _config("dc-shift", output=None)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         context = ComponentActionContext("run-1", { "audio": _make_pcm_source() })
         result = await action.run(context)
@@ -91,7 +93,7 @@ class TestAudioProcessorSingleInput:
     @pytest.mark.anyio
     async def test_passthrough_output_returns_single_resource(self):
         config = _config("dc-shift", output="${result}")
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         context = ComponentActionContext("run-2", { "audio": _make_pcm_source() })
         result = await action.run(context)
@@ -102,7 +104,7 @@ class TestAudioProcessorSingleInput:
     async def test_stream_output_template_does_not_trigger_stream_mode(self):
         """Single input keeps a single-value output shape regardless of ${result[]}."""
         config = _config("dc-shift", output="${result[]}")
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         context = ComponentActionContext("run-3", { "audio": _make_pcm_source() })
         result = await action.run(context)
@@ -116,7 +118,7 @@ class TestAudioProcessorListInput:
     @pytest.mark.anyio
     async def test_no_output_returns_list(self):
         config = _config("dc-shift", output=None)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         sources = [ _make_pcm_source() for _ in range(3) ]
         context = ComponentActionContext("run-4", { "audio": sources })
@@ -129,7 +131,7 @@ class TestAudioProcessorListInput:
     @pytest.mark.anyio
     async def test_passthrough_output_returns_list(self):
         config = _config("dc-shift", output="${result}")
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         sources = [ _make_pcm_source() for _ in range(2) ]
         context = ComponentActionContext("run-5", { "audio": sources })
@@ -146,7 +148,7 @@ class TestAudioProcessorStreamInput:
     @pytest.mark.anyio
     async def test_no_output_returns_async_iterator(self):
         config = _config("dc-shift", output=None)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         sources = [ _make_pcm_source() for _ in range(3) ]
         context = ComponentActionContext("run-6", { "audio": _make_async_iter(sources) })
@@ -160,7 +162,7 @@ class TestAudioProcessorStreamInput:
     @pytest.mark.anyio
     async def test_passthrough_output_returns_async_iterator(self):
         config = _config("dc-shift", output="${result}")
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         sources = [ _make_pcm_source() for _ in range(3) ]
         context = ComponentActionContext("run-7", { "audio": _make_async_iter(sources) })
@@ -181,7 +183,7 @@ class TestAudioProcessorNumpyMethods:
         """With offset omitted, dc-shift centers the waveform (mean ≈ 0)."""
         import numpy as np
         config = _config("dc-shift")
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         # Add a strong DC offset (+0.2) to a small clean tone
         source = _make_pcm_source(amplitude=0.2)
@@ -197,7 +199,7 @@ class TestAudioProcessorNumpyMethods:
     async def test_dc_shift_with_offset_applies_shift(self):
         import numpy as np
         config = _config("dc-shift", offset=0.1)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         source = _make_pcm_source(amplitude=0.05)  # small so 0.1 shift is dominant
         context = ComponentActionContext("dc-2", { "audio": source })
@@ -211,7 +213,7 @@ class TestAudioProcessorNumpyMethods:
     async def test_normalize_scales_to_target_rms(self):
         import numpy as np
         config = _config("normalize", mode="rms", level=-20.0, peak_limit=0.99)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         # Start with a small amplitude tone
         source = _make_pcm_source(amplitude=0.05)
@@ -230,7 +232,7 @@ class TestAudioProcessorNumpyMethods:
         import numpy as np
         # Case A: peak already below limit → unchanged
         config = _config("peak-limit", mode="hard", level=0.9)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         source = _make_pcm_source(amplitude=0.3)
         context = ComponentActionContext("peak-1", { "audio": source })
@@ -246,7 +248,7 @@ class TestAudioProcessorNumpyMethods:
     async def test_peak_limit_caps_hot_signal(self):
         import numpy as np
         config = _config("peak-limit", mode="hard", level=0.5)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         source = _make_pcm_source(amplitude=0.95)
         context = ComponentActionContext("peak-2", { "audio": source })
@@ -274,7 +276,7 @@ class TestAudioProcessorNumpyMethods:
         })
 
         config = _config("trim-edges", threshold=40.0)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
         context = ComponentActionContext("trim-e-1", { "audio": source })
         result = await action.run(context)
 
@@ -292,7 +294,7 @@ class TestAudioProcessorNumpyMethods:
         source = _make_pcm_source(duration_seconds=1.0)
         # Grab the original PCM byte length via re-encoding.
         config = _config("trim-silence")
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         context = ComponentActionContext("trim-s-1", { "audio": source })
         result = await action.run(context)
@@ -323,7 +325,7 @@ class TestAudioProcessorPedalboardMethods:
     async def test_gain_boost_increases_peak(self):
         import numpy as np
         config = _config("gain", level=12.0)  # +12 dB ≈ 4x
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         source = _make_pcm_source(amplitude=0.05)
         context = ComponentActionContext("gain-1", { "audio": source })
@@ -349,7 +351,7 @@ class TestAudioProcessorPedalboardMethods:
         })
 
         config = _config("highpass", cutoff=2000.0)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
         context = ComponentActionContext("hp-1", { "audio": source })
         result = await action.run(context)
 
@@ -372,7 +374,7 @@ class TestAudioProcessorPedalboardMethods:
         })
 
         config = _config("lowpass", cutoff=500.0)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
         context = ComponentActionContext("lp-1", { "audio": source })
         result = await action.run(context)
 
@@ -392,7 +394,7 @@ class TestAudioProcessorPedalboardMethods:
     async def test_method_runs_and_returns_pcm(self, method, extras):
         """Smoke test: each pedalboard method produces a valid PcmStreamResource."""
         config = _config(method, **extras)
-        action = AudioProcessorAction(config)
+        action = AudioProcessorAction(make_mock_action_owner(), config)
 
         source = _make_pcm_source(duration_seconds=0.5)
         context = ComponentActionContext(f"{method}-smoke", { "audio": source })

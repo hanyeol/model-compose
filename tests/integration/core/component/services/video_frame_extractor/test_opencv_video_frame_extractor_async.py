@@ -27,7 +27,7 @@ from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.dsl.schema.action import OpencvVideoFrameExtractorActionConfig as VideoFrameExtractorActionConfig
 
-from tests.async_helpers import assert_does_not_block, collect_async
+from tests.async_helpers import assert_does_not_block, collect_async, make_mock_action_owner
 
 
 cv2 = pytest.importorskip("cv2", reason="opencv-python not installed")
@@ -150,7 +150,7 @@ class TestOpenCVVideoFrameExtractorAsync:
     @pytest.mark.anyio
     async def test_run_does_not_block_event_loop(self, sample_video):
         """cv2.VideoCapture + frame decode is sync CPU work — must be offloaded."""
-        action = OpenCVVideoFrameExtractorAction(_make_config(sample_video))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), _make_config(sample_video))
         ctx = _make_context()
 
         result = await assert_does_not_block(
@@ -172,7 +172,7 @@ class TestOpenCVVideoFrameExtractorAsync:
         )
 
         service = OpenCVVideoFrameExtractorDriver.__new__(OpenCVVideoFrameExtractorDriver)
-        owner = MagicMock()
+        owner = make_mock_action_owner()
 
         owner.id = "vfe"
 
@@ -190,7 +190,7 @@ class TestOpenCVVideoFrameExtractorAsync:
     @pytest.mark.anyio
     async def test_streaming_path_does_not_block(self, sample_video):
         """Streaming path uses a SyncGeneratorStreamer — should also keep the loop free."""
-        action = OpenCVVideoFrameExtractorAction(_make_config(sample_video, streaming=True))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), _make_config(sample_video, streaming=True))
         ctx = _make_context()
 
         async def _consume():
@@ -211,7 +211,7 @@ class TestOpenCVVideoFrameExtractorAsync:
     @pytest.mark.anyio
     async def test_batch_input_processes_each(self, sample_videos):
         """List input returns List[List[frame]]."""
-        action = OpenCVVideoFrameExtractorAction(_make_config(sample_videos))
+        action = OpenCVVideoFrameExtractorAction(make_mock_action_owner(), _make_config(sample_videos))
         ctx = _make_context(resolved_video=[_media_source(p) for p in sample_videos])
 
         result = await assert_does_not_block(

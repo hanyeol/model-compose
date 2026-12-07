@@ -27,6 +27,7 @@ import pytest
 from mindor.core.component.context import ComponentActionContext
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.dsl.schema.action import VoiceActivityDetectionModelActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 silero_required = pytest.mark.skipif(
@@ -86,7 +87,7 @@ def silero_action_factory():
     model = load_silero_vad()
 
     def _factory(config: VoiceActivityDetectionModelActionConfig) -> SileroVoiceActivityDetectionTaskAction:
-        return SileroVoiceActivityDetectionTaskAction(config, model=model, device=None)
+        return SileroVoiceActivityDetectionTaskAction(make_mock_action_owner(), config, model=model, device=None)
 
     return _factory
 

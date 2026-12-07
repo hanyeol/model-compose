@@ -36,6 +36,8 @@ from mindor.core.foundation.variable.image import ImageArrayValue
 from mindor.core.foundation.variable.text import TextArrayValue
 from mindor.dsl.schema.action import VideoTextScoringModelActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -81,7 +83,7 @@ class _FakeScoringAction(VideoTextScoringTaskAction):
     """
 
     def __init__(self, config: VideoTextScoringModelActionConfig):
-        super().__init__(config)
+        super().__init__(make_mock_action_owner(), config)
         self.calls: List[Dict[str, Any]] = []
 
     async def _score_batch(

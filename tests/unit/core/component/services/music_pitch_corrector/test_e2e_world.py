@@ -26,6 +26,8 @@ from mindor.dsl.schema.action import (
     WorldMusicPitchCorrectorCorrectActionConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 _SAMPLE_RATE = 16000
 _FRAME_PERIOD = 0.005
@@ -95,7 +97,7 @@ async def test_plan_single_scale_name(flat_vocal_setup):
         key="A",
         scale="minor",
     )
-    action = WorldMusicPitchCorrectorAction(config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     result = await action.run(_make_context({}))
 
     assert "curve" in result and "report" in result
@@ -116,7 +118,7 @@ async def test_plan_single_pitch_class_list(flat_vocal_setup):
         key="A",
         scale=[0, 2, 4, 7, 9],
     )
-    action = WorldMusicPitchCorrectorAction(config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     result = await action.run(_make_context({}))
 
     assert result["curve"]["settings"]["scale"] == [0, 2, 4, 7, 9]
@@ -132,7 +134,7 @@ async def test_plan_batch_pitch_tracks(flat_vocal_setup):
         key="A",  # broadcast to every batch item
         scale="major",
     )
-    action = WorldMusicPitchCorrectorAction(config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     results = await action.run(_make_context({}))
 
     assert isinstance(results, list) and len(results) == 2
@@ -150,7 +152,7 @@ async def test_plan_batch_scale_per_track(flat_vocal_setup):
         key=["A", "A"],
         scale=[[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10]],  # major, minor
     )
-    action = WorldMusicPitchCorrectorAction(config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     results = await action.run(_make_context({}))
 
     assert len(results) == 2
@@ -168,7 +170,7 @@ async def test_correct_single_track(flat_vocal_setup):
         key="A",
         scale="minor",
     )
-    action = WorldMusicPitchCorrectorAction(config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     result = await action.run(_make_context({"audio": FileStreamResource(str(flat_vocal_setup["wav_path"]))}))
 
     assert "audio" in result and "report" in result
@@ -188,7 +190,7 @@ async def test_apply_curve_roundtrip(flat_vocal_setup):
         key="A",
         scale="minor",
     )
-    plan_action = WorldMusicPitchCorrectorAction(plan_cfg, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    plan_action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), plan_cfg, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     plan_result = await plan_action.run(_make_context({}))
     curve = plan_result["curve"]
 
@@ -197,7 +199,7 @@ async def test_apply_curve_roundtrip(flat_vocal_setup):
         audio="${input.audio}",
         curve=dict(curve),  # unwrap AtomicDict to a plain dict for config
     )
-    apply_action = WorldMusicPitchCorrectorAction(apply_cfg, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    apply_action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), apply_cfg, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     apply_result = await apply_action.run(_make_context({"audio": FileStreamResource(str(flat_vocal_setup["wav_path"]))}))
 
     audio_out = await _collect_audio(apply_result["audio"])
@@ -213,6 +215,6 @@ async def test_plan_mode_scale_requires_key(flat_vocal_setup):
         key=None,
         scale="major",
     )
-    action = WorldMusicPitchCorrectorAction(config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
+    action = WorldMusicPitchCorrectorAction(make_mock_action_owner(), config, frame_period=_FRAME_PERIOD, f0_estimator="dio")
     with pytest.raises(ValueError, match="mode: scale"):
         await action.run(_make_context({}))

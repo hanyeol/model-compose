@@ -28,6 +28,8 @@ from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.dsl.schema.action import FFmpegVideoFrameExtractorActionConfig as VideoFrameExtractorActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 pytestmark = pytest.mark.skipif(
     not shutil.which("ffmpeg"),
@@ -163,7 +165,7 @@ class TestSingleVideoCollect:
 
     @pytest.mark.anyio
     async def test_returns_list_of_frames(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video))
         result = await action.run(make_context())
 
         assert isinstance(result, list)
@@ -177,7 +179,7 @@ class TestSingleVideoStream:
 
     @pytest.mark.anyio
     async def test_returns_async_iterator_of_frames(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, streaming=True))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, streaming=True))
         result = await action.run(make_context())
 
         assert isinstance(result, StreamChunkIterator)
@@ -197,7 +199,7 @@ class TestListInputCollect:
 
     @pytest.mark.anyio
     async def test_returns_list_of_frame_lists(self, sample_videos):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_videos))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos))
         ctx = make_context(resolved_video=[_media_source(p) for p in sample_videos])
         result = await action.run(ctx)
 
@@ -215,7 +217,7 @@ class TestListInputStream:
 
     @pytest.mark.anyio
     async def test_returns_list_of_stream_iterators(self, sample_videos):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_videos, streaming=True))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos, streaming=True))
         ctx = make_context(resolved_video=[_media_source(p) for p in sample_videos])
         result = await action.run(ctx)
 
@@ -246,7 +248,7 @@ class TestAsyncInputCollect:
     @pytest.mark.anyio
     async def test_yields_per_video_frame_lists(self, sample_videos):
         # config.video is a dummy string; ctx.render_video returns the async iterator.
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_videos[0]))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos[0]))
         ctx = make_context(resolved_video=_async_media_iter(sample_videos))
         result = await action.run(ctx)
 
@@ -267,7 +269,7 @@ class TestAsyncInputStream:
 
     @pytest.mark.anyio
     async def test_yields_per_video_stream_iterators(self, sample_videos):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_videos[0], streaming=True))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_videos[0], streaming=True))
         ctx = make_context(resolved_video=_async_media_iter(sample_videos))
         result = await action.run(ctx)
 
@@ -294,35 +296,35 @@ class TestAsyncInputStream:
 class TestExtractionOptions:
     @pytest.mark.anyio
     async def test_frame_interval_skips_frames(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, frame_interval=2))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, frame_interval=2))
         result = await action.run(make_context())
 
         assert len(result) == 15
 
     @pytest.mark.anyio
     async def test_max_frame_count_limits_output(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, max_frame_count=5))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, max_frame_count=5))
         result = await action.run(make_context())
 
         assert len(result) == 5
 
     @pytest.mark.anyio
     async def test_start_time_skips_initial_frames(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, start_time="1s"))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, start_time="1s"))
         result = await action.run(make_context())
 
         assert 19 <= len(result) <= 21
 
     @pytest.mark.anyio
     async def test_end_time_truncates_output(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, end_time="1s"))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, end_time="1s"))
         result = await action.run(make_context())
 
         assert 9 <= len(result) <= 11
 
     @pytest.mark.anyio
     async def test_timestamps_respect_interval(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, frame_interval=3, max_frame_count=5))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, frame_interval=3, max_frame_count=5))
         result = await action.run(make_context())
 
         timestamps = [chunk["timestamp"] for chunk in result]
@@ -330,13 +332,13 @@ class TestExtractionOptions:
 
     @pytest.mark.anyio
     async def test_invalid_frame_interval_raises(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, frame_interval=0))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, frame_interval=0))
         with pytest.raises(ValueError, match="frame_interval"):
             await action.run(make_context())
 
     @pytest.mark.anyio
     async def test_invalid_max_frame_count_raises(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video, max_frame_count=0))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video, max_frame_count=0))
         with pytest.raises(ValueError, match="max_frame_count"):
             await action.run(make_context())
 
@@ -371,7 +373,7 @@ class TestKeyframeOnly:
     @pytest.mark.anyio
     async def test_extracts_only_keyframes(self, keyframed_video):
         """With GOP=5 in a 30-frame video, expect 6 I-frames."""
-        action = FFmpegVideoFrameExtractorAction(make_config(keyframed_video, keyframe_only=True))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(keyframed_video, keyframe_only=True))
         result = await action.run(make_context())
 
         assert len(result) == 6
@@ -381,7 +383,7 @@ class TestKeyframeOnly:
     @pytest.mark.anyio
     async def test_keyframe_only_with_stride(self, keyframed_video):
         """`frame_interval=2` under `keyframe_only=True` keeps every 2nd keyframe."""
-        action = FFmpegVideoFrameExtractorAction(
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(keyframed_video, keyframe_only=True, frame_interval=2)
         )
         result = await action.run(make_context())
@@ -393,7 +395,7 @@ class TestKeyframeOnly:
     @pytest.mark.anyio
     async def test_keyframe_only_timestamps(self, keyframed_video):
         """Keyframes at frames 0,5,10,15,20,25 land at 0.0s, 0.5s, ... at fps=10."""
-        action = FFmpegVideoFrameExtractorAction(make_config(keyframed_video, keyframe_only=True))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(keyframed_video, keyframe_only=True))
         result = await action.run(make_context())
 
         timestamps = [f["timestamp"] for f in result]
@@ -403,7 +405,7 @@ class TestKeyframeOnly:
     @pytest.mark.anyio
     async def test_keyframe_only_default_off(self, keyframed_video):
         """Sanity: default (keyframe_only omitted) extracts every frame."""
-        action = FFmpegVideoFrameExtractorAction(make_config(keyframed_video))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(keyframed_video))
         result = await action.run(make_context())
 
         assert len(result) == 30
@@ -416,7 +418,7 @@ class TestOutputExpressionRendering:
     async def test_streaming_registers_result_brackets_per_chunk(self, sample_video):
         # Direct output (${result}) keeps the chunk yielded as-is so we can count chunks
         # without depending on render_variable's behavior.
-        action = FFmpegVideoFrameExtractorAction(
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, streaming=True, output="${result}")
         )
         ctx = make_context()
@@ -434,7 +436,7 @@ class TestOutputExpressionRendering:
 
     @pytest.mark.anyio
     async def test_non_streaming_registers_result(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, output="${result}")
         )
         ctx = make_context()
@@ -449,7 +451,7 @@ class TestFilenameFormat:
 
     @pytest.mark.anyio
     async def test_collect_emits_filename(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, filename_format="frame-%04d.png")
         )
         result = await action.run(make_context())
@@ -462,7 +464,7 @@ class TestFilenameFormat:
 
     @pytest.mark.anyio
     async def test_stream_emits_filename(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(),
             make_config(sample_video, streaming=True, filename_format="shot-%d.jpg")
         )
         result = await action.run(make_context())
@@ -474,7 +476,7 @@ class TestFilenameFormat:
 
     @pytest.mark.anyio
     async def test_no_format_omits_filename(self, sample_video):
-        action = FFmpegVideoFrameExtractorAction(make_config(sample_video))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), make_config(sample_video))
         result = await action.run(make_context())
 
         for frame in result:

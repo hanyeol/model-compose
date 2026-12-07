@@ -147,10 +147,15 @@ def _make_adapter_config(name: str = "adapter", **overrides: Any) -> PeftAdapter
 
 
 def _make_service(config=None) -> _ConcreteService:
-    from unittest.mock import MagicMock
+    from unittest.mock import AsyncMock, MagicMock
     owner = MagicMock()
     owner.id = "m1"
     owner.config = config or _make_model_config()
+    # `ComponentDriver._run_in_executor` awaits `owner.run_in_executor(fn, *args)`.
+    # Run the callable inline so tests exercise the real _load closure without a loop.
+    async def _run_inline(fn, *args, **kwargs):
+        return fn(*args, **kwargs)
+    owner.run_in_executor = AsyncMock(side_effect=_run_inline)
     return _ConcreteService(owner, daemon=False)
 
 

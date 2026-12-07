@@ -16,6 +16,8 @@ from PIL import Image as PILImage
 from mindor.core.component.services.video_frame_analyzer.drivers.opencv import OpenCvVideoFrameAnalyzerAction
 from mindor.core.foundation.variable.image import ImageArrayValue
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -25,7 +27,9 @@ def anyio_backend():
 def _make_action() -> OpenCvVideoFrameAnalyzerAction:
     """Skip the config/metric plumbing — the per-metric `_analyze_*` methods
     don't read `self.config`, so an action built with a bare object works."""
-    return OpenCvVideoFrameAnalyzerAction.__new__(OpenCvVideoFrameAnalyzerAction)
+    action = OpenCvVideoFrameAnalyzerAction.__new__(OpenCvVideoFrameAnalyzerAction)
+    action.owner = make_mock_action_owner()
+    return action
 
 
 def _letterboxed_frame(

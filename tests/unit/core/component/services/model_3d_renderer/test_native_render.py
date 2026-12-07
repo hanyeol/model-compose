@@ -12,6 +12,8 @@ moderngl = pytest.importorskip("moderngl")
 trimesh  = pytest.importorskip("trimesh")
 PILImage = pytest.importorskip("PIL.Image")
 
+from tests.async_helpers import make_mock_action_owner
+
 
 DEFAULT_PARAMS = {
     "format": "png",
@@ -62,6 +64,7 @@ def _render(path, params_overrides=None, camera_overrides=None, lighting_overrid
     lighting = {**DEFAULT_LIGHTING, **(lighting_overrides or {})}
 
     action = NativeModel3DRendererAction.__new__(NativeModel3DRendererAction)
+    action.owner = make_mock_action_owner()
     image = action._render_image(path, "glb", camera, lighting, params)
 
     buffer = io.BytesIO()

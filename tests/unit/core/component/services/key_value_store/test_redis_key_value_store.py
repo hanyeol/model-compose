@@ -23,6 +23,8 @@ from mindor.core.component.services.key_value_store.drivers.redis import (
 )
 from mindor.core.component.context import ComponentActionContext
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -260,7 +262,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.mget = AsyncMock(return_value=[b'"hello"'])
 
         config = RedisKeyValueGetActionConfig(method="get", key="test-key")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         client.mget.assert_called_once_with(["test-key"])
         assert result == {"key": "test-key", "value": "hello"}
@@ -273,7 +275,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.mget = AsyncMock(return_value=[None])
 
         config = RedisKeyValueGetActionConfig(method="get", key="missing")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert result == {"key": "missing", "value": None}
 
@@ -284,7 +286,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.mget = AsyncMock(return_value=[b'{"name": "Alice", "age": 30}'])
 
         config = RedisKeyValueGetActionConfig(method="get", key="user:1")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert result["value"] == {"name": "Alice", "age": 30}
 
@@ -295,7 +297,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.mget = AsyncMock(return_value=[b"plain text"])
 
         config = RedisKeyValueGetActionConfig(method="get", key="msg")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert result["value"] == "plain text"
 
@@ -306,7 +308,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.mset = AsyncMock(return_value=True)
 
         config = RedisKeyValueSetActionConfig(method="set", key="k", value="v")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         client.mset.assert_called_once_with({"k": "v"})
         assert result == {"key": "k", "success": True}
@@ -320,7 +322,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueSetActionConfig(method="set", key="k", value="v", ttl=60)
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         client.pipeline.assert_called_once_with(transaction=False)
         pipe.setex.assert_called_once_with("k", 60, "v")
@@ -334,7 +336,7 @@ class TestRedisKeyValueStoreActionUnit:
 
         data = {"name": "Alice", "roles": ["admin"]}
         config = RedisKeyValueSetActionConfig(method="set", key="user", value=data)
-        await RedisKeyValueStoreAction(config, client).run(mock_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         stored = client.mset.call_args[0][0]
         assert set(stored.keys()) == {"user"}
@@ -352,7 +354,7 @@ class TestRedisKeyValueStoreActionUnit:
 
         data = [1, 2, 3]
         config = RedisKeyValueSetActionConfig(method="set", key="nums", value=data)
-        await RedisKeyValueStoreAction(config, client).run(mock_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         stored = client.mset.call_args[0][0]
         assert json.loads(stored["nums"]) == [1, 2, 3]
@@ -364,7 +366,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.mset = AsyncMock(return_value=True)
 
         config = RedisKeyValueSetActionConfig(method="set", key="count", value=42)
-        await RedisKeyValueStoreAction(config, client).run(mock_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert client.mset.call_args[0][0]["count"] == "42"
 
@@ -377,7 +379,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueDeleteActionConfig(method="delete", key="k")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         pipe.delete.assert_called_once_with("k")
         assert result == {"key": "k", "deleted": True}
@@ -391,7 +393,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueDeleteActionConfig(method="delete", key="missing")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert result == {"key": "missing", "deleted": False}
 
@@ -404,7 +406,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueExistsActionConfig(method="exists", key="k")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         pipe.exists.assert_called_once_with("k")
         assert result == {"key": "k", "exists": True}
@@ -418,7 +420,7 @@ class TestRedisKeyValueStoreActionUnit:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueExistsActionConfig(method="exists", key="missing")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert result == {"key": "missing", "exists": False}
 
@@ -441,7 +443,7 @@ class TestRedisKeyValueStoreIOMatrix:
         client.mget = AsyncMock(return_value=[b'"a"', b'"b"', None])
 
         config = RedisKeyValueGetActionConfig(method="get", key=["k1", "k2", "k3"])
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         client.mget.assert_called_once_with(["k1", "k2", "k3"])
         assert result == [
@@ -456,7 +458,7 @@ class TestRedisKeyValueStoreIOMatrix:
         client.mset = AsyncMock(return_value=True)
 
         config = RedisKeyValueSetActionConfig(method="set", key=["k1", "k2"], value=["v1", "v2"])
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         client.mset.assert_called_once_with({"k1": "v1", "k2": "v2"})
         assert result == [
@@ -471,7 +473,7 @@ class TestRedisKeyValueStoreIOMatrix:
         client.mset = AsyncMock(return_value=True)
 
         config = RedisKeyValueSetActionConfig(method="set", key=["k1", "k2"], value="shared")
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         client.mset.assert_called_once_with({"k1": "shared", "k2": "shared"})
         assert len(result) == 2
@@ -484,7 +486,7 @@ class TestRedisKeyValueStoreIOMatrix:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueDeleteActionConfig(method="delete", key=["k1", "k2", "k3"])
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert pipe.delete.call_args_list == [call("k1"), call("k2"), call("k3")]
         assert result == [
@@ -501,7 +503,7 @@ class TestRedisKeyValueStoreIOMatrix:
         client.pipeline = MagicMock(return_value=pipe)
 
         config = RedisKeyValueExistsActionConfig(method="exists", key=["k1", "k2"])
-        result = await RedisKeyValueStoreAction(config, client).run(mock_context)
+        result = await RedisKeyValueStoreAction(make_mock_action_owner(), config, client).run(mock_context)
 
         assert pipe.exists.call_args_list == [call("k1"), call("k2")]
         assert result == [

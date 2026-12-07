@@ -19,13 +19,29 @@ Two concerns are covered:
 from __future__ import annotations
 
 import asyncio
+import functools
 import time
 from typing import Any, Awaitable, Callable, Dict, Optional, TypeVar
+from unittest.mock import MagicMock
 
 from mindor.core.component.context import ComponentActionContext
 
 
 T = TypeVar("T")
+
+
+def make_mock_action_owner() -> MagicMock:
+    """Build a minimal stand-in for the ComponentService ``owner`` that every
+    ``ComponentAction`` now requires (see commit a8322b9c0). Tests do not need a
+    real service; they just need ``owner.run_in_executor`` to delegate to the
+    running loop so blocking work stays off the event loop."""
+    owner = MagicMock()
+
+    async def _run_in_executor(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return await asyncio.get_running_loop().run_in_executor(None, functools.partial(fn, *args, **kwargs))
+
+    owner.run_in_executor = _run_in_executor
+    return owner
 
 
 async def assert_does_not_block(

@@ -13,6 +13,8 @@ from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics
     YoloPoseTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 FRAME_RATE = 2.0
 FRAME_PERIOD = 1.0 / FRAME_RATE
 
@@ -54,6 +56,7 @@ def _pose(track_id: int = 1, score: float = 0.9, box=(0, 0, 50, 50)) -> Dict[str
 
 def _run(frames: List[List[Dict[str, Any]]], params: Dict[str, Any]) -> Dict[str, Any]:
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     track_segments: Dict[int, Dict[str, Any]] = {}
     tracked_frames: List[Dict[str, Any]] = []
 

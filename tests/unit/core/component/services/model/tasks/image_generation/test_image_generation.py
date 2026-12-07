@@ -27,6 +27,8 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from mindor.dsl.schema.action import SdxlHuggingfaceImageGenerationModelGenerateActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -57,7 +59,7 @@ class _FakeImageGenerationAction(ImageGenerationTaskAction):
     """
 
     def __init__(self, config: SdxlHuggingfaceImageGenerationModelGenerateActionConfig):
-        super().__init__(config, device=None)
+        super().__init__(make_mock_action_owner(), config, device=None)
         self.batches_seen: List[List[str]] = []
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:

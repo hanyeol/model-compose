@@ -29,10 +29,12 @@ from mindor.dsl.schema.action.impl.model_3d_renderer import (
     Model3DRendererLightingConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 class _RecordingAction(Model3DRendererAction):
     def __init__(self, config):
-        super().__init__(config)
+        super().__init__(make_mock_action_owner(), config)
         self.triples: List[tuple] = []
 
     async def _render_batch(self, models, cameras, lightings, params, cancellation_token=None):

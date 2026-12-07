@@ -16,6 +16,8 @@ from mindor.core.component.services.model_tokenizer.tasks.text.huggingface impor
 from mindor.dsl.schema.action import ModelTokenizerActionConfig
 from pydantic import TypeAdapter
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -105,7 +107,7 @@ def _make_context() -> ComponentActionContext:
 
 def _make_action(method: str, **kwargs) -> HuggingfaceTextModelTokenizerTaskAction:
     config = TypeAdapter(ModelTokenizerActionConfig).validate_python({"method": method, **kwargs})
-    return HuggingfaceTextModelTokenizerTaskAction(config, _FakeTokenizer())
+    return HuggingfaceTextModelTokenizerTaskAction(make_mock_action_owner(), config, _FakeTokenizer())
 
 
 class TestEncodeSingleInput:

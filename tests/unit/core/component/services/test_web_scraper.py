@@ -15,6 +15,8 @@ from mindor.core.component.context import ComponentActionContext
 from mindor.core.component.services.web_scraper import WebScraperAction
 from mindor.dsl.schema.action import WebScraperActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -60,7 +62,7 @@ def _make_action(output: Any = None, **config_kwargs) -> WebScraperAction:
     if output is not None:
         payload["output"] = output
     config = WebScraperActionConfig(**payload)
-    return WebScraperAction(config, headers={}, cookies={}, timeout=None)
+    return WebScraperAction(make_mock_action_owner(), config, headers={}, cookies={}, timeout=None)
 
 
 def _patch_fetch_html(action: WebScraperAction):

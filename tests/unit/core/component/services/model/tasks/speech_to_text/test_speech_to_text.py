@@ -25,6 +25,8 @@ from mindor.core.foundation.streaming.media import MediaSource
 from pydantic import TypeAdapter
 from mindor.dsl.schema.action import SpeechToTextModelActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 _SpeechToTextModelActionConfigAdapter = TypeAdapter(SpeechToTextModelActionConfig)
 
 
@@ -42,7 +44,7 @@ class _FakeSpeechToTextAction(SpeechToTextTaskAction):
     """
 
     def __init__(self, config: SpeechToTextModelActionConfig, stream_chunks: int = 3):
-        super().__init__(config, device=None)
+        super().__init__(make_mock_action_owner(), config, device=None)
         self.stream_chunks: int = stream_chunks
         self.batches_seen: List[List[str]] = []
 

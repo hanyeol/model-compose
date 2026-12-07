@@ -19,7 +19,7 @@ from mindor.dsl.schema.runtime.impl.types import RuntimeType
 class TestRuntimeRestartConfig:
     def test_defaults(self):
         cfg = RuntimeRestartConfig()
-        assert cfg.policy == RuntimeRestartPolicy.NO
+        assert cfg.policy == RuntimeRestartPolicy.ON_FAILURE
         assert cfg.max_attempt_count == 5
         assert cfg.window == "10m"
         assert cfg.delay == "2s"
@@ -39,7 +39,7 @@ class TestCommonRuntimeConfigRestartField:
     def test_restart_defaults_when_omitted(self):
         cfg = CommonRuntimeConfig(type=RuntimeType.PROCESS)
         assert isinstance(cfg.restart, RuntimeRestartConfig)
-        assert cfg.restart.policy == RuntimeRestartPolicy.NO
+        assert cfg.restart.policy == RuntimeRestartPolicy.ON_FAILURE
 
     def test_scalar_shorthand_sets_policy(self):
         cfg = CommonRuntimeConfig(type=RuntimeType.PROCESS, restart="on-failure")

@@ -25,6 +25,7 @@ import pytest
 
 from mindor.core.component.context import ComponentActionContext
 from mindor.dsl.schema.action import TextEmbeddingModelActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 transformers_required = pytest.mark.skipif(
@@ -63,6 +64,7 @@ def minilm_action_factory():
         # all-MiniLM-L6-v2 is BERT under the hood; use the General action so the
         # raw tokenizer + pooling path is exercised (SBERT action bypasses pooling).
         return GeneralHuggingfaceTextEmbeddingTaskAction(
+            make_mock_action_owner(),
             config, HuggingfaceTextEmbeddingModelArchitecture.BERT, model, tokenizer, device
         )
 

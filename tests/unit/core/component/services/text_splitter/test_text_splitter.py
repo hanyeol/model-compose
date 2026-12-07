@@ -13,6 +13,8 @@ from mindor.core.component.context import ComponentActionContext
 from mindor.core.component.services.text_splitter import TextSplitterAction
 from mindor.dsl.schema.action import TextSplitterActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -60,7 +62,7 @@ class TestTextSplitterBasicFunctionality:
             chunk_size=100,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 1
@@ -75,7 +77,7 @@ class TestTextSplitterBasicFunctionality:
             chunk_size=20,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 1
@@ -92,7 +94,7 @@ class TestTextSplitterBasicFunctionality:
             chunk_size=15,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 0
@@ -111,7 +113,7 @@ class TestTextSplitterSeparators:
             chunk_size=10,
             chunk_overlap=0,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 0
@@ -126,7 +128,7 @@ class TestTextSplitterSeparators:
             chunk_size=5,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 4
@@ -144,7 +146,7 @@ class TestTextSplitterSeparators:
             chunk_size=20,
             chunk_overlap=0,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 0
@@ -162,7 +164,7 @@ class TestTextSplitterChunkSize:
             chunk_size=5,
             chunk_overlap=0,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 1
@@ -176,7 +178,7 @@ class TestTextSplitterChunkSize:
             chunk_size=10000,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 1
@@ -191,7 +193,7 @@ class TestTextSplitterChunkSize:
             chunk_size=len(text),
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 1
@@ -211,7 +213,7 @@ class TestTextSplitterOverlap:
             chunk_size=10,
             chunk_overlap=3,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) >= 1
@@ -226,7 +228,7 @@ class TestTextSplitterOverlap:
             chunk_size=10,
             chunk_overlap=0,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 0
@@ -240,7 +242,7 @@ class TestTextSplitterOverlap:
             chunk_size=100,
             chunk_overlap=10
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 1
@@ -258,7 +260,7 @@ class TestTextSplitterEdgeCases:
             chunk_size=100,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 0
@@ -272,7 +274,7 @@ class TestTextSplitterEdgeCases:
             chunk_size=10,
             chunk_overlap=0
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) == 0
@@ -287,7 +289,7 @@ class TestTextSplitterEdgeCases:
             chunk_size=15,
             chunk_overlap=0,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 0
@@ -317,7 +319,7 @@ Another section with content."""
             chunk_size=50,
             chunk_overlap=10,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 0
@@ -331,7 +333,7 @@ Another section with content."""
             chunk_size=100,
             chunk_overlap=10,
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         assert len(result) > 1
@@ -351,7 +353,7 @@ class TestComprehensiveCases:
             chunk_size=test_case["input"]["chunk_size"],
             chunk_overlap=test_case["input"]["chunk_overlap"],
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         expected = test_case["expected_output"]
@@ -368,7 +370,7 @@ class TestComprehensiveCases:
             chunk_size=test_case["input"]["chunk_size"],
             chunk_overlap=test_case["input"]["chunk_overlap"],
         )
-        action = TextSplitterAction(config)
+        action = TextSplitterAction(make_mock_action_owner(), config)
         result = await action.run(mock_context)
 
         expected = test_case["expected_output"]
@@ -386,7 +388,7 @@ class TestComprehensiveCases:
                 chunk_size=test_case["input"]["chunk_size"],
                 chunk_overlap=test_case["input"]["chunk_overlap"],
             )
-            action = TextSplitterAction(config)
+            action = TextSplitterAction(make_mock_action_owner(), config)
             result = await action.run(mock_context)
 
             expected = test_case["expected_output"]
@@ -454,13 +456,13 @@ class TestTextSplitterStreamingInput:
 
         # Batch reference: same texts as a list. Returns List[List[str]] (chunks per text).
         batch_config = TextSplitterActionConfig(text=texts, **common_kwargs)
-        batch_action = TextSplitterAction(batch_config)
+        batch_action = TextSplitterAction(make_mock_action_owner(), batch_config)
         batch_result = await batch_action.run(mock_context)
 
         # Stream input + streaming=true: outer is an async iterator; each item is itself
         # an async iterator of chunks.
         stream_config = TextSplitterActionConfig(text="UNUSED", streaming=True, **common_kwargs)
-        stream_action = TextSplitterAction(stream_config)
+        stream_action = TextSplitterAction(make_mock_action_owner(), stream_config)
 
         stream_mock = MagicMock(spec=ComponentActionContext)
         stream_mock.cancellation_token = None
@@ -536,7 +538,7 @@ class TestLanguagePresets:
             chunk_size=60,
             chunk_overlap=0,
         )
-        result = await TextSplitterAction(config).run(mock_context)
+        result = await TextSplitterAction(make_mock_action_owner(), config).run(mock_context)
 
         # Both `class Foo:` and `class Bar:` should each start their own chunk.
         starts = [ chunk.lstrip("\n").splitlines()[0] for chunk in result ]
@@ -561,7 +563,7 @@ class TestLanguagePresets:
             chunk_size=60,
             chunk_overlap=0,
         )
-        result = await TextSplitterAction(config).run(mock_context)
+        result = await TextSplitterAction(make_mock_action_owner(), config).run(mock_context)
 
         joined = " || ".join(result)
         # `## Section A` and `## Section B` should each begin a new chunk.
@@ -851,7 +853,7 @@ class TestPerLanguagePresets:
             chunk_size=chunk_size,
             chunk_overlap=0,
         )
-        chunks = await TextSplitterAction(config).run(mock_context)
+        chunks = await TextSplitterAction(make_mock_action_owner(), config).run(mock_context)
 
         # Sanity: chunk_size is tuned so splitting produces at least one chunk
         # per expected boundary (i.e. more than one chunk overall).

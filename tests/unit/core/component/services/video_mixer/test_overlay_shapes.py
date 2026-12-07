@@ -36,6 +36,8 @@ from mindor.dsl.schema.action import (
 )
 from pydantic import TypeAdapter
 
+from tests.async_helpers import make_mock_action_owner
+
 
 _adapter = TypeAdapter(FFmpegVideoMixerActionConfig)
 
@@ -149,7 +151,7 @@ def _make_action(
         raw["duration_mode"] = duration_mode
 
     config = _adapter.validate_python(raw)
-    action = FFmpegVideoMixerAction(config)
+    action = FFmpegVideoMixerAction(make_mock_action_owner(), config)
 
     calls: List[dict] = []
     counter = {"n": 0}
@@ -440,7 +442,7 @@ class TestBuildOverlayFilterDuration:
             "video": "base.mp4",
             "overlay": "pip.mp4",
         })
-        return FFmpegVideoMixerAction(config)
+        return FFmpegVideoMixerAction(make_mock_action_owner(), config)
 
     def _one_placement(self):
         return [ FFmpegVideoMixerAction._resolve_overlay_filter_params(VideoOverlayPlacement(x=10, y=10), None, None) ]

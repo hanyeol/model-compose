@@ -20,6 +20,8 @@ from mindor.core.component.services.graph_store.drivers.neo4j import (
 )
 from mindor.core.component.context import ComponentActionContext
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -87,7 +89,7 @@ class TestNeo4jQueryAction:
             "method": "query",
             "query": "MATCH (n:Person) RETURN n",
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         mock_session.run.assert_called_once_with(
@@ -114,7 +116,7 @@ class TestNeo4jQueryAction:
             "query": "MATCH (n:Person {name: $name}) RETURN n",
             "params": {"name": "Alice"},
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         await action.run(mock_context)
 
         mock_session.run.assert_called_once_with(
@@ -140,7 +142,7 @@ class TestNeo4jQueryAction:
             "query": "MATCH (n) RETURN n",
             "output": "${result[0]}",
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         await action.run(mock_context)
 
         mock_context.render_variable.assert_any_call("${result[0]}")
@@ -172,7 +174,7 @@ class TestNeo4jInsertAction:
             "method": "insert",
             "node": {"label": "Person", "properties": {"name": "Alice", "age": 30}},
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         assert result["created_nodes"] == 1
@@ -201,7 +203,7 @@ class TestNeo4jInsertAction:
                 {"label": "Person", "properties": {"name": "Bob"}},
             ],
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         assert result == [{
@@ -231,7 +233,7 @@ class TestNeo4jInsertAction:
                 "properties": {"since": 2020},
             },
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         assert result["created_relationships"] == 1
@@ -258,7 +260,7 @@ class TestNeo4jDeleteAction:
             "node_id": "4:abc:123",
             "detach": True,
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         assert result["affected_rows"] == 1
@@ -281,7 +283,7 @@ class TestNeo4jDeleteAction:
             "node_id": "4:abc:123",
             "detach": False,
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         call_args = mock_session.run.call_args
@@ -314,7 +316,7 @@ class TestNeo4jTraverseAction:
             "max_depth": 2,
             "relationship_types": ["KNOWS"],
         })
-        action = Neo4jGraphStoreAction(config, mock_driver, "neo4j")
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config, mock_driver, "neo4j")
         result = await action.run(mock_context)
 
         call_args = mock_session.run.call_args

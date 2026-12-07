@@ -15,6 +15,8 @@ from PIL import Image as PILImage
 from mindor.core.component.services.video_gradual_scene_detector.drivers.opencv import OpenCvVideoGradualSceneDetectorAction
 from mindor.core.foundation.variable.image import ImageArrayValue
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -24,7 +26,9 @@ def anyio_backend():
 def _make_action() -> OpenCvVideoGradualSceneDetectorAction:
     """The per-run `_detect` method does not read `self.config`, so an
     action built with a bare object works for the algorithm-level tests."""
-    return OpenCvVideoGradualSceneDetectorAction.__new__(OpenCvVideoGradualSceneDetectorAction)
+    action = OpenCvVideoGradualSceneDetectorAction.__new__(OpenCvVideoGradualSceneDetectorAction)
+    action.owner = make_mock_action_owner()
+    return action
 
 
 def _pattern(seed: int, width: int = 160, height: int = 90) -> np.ndarray:

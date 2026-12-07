@@ -12,6 +12,8 @@ from mindor.dsl.schema.action.impl.image_processor.impl.opencv import (
     OpenCvImageProcessorActionMethod,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 cv2 = pytest.importorskip("cv2")
 
 
@@ -58,7 +60,7 @@ class TestCanny:
             low_threshold=100,
             high_threshold=200,
         )
-        action = OpenCvImageProcessorAction(config)
+        action = OpenCvImageProcessorAction(make_mock_action_owner(), config)
         result = await action.run(_make_context(image))
 
         assert isinstance(result, PILImage.Image)
@@ -83,7 +85,7 @@ class TestCanny:
             low_threshold=200,
             high_threshold=100,
         )
-        action = OpenCvImageProcessorAction(config)
+        action = OpenCvImageProcessorAction(make_mock_action_owner(), config)
 
         with pytest.raises(ValueError, match="low_threshold.*high_threshold"):
             await action.run(_make_context(_rect_on_black()))
@@ -96,7 +98,7 @@ class TestCanny:
             low_threshold=-1,
             high_threshold=100,
         )
-        action = OpenCvImageProcessorAction(config)
+        action = OpenCvImageProcessorAction(make_mock_action_owner(), config)
 
         with pytest.raises(ValueError, match="non-negative"):
             await action.run(_make_context(_rect_on_black()))

@@ -20,6 +20,7 @@ from mindor.core.component.services.file_store.drivers.gcp_storage import (
 from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.dsl.schema.action import GcpStorageFileStoreActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 ActionAdapter = TypeAdapter(GcpStorageFileStoreActionConfig)
@@ -77,6 +78,7 @@ def _make_action(client_pair, config: dict, base_path: str | None = None) -> Gcp
     client, endpoint = client_pair
     normalized = (base_path.rstrip("/") + "/") if base_path else None
     return GcpStorageFileStoreAction(
+        make_mock_action_owner(),
         _action(config),
         client,
         location=GcsLocation(bucket=BUCKET, endpoint=endpoint),

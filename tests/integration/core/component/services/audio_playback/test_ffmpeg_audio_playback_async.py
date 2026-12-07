@@ -39,7 +39,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.dsl.schema.action import AudioPlaybackActionConfig, AudioPlaybackSink
 
-from tests.async_helpers import assert_does_not_block, make_action_context
+from tests.async_helpers import assert_does_not_block, make_action_context, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -168,7 +168,7 @@ class TestNonBlockingBehavior:
         context = make_action_context(input={"audio": _wav_input(sine_2s_wav)})
 
         await assert_does_not_block(
-            FFmpegAudioPlaybackAction(config).run(context),
+            FFmpegAudioPlaybackAction(make_mock_action_owner(), config).run(context),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -185,7 +185,7 @@ class TestDetachedPlayback:
         context = make_action_context(input={"audio": _wav_input(sine_10s_wav)})
 
         start = time.monotonic()
-        result = await FFmpegAudioPlaybackAction(config).run(context)
+        result = await FFmpegAudioPlaybackAction(make_mock_action_owner(), config).run(context)
         elapsed = time.monotonic() - start
 
         assert result is None
@@ -218,7 +218,7 @@ class TestBatchInput:
             input={"audios": [_wav_input(sine_1s_wav) for _ in range(3)]},
         )
 
-        await FFmpegAudioPlaybackAction(config).run(context)
+        await FFmpegAudioPlaybackAction(make_mock_action_owner(), config).run(context)
 
         assert len(played) == 3
 
@@ -244,7 +244,7 @@ class TestCancellation:
 
         raised: Optional[BaseException] = None
         try:
-            await FFmpegAudioPlaybackAction(config).run(context)
+            await FFmpegAudioPlaybackAction(make_mock_action_owner(), config).run(context)
         except (asyncio.CancelledError, RuntimeError) as exc:
             raised = exc
 

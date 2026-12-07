@@ -22,6 +22,7 @@ from mindor.core.component.services.file_store.drivers.aws_s3 import (
 from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.dsl.schema.action import AwsS3FileStoreActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 ActionAdapter = TypeAdapter(AwsS3FileStoreActionConfig)
@@ -68,6 +69,7 @@ def _make_action(client, config: dict, base_path: str | None = None) -> AwsS3Fil
     # AwsS3FileStoreDriver normalizes base_path before passing it in; mirror that here.
     normalized = (base_path.rstrip("/") + "/") if base_path else None
     return AwsS3FileStoreAction(
+        make_mock_action_owner(),
         _action(config),
         client,
         location=_location(),
@@ -529,6 +531,7 @@ class TestUrlConstruction:
         await s3_client.put_object(Bucket=BUCKET, Key="f.bin", Body=b"x")
 
         action = AwsS3FileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "f.bin"}),
             s3_client,
             location=_location(endpoint="https://minio.local:9000"),
@@ -541,6 +544,7 @@ class TestUrlConstruction:
         await s3_client.put_object(Bucket=BUCKET, Key="f.bin", Body=b"x")
 
         action = AwsS3FileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "f.bin"}),
             s3_client,
             location=_location(region=None),
@@ -553,6 +557,7 @@ class TestUrlConstruction:
         await s3_client.put_object(Bucket=BUCKET, Key="space file.bin", Body=b"x")
 
         action = AwsS3FileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "space file.bin"}),
             s3_client,
             location=_location(),

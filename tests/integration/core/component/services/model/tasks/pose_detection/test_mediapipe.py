@@ -40,6 +40,7 @@ from mindor.core.component.services.model.tasks.pose_detection.custom.mediapipe 
     BlazePosePoseDetectionTaskAction,
     BlazePosePoseDetectionTaskDriver,
 )
+from tests.async_helpers import make_mock_action_owner
 
 
 # Full-body subject from the OpenCV samples repository (consistent with face-detection tests).
@@ -103,7 +104,7 @@ def mediapipe_model_path() -> str:
 @pytest.fixture
 def make_action(mediapipe_model_path):
     def _factory(**kwargs: Any) -> BlazePosePoseDetectionTaskAction:
-        return BlazePosePoseDetectionTaskAction(_make_action_config(**kwargs), mediapipe_model_path)
+        return BlazePosePoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), mediapipe_model_path)
     return _factory
 
 

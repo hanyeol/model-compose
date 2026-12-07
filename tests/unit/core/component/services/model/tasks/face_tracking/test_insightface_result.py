@@ -15,6 +15,8 @@ from mindor.core.component.services.model.tasks.face_tracking.custom.insightface
     InsightfaceFaceTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 FRAME_RATE = 2.0
 FRAME_PERIOD = 1.0 / FRAME_RATE
 
@@ -58,6 +60,7 @@ def _face(embedding: List[float], box=(0, 0, 50, 50), score: float = 0.9) -> Dic
 
 def _run(frames: List[List[Dict[str, Any]]], params: Dict[str, Any]) -> Dict[str, Any]:
     action = InsightfaceFaceTrackingTaskAction.__new__(InsightfaceFaceTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     cluster_tracks: Dict[int, Dict[str, Any]] = {}
     centroids_state: Dict[str, Any] = {"centroids": [], "counts": []}
     tracked_frames: List[Dict[str, Any]] = []

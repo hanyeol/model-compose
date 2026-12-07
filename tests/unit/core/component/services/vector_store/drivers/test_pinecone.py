@@ -12,6 +12,8 @@ from mindor.core.component.services.vector_store.drivers.pinecone import (
     PineconeFilterBuilder,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def test_pinecone_driver_registration():
     """Verify PineconeVectorStoreDriver is registered in VectorStoreDriverRegistry."""
@@ -90,7 +92,7 @@ def test_pinecone_action_execution():
         action_config = MagicMock()
         action_config.namespace = "prod"
 
-        action = PineconeVectorStoreAction(config=action_config, client=mock_client)
+        action = PineconeVectorStoreAction(make_mock_action_owner(), config=action_config, client=mock_client)
 
         # Insert
         res_ins = await action._insert("my-index", vector_ids=["vec1"], vectors=[[0.1, 0.2, 0.3]], metadatas=[{"category": "A"}], params={}, cancellation_token=None)

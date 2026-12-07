@@ -14,6 +14,8 @@ from mindor.core.component.services.model.tasks.object_tracking.custom.ultralyti
     YoloObjectTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _frame(timestamp: float, objects: List[Tuple[Dict[str, Any], int]]) -> Dict[str, Any]:
     return {"timestamp": timestamp, "tracked_objects": list(objects)}
@@ -39,6 +41,7 @@ def test_interpolates_without_frame_rate() -> None:
         _frame(1.0, [(_object((40, 40, 80, 80)), 1)]),
     ]
     action = YoloObjectTrackingTaskAction.__new__(YoloObjectTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_objects(frames, merge_gap=1.0)
 
     assert _interpolated_count(frames, 1) == 1
@@ -51,6 +54,7 @@ def test_uniform_stride_matches_streaming_period() -> None:
         _frame(1.0, [(_object(), 1)]),
     ]
     action = YoloObjectTrackingTaskAction.__new__(YoloObjectTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_objects(frames, merge_gap=0.4)
 
     assert _interpolated_count(frames, 1) == 0
@@ -72,6 +76,7 @@ def test_vfr_uses_prior_interval_not_fixed_rate() -> None:
         _frame(0.4, [(_object(), 1)]),
     ]
     action = YoloObjectTrackingTaskAction.__new__(YoloObjectTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     action._interpolate_missing_objects(frames, merge_gap=0.0)
 
     assert _interpolated_count(frames, 1) == 0

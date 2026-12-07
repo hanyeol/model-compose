@@ -40,7 +40,7 @@ from mindor.dsl.schema.action.impl.media import (
     VideoEncoderConfig,
 )
 
-from tests.async_helpers import assert_does_not_block
+from tests.async_helpers import assert_does_not_block, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -186,7 +186,7 @@ class TestFFmpegVideoEncoderAsync:
         ctx = _make_context(frames_value=[frames])
 
         result = await assert_does_not_block(
-            FFmpegVideoEncoderAction(config).run(ctx),
+            FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -231,7 +231,7 @@ class TestFFmpegVideoEncoderAsync:
         ctx = _make_context(frames_value=[seq_a, seq_b])
 
         result = await assert_does_not_block(
-            FFmpegVideoEncoderAction(config).run(ctx),
+            FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -249,7 +249,7 @@ class TestFFmpegVideoEncoderAsync:
         ctx = _make_context(video_value=sample_mp4_path)
 
         result = await assert_does_not_block(
-            FFmpegVideoEncoderAction(config).run(ctx),
+            FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx),
             tick_interval_s=0.01,
             min_ticks=5,
         )
@@ -284,7 +284,7 @@ class TestFFmpegVideoEncoderAsync:
 
         with pytest.raises((asyncio.CancelledError, RuntimeError)):
             await asyncio.wait_for(
-                FFmpegVideoEncoderAction(config).run(ctx),
+                FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx),
                 timeout=15.0,
             )
 

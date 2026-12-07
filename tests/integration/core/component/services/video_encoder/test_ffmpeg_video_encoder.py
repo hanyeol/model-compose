@@ -42,6 +42,8 @@ from mindor.dsl.schema.action.impl.media import (
     VideoEncoderConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 ffmpeg_required = pytest.mark.skipif(
     shutil.which("ffmpeg") is None, reason="ffmpeg not available on PATH"
@@ -329,7 +331,7 @@ class TestEncodeFromFrames:
         config = _make_config(frames="${prev.frames}", frame_rate=12)
         ctx = _make_context(frames_value=[frames])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 1
@@ -358,7 +360,7 @@ class TestEncodeFromFrames:
             audio_value=sample_audio_path,
         )
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result[0])
         try:
@@ -373,7 +375,7 @@ class TestEncodeFromFrames:
         config = _make_config(frames="${frames}", frame_rate=6)
         ctx = _make_context(frames_value=[seq_a, seq_b])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 2
@@ -392,7 +394,7 @@ class TestEncodeFromFrames:
         config = _make_config(frames="${stream}", frame_rate=12)
         ctx = _make_context(frames_value=_make_iter)
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -433,7 +435,7 @@ class TestEncodeFromFramesWithTimestamps:
             timestamps=[0.0, 1.0, 2.0],
         )
         ctx = _make_context(frames_value=[frames])
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
         path = await _drain_resource_to_file(result[0])
         try:
             assert _probe_frame_count(path) == 30
@@ -454,7 +456,7 @@ class TestEncodeFromFramesWithTimestamps:
             timestamps=[0.0, 0.02, 0.04, 1.0],
         )
         ctx = _make_context(frames_value=[frames])
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
         path = await _drain_resource_to_file(result[0])
         try:
             assert _probe_frame_count(path) == 20
@@ -473,7 +475,7 @@ class TestEncodeFromFramesWithTimestamps:
             timestamps=[5.0, 6.0],
         )
         ctx = _make_context(frames_value=[frames])
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
         path = await _drain_resource_to_file(result[0])
         try:
             assert _probe_frame_count(path) == 20
@@ -490,7 +492,7 @@ class TestEncodeFromFramesWithTimestamps:
         )
         ctx = _make_context(frames_value=[frames])
         with pytest.raises(ValueError, match="non-decreasing"):
-            await FFmpegVideoEncoderAction(config).run(ctx)
+            await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
     @pytest.mark.anyio
     async def test_length_mismatch_raises(self):
@@ -503,7 +505,7 @@ class TestEncodeFromFramesWithTimestamps:
         )
         ctx = _make_context(frames_value=[frames])
         with pytest.raises(ValueError, match="different lengths"):
-            await FFmpegVideoEncoderAction(config).run(ctx)
+            await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
 
 @ffmpeg_required
@@ -515,7 +517,7 @@ class TestEncodeFromVideo:
         config = _make_config(video="${prev.video}")
         ctx = _make_context(video_value=sample_mp4_path)
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, VideoStreamResource)
         out_path = await _drain_resource_to_file(result)
@@ -538,7 +540,7 @@ class TestEncodeFromVideo:
             audio_value=sample_audio_path,
         )
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result)
         try:
@@ -551,7 +553,7 @@ class TestEncodeFromVideo:
         config = _make_config(video="${videos}")
         ctx = _make_context(video_value=[sample_mp4_path, sample_mp4_path])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 2
@@ -574,7 +576,7 @@ class TestEncodingOptions:
         )
         ctx = _make_context(frames_value=[frames])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert result[0].format == "webm"
         out_path = await _drain_resource_to_file(result[0])
@@ -597,7 +599,7 @@ class TestEncodingOptions:
         )
         ctx = _make_context(frames_value=[frames])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result[0])
         try:
@@ -623,7 +625,7 @@ class TestStreamingOutput:
         )
         ctx = _make_context(frames_value=[frames])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert result[0].format == "webm"
         # Streamable output: source is NOT a FileStreamResource
@@ -647,7 +649,7 @@ class TestStreamingOutput:
         )
         ctx = _make_context(frames_value=[frames])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         # mp4 is not streamable → falls back to file output (warning logged)
         assert isinstance(result[0].source, FileStreamResource)
@@ -665,7 +667,7 @@ class TestErrorPropagation:
         ctx = _make_context(video_value=str(bogus))
 
         with pytest.raises(RuntimeError, match="ffmpeg video encoding failed|ffprobe failed to read metadata"):
-            await FFmpegVideoEncoderAction(config).run(ctx)
+            await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
 
 @ffmpeg_required
@@ -680,7 +682,7 @@ class TestOutputTemplate:
         )
         ctx = _make_context(frames_value=[frames])
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert result == "encoded"
         registered = dict(c.args for c in ctx.register_source.call_args_list)
@@ -809,7 +811,7 @@ class TestLiveStreamInputs:
         config = _make_config(video="${v}")
         ctx = _make_context_with_media(video=video)
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, VideoStreamResource)
         out_path = await _drain_resource_to_file(result)
@@ -830,7 +832,7 @@ class TestLiveStreamInputs:
         config = _make_config(video="${v}")
         ctx = _make_context_with_media(video=video)
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, VideoStreamResource)
         out_path = await _drain_resource_to_file(result)
@@ -859,7 +861,7 @@ class TestLiveStreamInputs:
         config = _make_config(video="${v}", audio="${a}")
         ctx = _make_context_with_media(video=video, audio=audio)
 
-        result = await FFmpegVideoEncoderAction(config).run(ctx)
+        result = await FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result)
         try:
@@ -917,7 +919,7 @@ class TestCancellation:
             token.cancel(reason="test")
 
         encode_task = asyncio.create_task(
-            FFmpegVideoEncoderAction(config).run(ctx)
+            FFmpegVideoEncoderAction(make_mock_action_owner(), config).run(ctx)
         )
         canceller = asyncio.create_task(_cancel_soon())
 

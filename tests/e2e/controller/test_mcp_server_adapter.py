@@ -114,8 +114,9 @@ async def _run_scenario(port: int) -> None:
     try:
         await _wait_for_port("127.0.0.1", port)
 
-        async with McpClient(f"http://127.0.0.1:{port}/mcp") as client:
-            tools = await client.list_tools()
+        client = McpClient(f"http://127.0.0.1:{port}/mcp")
+        async with client.session() as session:
+            tools = await session.list_tools()
             tool_names = { t.name for t in tools }
             assert "greet" in tool_names, f"'greet' tool missing; got {tool_names}"
 
@@ -126,7 +127,7 @@ async def _run_scenario(port: int) -> None:
                 variant.get("type") == "string" for variant in name_schema.get("anyOf", [])
             )
 
-            content = await client.call_tool("greet", { "name": "world" })
+            content = await session.call_tool("greet", { "name": "world" })
             assert content, "call_tool returned no content"
             text = getattr(content[0], "text", None)
             assert text is not None, f"Expected TextContent, got {type(content[0]).__name__}"

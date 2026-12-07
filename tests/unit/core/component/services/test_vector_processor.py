@@ -25,6 +25,8 @@ from mindor.core.component.services.vector_processor.drivers.native import (
 )
 from mindor.dsl.schema.action import VectorProcessorActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -40,7 +42,7 @@ def _metric_value(m) -> str:
 
 
 async def _run(config: VectorProcessorActionConfig, inputs: dict) -> Any:
-    action = VectorProcessorAction(config)
+    action = VectorProcessorAction(make_mock_action_owner(), config)
     context = ComponentActionContext("test", inputs)
     return await action.run(context)
 

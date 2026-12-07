@@ -27,6 +27,8 @@ from mindor.core.foundation.streaming.audio import AudioStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.dsl.schema.action import AudioConverterActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 ffmpeg_required = pytest.mark.skipif(
     shutil.which("ffmpeg") is None, reason="ffmpeg not available on PATH"
@@ -209,7 +211,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path, format="mp3")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AudioStreamResource)
         assert result.format == "mp3"
@@ -227,7 +229,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path, format="flac")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert result.format == "flac"
         out_path = await _drain_resource_to_file(result)
@@ -242,7 +244,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path)
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert result.format == "wav"
         out_path = await _drain_resource_to_file(result)
@@ -257,7 +259,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path, format="wav", sample_rate=8000)
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result)
         try:
@@ -272,7 +274,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path, format="wav", channels=2)
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result)
         try:
@@ -288,7 +290,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path, format="mp3", codec="libmp3lame", bitrate="64k")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         out_path = await _drain_resource_to_file(result)
         try:
@@ -308,7 +310,7 @@ class TestFFmpegAudioConverter:
         ctx = _make_context(str(bogus))
 
         with pytest.raises(RuntimeError, match="ffmpeg audio conversion failed"):
-            result = await FFmpegAudioConverterAction(config).run(ctx)
+            result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
             await _drain_resource_to_file(result)
 
     @pytest.mark.anyio
@@ -316,7 +318,7 @@ class TestFFmpegAudioConverter:
         config = _make_config(sample_wav_path, format="mp3", output="converted")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert result == "converted"
         # 'result' source should still be registered (the AudioStreamResource).
@@ -335,7 +337,7 @@ class TestSingleInput:
         config = _make_config(format="mp3")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AudioStreamResource)
         assert result.format == "mp3"
@@ -346,7 +348,7 @@ class TestSingleInput:
         config = _make_config(output="${result}", format="wav")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AudioStreamResource)
         await result.close()
@@ -361,7 +363,7 @@ class TestListInput:
         config = _make_config(format="mp3")
         ctx = _make_context([sample_wav_path, sample_wav_path])
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 2
@@ -385,7 +387,7 @@ class TestStreamInput:
         config = _make_config(format="mp3")
         ctx = _make_context(_make_iter)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -404,7 +406,7 @@ class TestStreamInput:
         config = _make_config(output="${result}", format="mp3")
         ctx = _make_context(_make_iter)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -424,7 +426,7 @@ class TestStreamInput:
         config = _make_config(output="${result}", format="wav")
         ctx = _make_context(_make_iter)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -446,7 +448,7 @@ class TestStreamOutputTemplate:
         config = _make_config(output="${result[]}", format="mp3")
         ctx = _make_context([sample_wav_path, sample_wav_path])
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert not isinstance(result, AsyncIterator)
 
@@ -455,7 +457,7 @@ class TestStreamOutputTemplate:
         config = _make_config(output="${result[]}", format="mp3")
         ctx = _make_context(sample_wav_path)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert not isinstance(result, AsyncIterator)
 
@@ -470,7 +472,7 @@ class TestBatchSize:
         config = _make_config(batch_size=batch_size, format="mp3")
         ctx = _make_context([sample_wav_path] * 3)
 
-        result = await FFmpegAudioConverterAction(config).run(ctx)
+        result = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 3
@@ -493,6 +495,6 @@ class TestErrorPropagation:
         ctx = _make_context([sample_wav_path, str(bogus)])
 
         with pytest.raises(RuntimeError, match="ffmpeg audio conversion failed"):
-            results = await FFmpegAudioConverterAction(config).run(ctx)
+            results = await FFmpegAudioConverterAction(make_mock_action_owner(), config).run(ctx)
             for resource in results:
                 await _drain_resource_to_file(resource)

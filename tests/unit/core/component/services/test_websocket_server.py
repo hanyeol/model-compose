@@ -18,6 +18,8 @@ from mindor.dsl.schema.action.impl.websocket_server import (
     WebSocketServerActionConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -210,7 +212,7 @@ class TestWebSocketServerActionSend:
         """Dict message is sent via send_message (JSON)."""
         conn = make_connection(frames=[])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(message={"type": "hello"}), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(message={"type": "hello"}), client)
 
         ctx = make_context()
 
@@ -223,7 +225,7 @@ class TestWebSocketServerActionSend:
         """List message is sent via send_message (JSON)."""
         conn = make_connection(frames=[])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(message=[1, 2, 3]), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(message=[1, 2, 3]), client)
 
         ctx = make_context()
 
@@ -236,7 +238,7 @@ class TestWebSocketServerActionSend:
         """Bytes message is sent via send_bytes."""
         conn = make_connection(frames=[])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(message=b"\x00\x01"), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(message=b"\x00\x01"), client)
 
         ctx = make_context()
 
@@ -249,7 +251,7 @@ class TestWebSocketServerActionSend:
         """String message is sent via websocket.send."""
         conn = make_connection(frames=[])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(message="hello"), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(message="hello"), client)
 
         ctx = make_context()
 
@@ -262,7 +264,7 @@ class TestWebSocketServerActionSend:
         """No send occurs when message is None."""
         conn = make_connection(frames=[])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(message=None), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(message=None), client)
 
         ctx = make_context()
 
@@ -281,7 +283,7 @@ class TestWebSocketServerActionReceiveSingle:
         """Single JSON frame is parsed and returned."""
         conn = make_connection(frames=['{"key": "value"}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(receive_format=WebSocketReceiveFormat.JSON), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(receive_format=WebSocketReceiveFormat.JSON), client)
 
         ctx = make_context()
 
@@ -294,7 +296,7 @@ class TestWebSocketServerActionReceiveSingle:
         """Single text frame is returned as-is."""
         conn = make_connection(frames=["hello world"])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(receive_format=WebSocketReceiveFormat.TEXT), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(receive_format=WebSocketReceiveFormat.TEXT), client)
 
         ctx = make_context()
 
@@ -307,7 +309,7 @@ class TestWebSocketServerActionReceiveSingle:
         """Single binary frame is wrapped in BytesStreamResource."""
         conn = make_connection(frames=[b"\x89PNG"])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(receive_format=WebSocketReceiveFormat.BINARY), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(receive_format=WebSocketReceiveFormat.BINARY), client)
 
         ctx = make_context()
 
@@ -321,7 +323,7 @@ class TestWebSocketServerActionReceiveSingle:
         """Invalid JSON frames are skipped, returns first valid one."""
         conn = make_connection(frames=["not json", '{"valid": true}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(receive_format=WebSocketReceiveFormat.JSON), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(receive_format=WebSocketReceiveFormat.JSON), client)
 
         ctx = make_context()
 
@@ -334,7 +336,7 @@ class TestWebSocketServerActionReceiveSingle:
         """Returns None when no frames are received."""
         conn = make_connection(frames=[])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(receive_format=WebSocketReceiveFormat.JSON), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(receive_format=WebSocketReceiveFormat.JSON), client)
 
         ctx = make_context()
 
@@ -351,7 +353,7 @@ class TestWebSocketServerActionReceiveCollect:
         """Collect mode gathers all JSON frames into a list."""
         conn = make_connection(frames=['{"a":1}', '{"b":2}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, collect=True
         ), client)
 
@@ -366,7 +368,7 @@ class TestWebSocketServerActionReceiveCollect:
         """Collect mode gathers all text frames into a list."""
         conn = make_connection(frames=["hello", "world"])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.TEXT, collect=True
         ), client)
 
@@ -381,7 +383,7 @@ class TestWebSocketServerActionReceiveCollect:
         """Collect mode concatenates all binary frames."""
         conn = make_connection(frames=[b"\x00\x01", b"\x02\x03"])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.BINARY, collect=True
         ), client)
 
@@ -397,7 +399,7 @@ class TestWebSocketServerActionReceiveCollect:
         """Collect mode skips invalid JSON frames."""
         conn = make_connection(frames=['{"ok":true}', "bad", '{"ok":false}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, collect=True
         ), client)
 
@@ -416,7 +418,7 @@ class TestWebSocketServerActionReceiveStream:
         """Streaming mode yields each decoded JSON frame."""
         conn = make_connection(frames=['{"n":1}', '{"n":2}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, streaming=True, output="${response[]}"
         ), client)
 
@@ -434,7 +436,7 @@ class TestWebSocketServerActionReceiveStream:
         """Streaming mode skips invalid JSON frames."""
         conn = make_connection(frames=["bad", '{"n":1}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, streaming=True, output="${response[]}"
         ), client)
 
@@ -451,7 +453,7 @@ class TestWebSocketServerActionReceiveStream:
         """streaming=True returns an async generator that yields decoded frames."""
         conn = make_connection(frames=['{"n":1}', '{"n":2}', '{"n":3}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, streaming=True
         ), client)
 
@@ -475,7 +477,7 @@ class TestWebSocketServerActionReceiveStream:
         """Setting both streaming=True and collect=True raises ValueError."""
         conn = make_connection(frames=['{"n":1}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, streaming=True, collect=True
         ), client)
 
@@ -489,7 +491,7 @@ class TestWebSocketServerActionReceiveStream:
         """streaming=False and collect=False takes the _receive_single path."""
         conn = make_connection(frames=['{"first": true}', '{"second": true}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(
             receive_format=WebSocketReceiveFormat.JSON, streaming=False, collect=False
         ), client)
 
@@ -510,7 +512,7 @@ class TestWebSocketServerActionConnectionLifecycle:
         conn = make_connection(frames=['{"ok":true}'])
         client = make_client(conn)
 
-        action = WebSocketServerAction(make_action_config(), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(), client)
         ctx = make_context()
 
         await action.run(ctx)
@@ -523,7 +525,7 @@ class TestWebSocketServerActionConnectionLifecycle:
         conn = make_connection(frames=['{"ok":true}'])
         client = make_client(conn)
 
-        action = WebSocketServerAction(make_action_config(path="/custom"), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(path="/custom"), client)
         ctx = make_context()
 
         await action.run(ctx)
@@ -537,7 +539,7 @@ class TestWebSocketServerActionConnectionLifecycle:
         conn.send_message = AsyncMock(side_effect=RuntimeError("send failed"))
         client = make_client(conn)
 
-        action = WebSocketServerAction(make_action_config(path="/custom", message={"fail": True}), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(path="/custom", message={"fail": True}), client)
         ctx = make_context()
 
         with pytest.raises(RuntimeError, match="send failed"):
@@ -552,7 +554,7 @@ class TestWebSocketServerActionConnectionLifecycle:
         conn.send_message = AsyncMock(side_effect=RuntimeError("send failed"))
         client = make_client(conn)
 
-        action = WebSocketServerAction(make_action_config(message={"fail": True}), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(message={"fail": True}), client)
         ctx = make_context()
 
         with pytest.raises(RuntimeError, match="send failed"):
@@ -569,7 +571,7 @@ class TestWebSocketServerActionOutput:
         """When output is set, render_variable is called with the output template."""
         conn = make_connection(frames=['{"data": "test"}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(output="${response.data}"), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(output="${response.data}"), client)
 
         ctx = make_context()
         ctx.render_variable = AsyncMock(side_effect=lambda v, **kw: v)
@@ -583,7 +585,7 @@ class TestWebSocketServerActionOutput:
         """When output is None, the raw response is returned."""
         conn = make_connection(frames=['{"raw": true}'])
         client = make_client(conn)
-        action = WebSocketServerAction(make_action_config(output=None), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(output=None), client)
 
         ctx = make_context()
 
@@ -598,31 +600,31 @@ class TestDecodeFrame:
     def test_json_valid(self):
         """Valid JSON string is decoded into a dict."""
         client = make_client()
-        action = WebSocketServerAction(make_action_config(), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(), client)
         assert action._decode_frame('{"a":1}', WebSocketReceiveFormat.JSON) == {"a": 1}
 
     def test_json_invalid(self):
         """Invalid JSON string returns None."""
         client = make_client()
-        action = WebSocketServerAction(make_action_config(), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(), client)
         assert action._decode_frame("not json", WebSocketReceiveFormat.JSON) is None
 
     def test_text(self):
         """Text frame is returned as-is."""
         client = make_client()
-        action = WebSocketServerAction(make_action_config(), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(), client)
         assert action._decode_frame("hello", WebSocketReceiveFormat.TEXT) == "hello"
 
     def test_binary(self):
         """Binary frame is returned as-is."""
         client = make_client()
-        action = WebSocketServerAction(make_action_config(), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(), client)
         assert action._decode_frame(b"\x00", WebSocketReceiveFormat.BINARY) == b"\x00"
 
     def test_type_mismatch_returns_none(self):
         """Mismatched frame type and format returns None."""
         client = make_client()
-        action = WebSocketServerAction(make_action_config(), client)
+        action = WebSocketServerAction(make_mock_action_owner(), make_action_config(), client)
         assert action._decode_frame(b"\x00", WebSocketReceiveFormat.JSON) is None
         assert action._decode_frame("text", WebSocketReceiveFormat.BINARY) is None
         assert action._decode_frame(b"\x00", WebSocketReceiveFormat.TEXT) is None

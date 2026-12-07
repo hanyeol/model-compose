@@ -20,6 +20,7 @@ from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.dsl.schema.action import LocalFileStoreActionConfig
 from mindor.dsl.schema.component import LocalFileStoreComponentConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 ActionAdapter = TypeAdapter(LocalFileStoreActionConfig)
@@ -60,6 +61,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_bytes(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "data/file.bin", "source": b"hello world"}),
             os.path.abspath(base_path),
         )
@@ -76,6 +78,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_str_encodes_utf8(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "msg.txt", "source": "안녕"}),
             os.path.abspath(base_path),
         )
@@ -89,6 +92,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_stream_resource(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "stream.bin", "source": "${input.stream}"}),
             os.path.abspath(base_path),
         )
@@ -102,6 +106,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_creates_parent_dirs(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "a/b/c/file.bin", "source": b"x"}),
             os.path.abspath(base_path),
         )
@@ -111,6 +116,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_content_type_from_extension(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "img.png", "source": b"fakepng"}),
             os.path.abspath(base_path),
         )
@@ -120,6 +126,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_explicit_content_type_wins(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({
                 "method": "put",
                 "path": "data.bin",
@@ -134,6 +141,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_rejects_traversal(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "../escape.bin", "source": b"x"}),
             os.path.abspath(base_path),
         )
@@ -143,6 +151,7 @@ class TestPut:
     @pytest.mark.anyio
     async def test_put_rejects_absolute_path(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "/etc/passwd", "source": b"x"}),
             os.path.abspath(base_path),
         )
@@ -164,6 +173,7 @@ class TestPut:
                 raise RuntimeError("boom")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "partial.bin", "source": "${input.s}"}),
             os.path.abspath(base_path),
         )
@@ -184,6 +194,7 @@ class TestGet:
             f.write(b"hello")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "f.bin"}),
             os.path.abspath(base_path),
         )
@@ -202,6 +213,7 @@ class TestGet:
 
         dest = str(tmp_path / "out.bin")
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "f.bin", "save_to": dest}),
             os.path.abspath(base_path),
         )
@@ -218,6 +230,7 @@ class TestGet:
             f.write(b"streamed")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "f.bin", "streaming": True}),
             os.path.abspath(base_path),
         )
@@ -235,6 +248,7 @@ class TestGet:
     async def test_get_missing_file_raises(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "missing.bin"}),
             os.path.abspath(base_path),
         )
@@ -250,6 +264,7 @@ class TestGet:
         nonexistent_dir = str(tmp_path / "nope" / "deeper")
         dest = os.path.join(nonexistent_dir, "out.bin")
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "f.bin", "save_to": dest}),
             os.path.abspath(base_path),
         )
@@ -268,6 +283,7 @@ class TestGet:
         dest_dir = tmp_path / "downloads"
         dest_dir.mkdir()
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "reports/q4.pdf", "save_to": str(dest_dir)}),
             os.path.abspath(base_path),
         )
@@ -287,6 +303,7 @@ class TestDelete:
             f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "delete", "path": "f.bin"}),
             os.path.abspath(base_path),
         )
@@ -298,6 +315,7 @@ class TestDelete:
     async def test_delete_missing_is_idempotent(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "delete", "path": "missing.bin"}),
             os.path.abspath(base_path),
         )
@@ -313,6 +331,7 @@ class TestExists:
             f.write(b"")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "exists", "path": "f.bin"}),
             os.path.abspath(base_path),
         )
@@ -323,6 +342,7 @@ class TestExists:
     async def test_exists_false(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "exists", "path": "missing.bin"}),
             os.path.abspath(base_path),
         )
@@ -341,6 +361,7 @@ class TestList:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": True}),
             os.path.abspath(base_path),
         )
@@ -364,6 +385,7 @@ class TestList:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "path": "images/", "recursive": True}),
             os.path.abspath(base_path),
         )
@@ -383,6 +405,7 @@ class TestList:
         page_count = 0
         while True:
             action = LocalFileStoreAction(
+                make_mock_action_owner(),
                 _action({
                     "method": "list",
                     "max_result_count": 2,
@@ -405,6 +428,7 @@ class TestList:
     async def test_list_empty_when_no_files(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list"}),
             os.path.abspath(base_path),
         )
@@ -423,6 +447,7 @@ class TestListRecursive:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list"}),
             os.path.abspath(base_path),
         )
@@ -438,6 +463,7 @@ class TestListRecursive:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": False}),
             os.path.abspath(base_path),
         )
@@ -453,6 +479,7 @@ class TestListRecursive:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": True}),
             os.path.abspath(base_path),
         )
@@ -469,6 +496,7 @@ class TestListRecursive:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "path": "images"}),
             os.path.abspath(base_path),
         )
@@ -485,6 +513,7 @@ class TestListRecursive:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "path": "images", "recursive": True}),
             os.path.abspath(base_path),
         )
@@ -501,6 +530,7 @@ class TestListRecursive:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": "${input.flag}"}),
             os.path.abspath(base_path),
         )
@@ -518,6 +548,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "pattern": "*.png"}),
             os.path.abspath(base_path),
         )
@@ -533,6 +564,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "pattern": "*.png"}),
             os.path.abspath(base_path),
         )
@@ -550,6 +582,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": True, "pattern": "**/*.png"}),
             os.path.abspath(base_path),
         )
@@ -566,6 +599,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "pattern": "report_*.pdf"}),
             os.path.abspath(base_path),
         )
@@ -581,6 +615,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "pattern": "f[12].bin"}),
             os.path.abspath(base_path),
         )
@@ -597,6 +632,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "pattern": "*.txt"}),
             os.path.abspath(base_path),
         )
@@ -614,6 +650,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "path": "images", "recursive": True, "pattern": "images/*.png"}),
             os.path.abspath(base_path),
         )
@@ -630,6 +667,7 @@ class TestListPattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "pattern": "${input.ext}"}),
             os.path.abspath(base_path),
         )
@@ -667,6 +705,7 @@ class TestListRecursivePattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": True, "pattern": "*.png"}),
             os.path.abspath(base_path),
         )
@@ -683,6 +722,7 @@ class TestListRecursivePattern:
                 f.write(b"x")
 
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "recursive": True, "pattern": "**/*.png"}),
             os.path.abspath(base_path),
         )
@@ -712,6 +752,7 @@ class TestRoundTrip:
     @pytest.mark.anyio
     async def test_put_then_get_then_delete(self, base_path):
         put = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "round.bin", "source": b"roundtrip"}),
             os.path.abspath(base_path),
         )
@@ -719,6 +760,7 @@ class TestRoundTrip:
         assert put_result["path"] == "round.bin"
 
         get = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "round.bin"}),
             os.path.abspath(base_path),
         )
@@ -727,6 +769,7 @@ class TestRoundTrip:
         assert get_result["path"] == put_result["path"]
 
         delete = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "delete", "path": "round.bin"}),
             os.path.abspath(base_path),
         )
@@ -734,6 +777,7 @@ class TestRoundTrip:
         assert del_result == {"path": "round.bin"}
 
         exists = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "exists", "path": "round.bin"}),
             os.path.abspath(base_path),
         )
@@ -746,6 +790,7 @@ class TestErrorCases:
     async def test_put_over_existing_directory_raises(self, base_path):
         os.makedirs(os.path.join(base_path, "target"), exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "target", "source": b"x"}),
             os.path.abspath(base_path),
         )
@@ -756,6 +801,7 @@ class TestErrorCases:
     async def test_put_missing_source_raises(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "put", "path": "f.bin", "source": "${input.missing}"}),
             os.path.abspath(base_path),
         )
@@ -766,6 +812,7 @@ class TestErrorCases:
     async def test_get_on_directory_raises(self, base_path):
         os.makedirs(os.path.join(base_path, "dir"), exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "dir"}),
             os.path.abspath(base_path),
         )
@@ -776,6 +823,7 @@ class TestErrorCases:
     async def test_get_rejects_traversal(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "get", "path": "../escape"}),
             os.path.abspath(base_path),
         )
@@ -786,6 +834,7 @@ class TestErrorCases:
     async def test_delete_rejects_traversal(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "delete", "path": "../escape"}),
             os.path.abspath(base_path),
         )
@@ -796,6 +845,7 @@ class TestErrorCases:
     async def test_exists_rejects_traversal(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "exists", "path": "../escape"}),
             os.path.abspath(base_path),
         )
@@ -808,6 +858,7 @@ class TestErrorCases:
         with open(os.path.join(base_path, "f.bin"), "wb") as f:
             f.write(b"x")
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "path": "f.bin"}),
             os.path.abspath(base_path),
         )
@@ -818,6 +869,7 @@ class TestErrorCases:
     async def test_list_rejects_traversal(self, base_path):
         os.makedirs(base_path, exist_ok=True)
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({"method": "list", "path": "../escape"}),
             os.path.abspath(base_path),
         )
@@ -862,6 +914,7 @@ class TestOutputTemplate:
     @pytest.mark.anyio
     async def test_output_template_overrides_default_result(self, base_path):
         action = LocalFileStoreAction(
+            make_mock_action_owner(),
             _action({
                 "method": "put",
                 "path": "f.bin",
@@ -880,6 +933,7 @@ def _abs(base_path: str) -> str:
 
 async def _put(base_path: str, path: str, content: bytes) -> dict:
     action = LocalFileStoreAction(
+        make_mock_action_owner(),
         _action({"method": "put", "path": path, "source": content}),
         _abs(base_path),
     )
@@ -888,6 +942,7 @@ async def _put(base_path: str, path: str, content: bytes) -> dict:
 
 async def _get(base_path: str, path: str) -> dict:
     action = LocalFileStoreAction(
+        make_mock_action_owner(),
         _action({"method": "get", "path": path}),
         _abs(base_path),
     )
@@ -896,6 +951,7 @@ async def _get(base_path: str, path: str) -> dict:
 
 async def _delete(base_path: str, path: str) -> dict:
     action = LocalFileStoreAction(
+        make_mock_action_owner(),
         _action({"method": "delete", "path": path}),
         _abs(base_path),
     )
@@ -904,6 +960,7 @@ async def _delete(base_path: str, path: str) -> dict:
 
 async def _exists(base_path: str, path: str) -> bool:
     action = LocalFileStoreAction(
+        make_mock_action_owner(),
         _action({"method": "exists", "path": path}),
         _abs(base_path),
     )
@@ -931,7 +988,7 @@ async def _list_all(
         if next_token is not None:
             config["next_token"] = next_token
 
-        action = LocalFileStoreAction(_action(config), _abs(base_path))
+        action = LocalFileStoreAction(make_mock_action_owner(), _action(config), _abs(base_path))
         result = await action.run(_ctx())
         items.extend(result["items"])
         next_token = result["next_token"]

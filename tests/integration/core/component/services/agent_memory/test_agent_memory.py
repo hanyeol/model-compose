@@ -35,6 +35,8 @@ from mindor.core.component.services.agent_memory.buffer.drivers.redis import Red
 from mindor.core.component.services.agent_memory.storage.drivers.sqlite import SqliteAgentMemoryStorage
 from mindor.core.component.context import ComponentActionContext
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -462,7 +464,7 @@ def make_action(action_config, component_config, global_configs=None):
             _, resolved_config = ComponentResolver(global_configs.components).resolve(summary_component_id)
             summary_component = create_component(summary_component_id, resolved_config, global_configs, daemon=False)
 
-    return AgentMemoryAction(action_config, component_config.window, component_config.summary, summary_component)
+    return AgentMemoryAction(make_mock_action_owner(), action_config, component_config.window, component_config.summary, summary_component)
 
 
 class TestAgentMemoryActionE2E:
@@ -1455,6 +1457,7 @@ class TestWindowSplitAlgorithm:
     def _make_action(self):
         # Method/session_id don't matter for _split_turns_by_window; pick anything valid.
         return AgentMemoryAction(
+            make_mock_action_owner(),
             AgentMemoryLoadActionConfig(method="load", session_id="s1"),
             window_config=None,
             summary_config=None,

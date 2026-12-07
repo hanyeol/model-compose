@@ -64,6 +64,7 @@ from mindor.core.component.services.model.tasks.pose_detection.custom.ultralytic
 from mindor.dsl.schema.action.impl.model.tasks.pose_detection.impl.custom.ultralytics import (
     YoloPoseDetectionModelActionConfig,
 )
+from tests.async_helpers import make_mock_action_owner
 
 
 # Full-body subject from the OpenCV samples repository (consistent with mediapipe tests).
@@ -132,7 +133,7 @@ def make_action(yolo_model_path):
     model = YOLO(yolo_model_path)
 
     def _factory(**kwargs: Any) -> YoloPoseDetectionTaskAction:
-        return YoloPoseDetectionTaskAction(_make_action_config(**kwargs), model, None)
+        return YoloPoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), model, None)
 
     return _factory
 

@@ -27,6 +27,7 @@ from PIL import Image as PILImage
 
 from mindor.core.component.context import ComponentActionContext
 from mindor.dsl.schema.action import ImageEmbeddingModelActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 transformers_required = pytest.mark.skipif(
@@ -91,6 +92,7 @@ def clip_action_factory(clip_bundle):
 
     def _factory(config: ImageEmbeddingModelActionConfig) -> HuggingfaceImageEmbeddingTaskAction:
         return HuggingfaceImageEmbeddingTaskAction(
+            make_mock_action_owner(),
             config, arch_enum.CLIP, model, processor, device,
         )
 
@@ -108,6 +110,7 @@ def auto_action_factory(clip_bundle):
 
     def _factory(config: ImageEmbeddingModelActionConfig) -> HuggingfaceImageEmbeddingTaskAction:
         return HuggingfaceImageEmbeddingTaskAction(
+            make_mock_action_owner(),
             config, arch_enum.AUTO, model, processor, device,
         )
 

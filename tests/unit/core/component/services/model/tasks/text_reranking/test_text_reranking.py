@@ -35,6 +35,8 @@ from mindor.core.foundation.streaming.iterators import StreamChunkIterator, Stre
 from mindor.core.foundation.variable.text import TextArrayValue
 from mindor.dsl.schema.action import TextRerankingModelActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -50,7 +52,7 @@ class _FakeRerankingAction(TextRerankingTaskAction):
     """
 
     def __init__(self, config: TextRerankingModelActionConfig):
-        super().__init__(config)
+        super().__init__(make_mock_action_owner(), config)
         self.calls: List[Dict[str, Any]] = []
 
     async def _rerank(

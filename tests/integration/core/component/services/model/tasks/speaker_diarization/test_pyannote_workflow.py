@@ -24,6 +24,7 @@ import pytest
 from mindor.core.component.context import ComponentActionContext
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.dsl.schema.action import SpeakerDiarizationModelActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 def _has_module(name: str) -> bool:
@@ -98,7 +99,7 @@ def pyannote_action_factory():
     )
 
     def _factory(config: SpeakerDiarizationModelActionConfig) -> PyannoteSpeakerDiarizationTaskAction:
-        return PyannoteSpeakerDiarizationTaskAction(config, pipeline=pipeline, device=None)
+        return PyannoteSpeakerDiarizationTaskAction(make_mock_action_owner(), config, pipeline=pipeline, device=None)
 
     return _factory
 

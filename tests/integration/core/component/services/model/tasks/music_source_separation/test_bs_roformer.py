@@ -33,6 +33,7 @@ from mindor.core.component.services.model.tasks.music_source_separation.custom.r
 )
 from mindor.core.foundation.streaming.audio import PcmStreamResource
 from mindor.dsl.schema.action import BsRoFormerMusicSourceSeparationModelActionConfig
+from tests.async_helpers import make_mock_action_owner
 
 
 @pytest.fixture
@@ -114,6 +115,7 @@ def tiny_bs_roformer_action_factory():
 
     def _factory(config: BsRoFormerMusicSourceSeparationModelActionConfig) -> RoFormerMusicSourceSeparationTaskAction:
         return RoFormerMusicSourceSeparationTaskAction(
+            make_mock_action_owner(),
             config=config,
             model=model,
             sample_rate=44100,

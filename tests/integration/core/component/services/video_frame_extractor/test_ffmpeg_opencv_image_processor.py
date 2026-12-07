@@ -30,6 +30,8 @@ from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.dsl.schema.action import ImageProcessorActionConfig, FFmpegVideoFrameExtractorActionConfig as VideoFrameExtractorActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 pytestmark = pytest.mark.skipif(
     not shutil.which("ffmpeg"),
@@ -211,7 +213,7 @@ class TestExtractorToListProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_grayscale_list_returns_list(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
 
@@ -220,7 +222,7 @@ class TestExtractorToListProcessor:
 
         images = [ frame["image"] for frame in ext_result ]
 
-        proc = ImageProcessorAction(_processor_config(method="grayscale"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="grayscale"))
         proc_ctx = make_processor_context(images)
         result = await proc.run(proc_ctx)
 
@@ -232,12 +234,12 @@ class TestExtractorToListProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_resize_list_changes_dimensions(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
         images = [ frame["image"] for frame in ext_result ]
 
-        proc = ImageProcessorAction(_processor_config(method="resize", width=16, height=12, scale_mode="stretch"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="resize", width=16, height=12, scale_mode="stretch"))
         proc_ctx = make_processor_context(images)
         result = await proc.run(proc_ctx)
 
@@ -248,13 +250,13 @@ class TestExtractorToListProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_rotate_list_changes_orientation(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
         images = [ frame["image"] for frame in ext_result ]
         original_sizes = [ img.size for img in images ]
 
-        proc = ImageProcessorAction(_processor_config(method="rotate", angle=90, expand=True))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="rotate", angle=90, expand=True))
         proc_ctx = make_processor_context(images)
         result = await proc.run(proc_ctx)
 
@@ -274,7 +276,7 @@ class TestExtractorToSingleProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_single_grayscale(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video, max_frame_count=1)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
 
@@ -282,7 +284,7 @@ class TestExtractorToSingleProcessor:
         single = ext_result[0]["image"]
         assert isinstance(single, PILImage.Image)
 
-        proc = ImageProcessorAction(_processor_config(method="grayscale"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="grayscale"))
         proc_ctx = make_processor_context(single)
         result = await proc.run(proc_ctx)
 
@@ -293,12 +295,12 @@ class TestExtractorToSingleProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_single_resize(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video, max_frame_count=1)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
         single = ext_result[0]["image"]
 
-        proc = ImageProcessorAction(_processor_config(method="resize", width=8, height=6, scale_mode="stretch"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="resize", width=8, height=6, scale_mode="stretch"))
         proc_ctx = make_processor_context(single)
         result = await proc.run(proc_ctx)
 
@@ -316,13 +318,13 @@ class TestExtractorToAsyncIteratorProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_async_iterator_grayscale(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
         images = [ frame["image"] for frame in ext_result ]
 
         stream_input = _async_iter(images)
-        proc = ImageProcessorAction(_processor_config(method="grayscale"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="grayscale"))
         proc_ctx = make_processor_context(stream_input)
         result = await proc.run(proc_ctx)
 
@@ -337,13 +339,13 @@ class TestExtractorToAsyncIteratorProcessor:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_async_iterator_flip(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
         images = [ frame["image"] for frame in ext_result ]
 
         stream_input = _async_iter(images)
-        proc = ImageProcessorAction(_processor_config(method="flip", direction="horizontal"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="flip", direction="horizontal"))
         proc_ctx = make_processor_context(stream_input)
         result = await proc.run(proc_ctx)
 
@@ -363,7 +365,7 @@ class TestExtractorMetadata:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_frames_carry_image_and_timestamp(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
 
@@ -379,7 +381,7 @@ class TestExtractorMetadata:
     @pytest.mark.parametrize("driver", DRIVERS)
     async def test_frame_interval_propagates_to_processor(self, sample_video, driver):
         ext_cfg = _extractor_config(sample_video, frame_interval=2)
-        ext = driver(ext_cfg)
+        ext = driver(make_mock_action_owner(), ext_cfg)
         ext_ctx = make_extractor_context(sample_video)
         ext_result = await ext.run(ext_ctx)
 
@@ -387,7 +389,7 @@ class TestExtractorMetadata:
         assert len(ext_result) == 3
         images = [ frame["image"] for frame in ext_result ]
 
-        proc = ImageProcessorAction(_processor_config(method="grayscale"))
+        proc = ImageProcessorAction(make_mock_action_owner(), _processor_config(method="grayscale"))
         proc_ctx = make_processor_context(images)
         result = await proc.run(proc_ctx)
 

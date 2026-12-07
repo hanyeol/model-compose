@@ -14,6 +14,7 @@ from mindor.dsl.schema.action import (
 )
 from mindor.core.component.services.search_engine.drivers.sqlite import SQLiteSearchEngineAction
 from mindor.core.component.context import ComponentActionContext
+from tests.async_helpers import make_mock_action_owner
 
 
 @pytest.fixture
@@ -55,7 +56,7 @@ async def _run_action(action_config, path: str, context):
         raise FileNotFoundError(f"Search engine database does not exist: {path}. Run an 'index' action first to create the database.")
     database = await _connect(path)
     try:
-        return await SQLiteSearchEngineAction(action_config, database, {}, asyncio.Lock()).run(context)
+        return await SQLiteSearchEngineAction(make_mock_action_owner(), action_config, database, {}, asyncio.Lock()).run(context)
     finally:
         await database.close()
 

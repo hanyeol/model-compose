@@ -40,6 +40,7 @@ from mindor.core.component.services.model.tasks.face_detection.custom.mediapipe 
     BlazeFaceFaceDetectionTaskAction,
     BlazeFaceFaceDetectionTaskDriver,
 )
+from tests.async_helpers import make_mock_action_owner
 
 
 _SAMPLE_FACE_URL = "https://raw.githubusercontent.com/opencv/opencv/master/samples/data/lena.jpg"
@@ -102,7 +103,7 @@ def mediapipe_model_path() -> str:
 @pytest.fixture
 def make_action(mediapipe_model_path):
     def _factory(**kwargs: Any) -> BlazeFaceFaceDetectionTaskAction:
-        return BlazeFaceFaceDetectionTaskAction(_make_action_config(**kwargs), mediapipe_model_path)
+        return BlazeFaceFaceDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), mediapipe_model_path)
     return _factory
 
 

@@ -20,6 +20,8 @@ from mindor.core.component.services.graph_store.drivers.arangodb import (
 )
 from mindor.core.component.context import ComponentActionContext
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -90,7 +92,7 @@ class TestArangoDBQueryAction:
             "method": "query",
             "query": "FOR p IN persons RETURN p",
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         mock_db.aql.execute.assert_called_once_with(
@@ -110,7 +112,7 @@ class TestArangoDBQueryAction:
             "query": "FOR p IN persons FILTER p.name == @name RETURN p",
             "params": {"name": "Alice"},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         await action.run(mock_context)
 
         mock_db.aql.execute.assert_called_once_with(
@@ -129,7 +131,7 @@ class TestArangoDBQueryAction:
             "query": "FOR p IN persons RETURN p",
             "output": "${result[0]}",
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         await action.run(mock_context)
 
         mock_context.render_variable.assert_any_call("${result[0]}")
@@ -150,7 +152,7 @@ class TestArangoDBInsertAction:
             "collection": "persons",
             "node": {"label": "persons", "properties": {"name": "Alice", "age": 30}},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result["created_nodes"] == 1
@@ -175,7 +177,7 @@ class TestArangoDBInsertAction:
                 {"label": "persons", "properties": {"name": "Bob"}},
             ],
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result == [{
@@ -202,7 +204,7 @@ class TestArangoDBInsertAction:
                 "properties": {"since": 2020},
             },
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result["created_relationships"] == 1
@@ -224,7 +226,7 @@ class TestArangoDBInsertAction:
             "method": "insert",
             "node": {"label": "persons", "id": "alice", "properties": {"name": "Alice"}},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         await action.run(mock_context)
 
         insert_call = mock_collection.insert.call_args[0][0]
@@ -243,7 +245,7 @@ class TestArangoDBInsertAction:
             "method": "insert",
             "node": {"label": "new_collection", "properties": {"name": "Alice"}},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         await action.run(mock_context)
 
         mock_db.create_collection.assert_called_once_with("new_collection")
@@ -263,7 +265,7 @@ class TestArangoDBUpdateAction:
             "node_id": "persons/12345",
             "properties": {"age": 31},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result["affected_rows"] == 1
@@ -284,7 +286,7 @@ class TestArangoDBUpdateAction:
             "node_id": "12345",
             "properties": {"age": 31},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result["affected_rows"] == 1
@@ -302,7 +304,7 @@ class TestArangoDBUpdateAction:
             "node_id": ["12345", "67890"],
             "properties": {"status": "active"},
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result == [{"affected_rows": 2}]
@@ -322,7 +324,7 @@ class TestArangoDBDeleteAction:
             "method": "delete",
             "node_id": "persons/12345",
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result["affected_rows"] == 1
@@ -340,7 +342,7 @@ class TestArangoDBDeleteAction:
             "collection": "persons",
             "node_id": ["12345", "67890"],
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result == [{"affected_rows": 2}]
@@ -356,7 +358,7 @@ class TestArangoDBDeleteAction:
             "method": "delete",
             "relationship_id": "friendships/abc123",
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         assert result["affected_rows"] == 1
@@ -387,7 +389,7 @@ class TestArangoDBTraverseAction:
             "direction": "out",
             "max_depth": 2,
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         mock_db.graph.assert_called_once_with("social_graph")
@@ -414,7 +416,7 @@ class TestArangoDBTraverseAction:
             "direction": "both",
             "max_depth": 3,
         })
-        action = ArangoDBGraphStoreAction(config, mock_db)
+        action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
         result = await action.run(mock_context)
 
         mock_db.aql.execute.assert_called_once()
@@ -438,7 +440,7 @@ class TestArangoDBTraverseAction:
                 "graph": "g",
                 "direction": input_dir,
             })
-            action = ArangoDBGraphStoreAction(config, mock_db)
+            action = ArangoDBGraphStoreAction(make_mock_action_owner(), config, mock_db)
             await action.run(mock_context)
 
             call_kwargs = mock_graph.traverse.call_args[1]

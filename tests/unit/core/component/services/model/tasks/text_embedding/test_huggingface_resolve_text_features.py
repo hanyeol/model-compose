@@ -17,9 +17,13 @@ from mindor.core.component.services.model.tasks.text_embedding.huggingface.base 
     HuggingfaceTextEmbeddingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _make_action() -> HuggingfaceTextEmbeddingTaskAction:
-    return HuggingfaceTextEmbeddingTaskAction.__new__(HuggingfaceTextEmbeddingTaskAction)
+    action = HuggingfaceTextEmbeddingTaskAction.__new__(HuggingfaceTextEmbeddingTaskAction)
+    action.owner = make_mock_action_owner()
+    return action
 
 
 class TestResolveTextFeatures:

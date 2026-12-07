@@ -28,7 +28,7 @@ from mindor.core.component.services.web_scraper import (
 )
 from mindor.dsl.schema.action import WebScraperActionConfig
 
-from tests.async_helpers import assert_does_not_block, make_action_context
+from tests.async_helpers import assert_does_not_block, make_action_context, make_mock_action_owner
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def anyio_backend():
 
 def _make_action(**config_kwargs) -> WebScraperAction:
     config = WebScraperActionConfig(url="${input.url}", **config_kwargs)
-    return WebScraperAction(config, headers={}, cookies={}, timeout=None)
+    return WebScraperAction(make_mock_action_owner(), config, headers={}, cookies={}, timeout=None)
 
 
 class TestWebScraperContract:

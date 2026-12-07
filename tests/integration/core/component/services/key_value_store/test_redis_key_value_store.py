@@ -12,6 +12,7 @@ from mindor.core.component.services.key_value_store.drivers.redis import (
     RedisKeyValueStoreAction,
 )
 from mindor.core.component.context import ComponentActionContext
+from tests.async_helpers import make_mock_action_owner
 
 
 @pytest.fixture
@@ -61,13 +62,13 @@ class TestRedisKeyValueStoreIntegration:
         """Verify SET followed by GET round-trips a string value."""
         # SET
         set_config = RedisKeyValueSetActionConfig(method="set", key="test:str", value="hello")
-        set_action = RedisKeyValueStoreAction(set_config, redis_client)
+        set_action = RedisKeyValueStoreAction(make_mock_action_owner(), set_config, redis_client)
         set_result = await set_action.run(integration_context)
         assert set_result["success"] is True
 
         # GET
         get_config = RedisKeyValueGetActionConfig(method="get", key="test:str")
-        get_action = RedisKeyValueStoreAction(get_config, redis_client)
+        get_action = RedisKeyValueStoreAction(make_mock_action_owner(), get_config, redis_client)
         get_result = await get_action.run(integration_context)
         assert get_result["value"] == "hello"
 
@@ -77,11 +78,11 @@ class TestRedisKeyValueStoreIntegration:
         data = {"name": "Alice", "age": 30, "tags": ["admin", "user"]}
 
         set_config = RedisKeyValueSetActionConfig(method="set", key="test:json", value=data)
-        set_action = RedisKeyValueStoreAction(set_config, redis_client)
+        set_action = RedisKeyValueStoreAction(make_mock_action_owner(), set_config, redis_client)
         await set_action.run(integration_context)
 
         get_config = RedisKeyValueGetActionConfig(method="get", key="test:json")
-        get_action = RedisKeyValueStoreAction(get_config, redis_client)
+        get_action = RedisKeyValueStoreAction(make_mock_action_owner(), get_config, redis_client)
         get_result = await get_action.run(integration_context)
         assert get_result["value"] == data
 
@@ -89,7 +90,7 @@ class TestRedisKeyValueStoreIntegration:
     async def test_set_with_ttl(self, redis_client, integration_context):
         """Verify SET with TTL applies an expiry to the key."""
         set_config = RedisKeyValueSetActionConfig(method="set", key="test:ttl", value="temp", ttl=10)
-        set_action = RedisKeyValueStoreAction(set_config, redis_client)
+        set_action = RedisKeyValueStoreAction(make_mock_action_owner(), set_config, redis_client)
         await set_action.run(integration_context)
 
         ttl = await redis_client.ttl("test:ttl")
@@ -99,7 +100,7 @@ class TestRedisKeyValueStoreIntegration:
     async def test_get_nonexistent_key(self, redis_client, integration_context):
         """Verify GET returns None for a key that does not exist."""
         get_config = RedisKeyValueGetActionConfig(method="get", key="test:nonexistent")
-        get_action = RedisKeyValueStoreAction(get_config, redis_client)
+        get_action = RedisKeyValueStoreAction(make_mock_action_owner(), get_config, redis_client)
         get_result = await get_action.run(integration_context)
         assert get_result["value"] is None
 
@@ -111,7 +112,7 @@ class TestRedisKeyValueStoreIntegration:
 
         # DELETE
         del_config = RedisKeyValueDeleteActionConfig(method="delete", key="test:del")
-        del_action = RedisKeyValueStoreAction(del_config, redis_client)
+        del_action = RedisKeyValueStoreAction(make_mock_action_owner(), del_config, redis_client)
         del_result = await del_action.run(integration_context)
         assert del_result["deleted"] is True
 
@@ -123,7 +124,7 @@ class TestRedisKeyValueStoreIntegration:
     async def test_delete_nonexistent(self, redis_client, integration_context):
         """Verify DELETE on a nonexistent key returns deleted=False."""
         del_config = RedisKeyValueDeleteActionConfig(method="delete", key="test:nope")
-        del_action = RedisKeyValueStoreAction(del_config, redis_client)
+        del_action = RedisKeyValueStoreAction(make_mock_action_owner(), del_config, redis_client)
         del_result = await del_action.run(integration_context)
         assert del_result["deleted"] is False
 
@@ -133,7 +134,7 @@ class TestRedisKeyValueStoreIntegration:
         await redis_client.set("test:exists", "yes")
 
         exists_config = RedisKeyValueExistsActionConfig(method="exists", key="test:exists")
-        exists_action = RedisKeyValueStoreAction(exists_config, redis_client)
+        exists_action = RedisKeyValueStoreAction(make_mock_action_owner(), exists_config, redis_client)
         exists_result = await exists_action.run(integration_context)
         assert exists_result["exists"] is True
 
@@ -141,7 +142,7 @@ class TestRedisKeyValueStoreIntegration:
     async def test_not_exists(self, redis_client, integration_context):
         """Verify EXISTS returns False for a key that does not exist."""
         exists_config = RedisKeyValueExistsActionConfig(method="exists", key="test:nope")
-        exists_action = RedisKeyValueStoreAction(exists_config, redis_client)
+        exists_action = RedisKeyValueStoreAction(make_mock_action_owner(), exists_config, redis_client)
         exists_result = await exists_action.run(integration_context)
         assert exists_result["exists"] is False
 
@@ -149,33 +150,33 @@ class TestRedisKeyValueStoreIntegration:
     async def test_overwrite_value(self, redis_client, integration_context):
         """Verify SET overwrites a previously stored value."""
         set_config1 = RedisKeyValueSetActionConfig(method="set", key="test:ow", value="first")
-        await RedisKeyValueStoreAction(set_config1, redis_client).run(integration_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), set_config1, redis_client).run(integration_context)
 
         set_config2 = RedisKeyValueSetActionConfig(method="set", key="test:ow", value="second")
-        await RedisKeyValueStoreAction(set_config2, redis_client).run(integration_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), set_config2, redis_client).run(integration_context)
 
         get_config = RedisKeyValueGetActionConfig(method="get", key="test:ow")
-        get_result = await RedisKeyValueStoreAction(get_config, redis_client).run(integration_context)
+        get_result = await RedisKeyValueStoreAction(make_mock_action_owner(), get_config, redis_client).run(integration_context)
         assert get_result["value"] == "second"
 
     @pytest.mark.anyio
     async def test_set_int_get_as_int(self, redis_client, integration_context):
         """int values stored as string, retrieved and JSON-parsed back to int."""
         set_config = RedisKeyValueSetActionConfig(method="set", key="test:int", value=42)
-        await RedisKeyValueStoreAction(set_config, redis_client).run(integration_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), set_config, redis_client).run(integration_context)
 
         get_config = RedisKeyValueGetActionConfig(method="get", key="test:int")
-        get_result = await RedisKeyValueStoreAction(get_config, redis_client).run(integration_context)
+        get_result = await RedisKeyValueStoreAction(make_mock_action_owner(), get_config, redis_client).run(integration_context)
         assert get_result["value"] == 42
 
     @pytest.mark.anyio
     async def test_set_bool_get_as_string(self, redis_client, integration_context):
         """bool stored as 'True'/'False' string, not valid JSON, returned as string."""
         set_config = RedisKeyValueSetActionConfig(method="set", key="test:bool", value=True)
-        await RedisKeyValueStoreAction(set_config, redis_client).run(integration_context)
+        await RedisKeyValueStoreAction(make_mock_action_owner(), set_config, redis_client).run(integration_context)
 
         get_config = RedisKeyValueGetActionConfig(method="get", key="test:bool")
-        get_result = await RedisKeyValueStoreAction(get_config, redis_client).run(integration_context)
+        get_result = await RedisKeyValueStoreAction(make_mock_action_owner(), get_config, redis_client).run(integration_context)
         assert get_result["value"] == "True"
 
     @pytest.mark.anyio
@@ -185,6 +186,7 @@ class TestRedisKeyValueStoreIntegration:
 
         # EXISTS -> False
         exists_result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueExistsActionConfig(method="exists", key=key),
             redis_client,
         ).run(integration_context)
@@ -192,12 +194,14 @@ class TestRedisKeyValueStoreIntegration:
 
         # SET
         await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueSetActionConfig(method="set", key=key, value={"status": "active"}),
             redis_client,
         ).run(integration_context)
 
         # EXISTS -> True
         exists_result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueExistsActionConfig(method="exists", key=key),
             redis_client,
         ).run(integration_context)
@@ -205,6 +209,7 @@ class TestRedisKeyValueStoreIntegration:
 
         # GET
         get_result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueGetActionConfig(method="get", key=key),
             redis_client,
         ).run(integration_context)
@@ -212,6 +217,7 @@ class TestRedisKeyValueStoreIntegration:
 
         # DELETE
         del_result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueDeleteActionConfig(method="delete", key=key),
             redis_client,
         ).run(integration_context)
@@ -219,6 +225,7 @@ class TestRedisKeyValueStoreIntegration:
 
         # EXISTS -> False
         exists_result = await RedisKeyValueStoreAction(
+            make_mock_action_owner(),
             RedisKeyValueExistsActionConfig(method="exists", key=key),
             redis_client,
         ).run(integration_context)

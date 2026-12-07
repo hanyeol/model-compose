@@ -23,6 +23,8 @@ from mindor.core.component.services.model.tasks.face_embedding.custom.insightfac
     InsightfaceFaceEmbeddingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _fake_face(**attrs) -> SimpleNamespace:
     """SimpleNamespace approximates insightface's Face object well enough for
@@ -39,6 +41,7 @@ def _serialize(
 ) -> Dict[str, Any]:
     # Instantiate without going through __init__ (which needs a real model handle).
     action = InsightfaceFaceEmbeddingTaskAction.__new__(InsightfaceFaceEmbeddingTaskAction)
+    action.owner = make_mock_action_owner()
     return action._serialize_embedding_result(faces or [], width, height, params or {})
 
 

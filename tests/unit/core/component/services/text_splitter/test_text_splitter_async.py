@@ -21,7 +21,7 @@ from mindor.core.component.services.text_splitter.text_splitter import (
 )
 from mindor.dsl.schema.action import TextSplitterActionConfig
 
-from tests.async_helpers import assert_does_not_block, make_action_context
+from tests.async_helpers import assert_does_not_block, make_action_context, make_mock_action_owner
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ class TestTextSplitterActionContract:
         )
         context = make_action_context()
 
-        result = await TextSplitterAction(config).run(context)
+        result = await TextSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert result == ["Hello world."]
 
@@ -70,7 +70,7 @@ class TestTextSplitterActionContract:
         )
         context = make_action_context()
 
-        result = await TextSplitterAction(config).run(context)
+        result = await TextSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert result == [["one two three"], ["alpha beta"]]
 
@@ -85,7 +85,7 @@ class TestTextSplitterActionContract:
         )
         context = make_action_context(input={"text": "resolved via renderer"})
 
-        result = await TextSplitterAction(config).run(context)
+        result = await TextSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert result == ["resolved via renderer"]
 
@@ -120,7 +120,7 @@ class TestTextSplitterActionFragmentedInput:
         )
         context = make_action_context(input={"text": fragmented})
 
-        result = await TextSplitterAction(config).run(context)
+        result = await TextSplitterAction(make_mock_action_owner(), config).run(context)
 
         assert isinstance(result, list)
         # We only assert full text is preserved and split occurred — the exact
@@ -150,7 +150,7 @@ class TestTextSplitterActionNonBlocking:
             side_effect=_slow_factory,
         ):
             result = await assert_does_not_block(
-                TextSplitterAction(config).run(context),
+                TextSplitterAction(make_mock_action_owner(), config).run(context),
                 tick_interval_s=0.01,
                 min_ticks=5,
             )

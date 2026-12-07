@@ -33,7 +33,7 @@ from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.dsl.schema.action import RtmpPublisherActionConfig
 
-from tests.async_helpers import assert_does_not_block
+from tests.async_helpers import assert_does_not_block, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -194,6 +194,6 @@ class TestFFmpegRtmpPublisherAsync:
 
         ctx.render_video = AsyncMock(side_effect=_render_video_local)
 
-        result = await FFmpegRtmpPublisherAction(config).run(ctx)
+        result = await FFmpegRtmpPublisherAction(make_mock_action_owner(), config).run(ctx)
         assert result is None
         assert out.exists() and out.stat().st_size > 0

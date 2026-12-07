@@ -32,6 +32,8 @@ from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.dsl.schema.action import QwenTextToSpeechModelGenerateActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -46,7 +48,7 @@ class _FakeTextToSpeechAction(TextToSpeechTaskAction):
     """
 
     def __init__(self, config: QwenTextToSpeechModelGenerateActionConfig):
-        super().__init__(config, device=None)
+        super().__init__(make_mock_action_owner(), config, device=None)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
 

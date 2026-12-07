@@ -24,6 +24,8 @@ from mindor.core.workflow.job.streaming import JobOutputStreamIterator
 from mindor.dsl.schema.action.impl.http_client import HttpClientActionConfig
 from mindor.dsl.schema.action.impl.http_server import HttpServerActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -67,7 +69,8 @@ async def served():
 async def _stream(client, action=None):
     context = MagicMock()
     context.render_variable = AsyncMock(side_effect=lambda value, **_: value)
-    action = action or HttpClientAction(HttpClientActionConfig(path="/events", method="POST"), client)
+    context.render_scalar = AsyncMock(side_effect=lambda value, *_a, **_k: value)
+    action = action or HttpClientAction(make_mock_action_owner(), HttpClientActionConfig(path="/events", method="POST"), client)
     return await action.run(context)
 
 
@@ -80,8 +83,8 @@ def _wrapped(stream):
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("make_action", [
-    lambda client: HttpClientAction(HttpClientActionConfig(path="/events", method="POST"), client),
-    lambda client: HttpServerAction(HttpServerActionConfig(path="/events", method="POST"), client),
+    lambda client: HttpClientAction(make_mock_action_owner(), HttpClientActionConfig(path="/events", method="POST"), client),
+    lambda client: HttpServerAction(make_mock_action_owner(), HttpServerActionConfig(path="/events", method="POST"), client),
 ], ids=["http-client", "http-server"])
 async def test_closing_the_stream_ends_the_request(served, make_action):
     client, events = served

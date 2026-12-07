@@ -12,6 +12,8 @@ from mindor.core.component.context import ComponentActionContext
 from mindor.core.component.services.text_parser import TextParserAction
 from mindor.dsl.schema.action import TextParserActionConfig
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -45,7 +47,7 @@ def mock_context():
 
 
 async def _run(config: TextParserActionConfig, context):
-    return await TextParserAction(config).run(context)
+    return await TextParserAction(make_mock_action_owner(), config).run(context)
 
 
 class TestJsonFormat:

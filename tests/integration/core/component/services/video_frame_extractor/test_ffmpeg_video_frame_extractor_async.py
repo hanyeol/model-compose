@@ -38,7 +38,7 @@ from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.dsl.schema.action import FFmpegVideoFrameExtractorActionConfig as VideoFrameExtractorActionConfig
 
-from tests.async_helpers import assert_does_not_block, collect_async
+from tests.async_helpers import assert_does_not_block, collect_async, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -147,7 +147,7 @@ class TestFFmpegVideoFrameExtractorAsync:
     @pytest.mark.anyio
     async def test_run_does_not_block_event_loop(self, sample_video):
         """Collect path: ffmpeg decodes ~90 frames — the ticker must keep firing."""
-        action = FFmpegVideoFrameExtractorAction(_make_config(sample_video))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), _make_config(sample_video))
         ctx = _make_context()
 
         result = await assert_does_not_block(
@@ -187,7 +187,7 @@ class TestFFmpegVideoFrameExtractorAsync:
     @pytest.mark.anyio
     async def test_streaming_path_does_not_block(self, sample_video):
         """Streaming path yields frames incrementally — should also keep the loop free."""
-        action = FFmpegVideoFrameExtractorAction(_make_config(sample_video, streaming=True))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), _make_config(sample_video, streaming=True))
         ctx = _make_context()
 
         async def _consume():
@@ -208,7 +208,7 @@ class TestFFmpegVideoFrameExtractorAsync:
     @pytest.mark.anyio
     async def test_batch_input_processes_each(self, sample_videos):
         """List input returns List[List[frame]]."""
-        action = FFmpegVideoFrameExtractorAction(_make_config(sample_videos))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), _make_config(sample_videos))
         ctx = _make_context(resolved_video=[_media_source(p) for p in sample_videos])
 
         result = await assert_does_not_block(
@@ -246,7 +246,7 @@ class TestFFmpegVideoFrameExtractorAsync:
 
         token = CancellationToken()
         ctx = _make_context(cancellation_token=token)
-        action = FFmpegVideoFrameExtractorAction(_make_config(long_source))
+        action = FFmpegVideoFrameExtractorAction(make_mock_action_owner(), _make_config(long_source))
 
         run_task = asyncio.create_task(action.run(ctx))
         await asyncio.sleep(0.3)

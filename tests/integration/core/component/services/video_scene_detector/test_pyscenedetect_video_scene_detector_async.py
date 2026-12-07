@@ -27,7 +27,7 @@ from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.media import MediaSource, create_media_source
 from mindor.dsl.schema.action import VideoSceneDetectorActionConfig
 
-from tests.async_helpers import assert_does_not_block
+from tests.async_helpers import assert_does_not_block, make_mock_action_owner
 
 
 # Guard: require both scenedetect (Python) and ffmpeg (fixture generation).
@@ -134,7 +134,7 @@ class TestPySceneDetectorAsync:
     @pytest.mark.anyio
     async def test_run_does_not_block_event_loop(self, sample_video):
         """PySceneDetect is CPU-bound sync work — must be offloaded to executor."""
-        action = PySceneVideoSceneDetectorAction(_make_config())
+        action = PySceneVideoSceneDetectorAction(make_mock_action_owner(), _make_config())
         ctx = _make_context(sample_video)
 
         result = await assert_does_not_block(
@@ -153,7 +153,7 @@ class TestPySceneDetectorAsync:
         )
 
         service = PySceneVideoSceneDetectorDriver.__new__(PySceneVideoSceneDetectorDriver)
-        owner = MagicMock()
+        owner = make_mock_action_owner()
 
         owner.id = "vsd"
 
@@ -168,7 +168,7 @@ class TestPySceneDetectorAsync:
     @pytest.mark.anyio
     async def test_batch_input_processes_each(self, sample_video):
         """List input returns List[List[Scene]]."""
-        action = PySceneVideoSceneDetectorAction(_make_config())
+        action = PySceneVideoSceneDetectorAction(make_mock_action_owner(), _make_config())
         ctx = _make_context([sample_video, sample_video])
 
         result = await assert_does_not_block(

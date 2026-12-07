@@ -15,6 +15,8 @@ from mindor.core.component.services.vector_store.drivers.qdrant import (
     QdrantFilterSpecBuilder,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def test_qdrant_driver_registration():
     """Verify QdrantVectorStoreDriver is registered in VectorStoreDriverRegistry."""
@@ -111,7 +113,7 @@ def test_qdrant_action_insert_mocked():
         mock_client.upsert.return_value = mock_upsert_res
 
         config = MagicMock()
-        action = QdrantVectorStoreAction(config=config, client=mock_client)
+        action = QdrantVectorStoreAction(make_mock_action_owner(), config=config, client=mock_client)
 
         params = {"id_field": "id", "vector_field": "vector"}
         vectors = [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
@@ -139,7 +141,7 @@ def test_qdrant_action_search_mocked():
         mock_client.query_points.return_value = mock_resp
 
         config = MagicMock()
-        action = QdrantVectorStoreAction(config=config, client=mock_client)
+        action = QdrantVectorStoreAction(make_mock_action_owner(), config=config, client=mock_client)
 
         params = {"top_k": 5, "filter": None, "output_fields": None}
         queries = [[0.1, 0.2, 0.3]]
@@ -163,7 +165,7 @@ def test_qdrant_action_delete_mocked():
         mock_client.delete.return_value = mock_del_res
 
         config = MagicMock()
-        action = QdrantVectorStoreAction(config=config, client=mock_client)
+        action = QdrantVectorStoreAction(make_mock_action_owner(), config=config, client=mock_client)
 
         result = await action._delete("test_coll", vector_ids=["p1", "p2"], params={"id_field": None, "filter": None}, cancellation_token=None)
 

@@ -16,6 +16,8 @@ from mindor.dsl.schema.action.impl.image_processor.impl.native import (
     NativeImageProcessorMergeActionConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -78,7 +80,7 @@ class TestConcatHorizontal:
             image="${input.images}",
             mode="horizontal",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (30, 10)
@@ -96,7 +98,7 @@ class TestConcatHorizontal:
             spacing=5,
             background="#ffffffff",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (25, 10)
@@ -113,7 +115,7 @@ class TestConcatHorizontal:
             mode="horizontal",
             background="#00000000",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (20, 20)
@@ -134,7 +136,7 @@ class TestConcatVertical:
             image="${input.images}",
             mode="vertical",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (10, 30)
@@ -152,7 +154,7 @@ class TestConcatVertical:
             spacing=4,
             background="#ffffffff",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (10, 24)
@@ -170,7 +172,7 @@ class TestConcatGrid:
             image="${input.images}",
             mode="grid",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (20, 20)
@@ -186,7 +188,7 @@ class TestConcatGrid:
             spacing=2,
             background="#ffffffff",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (3 * 10 + 2 * 2, 2 * 10 + 1 * 2)
@@ -200,7 +202,7 @@ class TestConcatGrid:
             mode="grid",
             rows=2,
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         # 5 images, 2 rows → 3 columns
@@ -218,7 +220,7 @@ class TestMerge:
             method=NativeImageProcessorActionMethod.MERGE,
             image="${input.images}",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (20, 20)
@@ -236,7 +238,7 @@ class TestMerge:
             method=NativeImageProcessorActionMethod.MERGE,
             image="${input.images}",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context([ big, small ]))
 
         assert result.size == (30, 30)
@@ -255,7 +257,7 @@ class TestConcatEdgeCases:
             image="${input.images}",
             mode="horizontal",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (15, 15)
@@ -269,7 +271,7 @@ class TestConcatEdgeCases:
             image="${input.images}",
             mode="horizontal",
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
 
         with pytest.raises(ValueError):
             await _run_action(action, _make_context([]))
@@ -283,7 +285,7 @@ class TestConcatEdgeCases:
             mode="horizontal",
             background=[ 50, 100, 150 ],
         )
-        action = NativeImageProcessorAction(config)
+        action = NativeImageProcessorAction(make_mock_action_owner(), config)
         result = await _run_action(action, _make_context(images))
 
         assert result.size == (20, 20)

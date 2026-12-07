@@ -21,6 +21,8 @@ from typing import Any, List, Tuple
 import numpy as np
 import pytest
 
+from tests.async_helpers import make_mock_action_owner
+
 
 @pytest.fixture
 def anyio_backend():
@@ -73,6 +75,7 @@ def action():
         output = None
 
     a = PyannoteSpeakerDiarizationTaskAction.__new__(PyannoteSpeakerDiarizationTaskAction)
+    a.owner = make_mock_action_owner()
     a.config = _Cfg()
     a.device = None
     a.pipeline = _FakePyannotePipeline([])

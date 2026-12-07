@@ -29,6 +29,8 @@ from mindor.dsl.schema.action.impl.media import (
     VideoEncoderConfig,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 ffmpeg_required = pytest.mark.skipif(
     shutil.which("ffmpeg") is None, reason="ffmpeg not available on PATH"
@@ -260,7 +262,7 @@ class TestFFmpegVideoConverter:
     @pytest.mark.anyio
     async def test_mp4_to_webm_conversion(self, sample_mp4_path):
         config = make_config(sample_mp4_path, format="webm")
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -280,7 +282,7 @@ class TestFFmpegVideoConverter:
     @pytest.mark.anyio
     async def test_default_format_is_mp4(self, sample_mp4_path):
         config = make_config(sample_mp4_path)
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -297,7 +299,7 @@ class TestFFmpegVideoConverter:
     @pytest.mark.anyio
     async def test_resolution_override(self, sample_mp4_path):
         config = make_config(sample_mp4_path, format="mp4", width=160, height=120)
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -313,7 +315,7 @@ class TestFFmpegVideoConverter:
     @pytest.mark.anyio
     async def test_frame_rate_override(self, sample_mp4_path):
         config = make_config(sample_mp4_path, format="mp4", frame_rate="12")
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -334,7 +336,7 @@ class TestFFmpegVideoConverter:
             audio=AudioEncoderConfig(codec="aac"),
         )
         config = VideoConverterActionConfig(video=sample_mp4_path, encoding=encoding)
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -351,7 +353,7 @@ class TestFFmpegVideoConverter:
     async def test_string_codec_uses_format_default_audio(self, sample_mp4_path):
         """When codec is a bare string, audio codec falls back to format default."""
         config = make_config(sample_mp4_path, format="mp4", codec="libx264")
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -371,7 +373,7 @@ class TestFFmpegVideoConverter:
         bogus.write_bytes(b"definitely not a video" * 32)
 
         config = make_config(str(bogus), format="mp4")
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         with pytest.raises(RuntimeError, match="ffmpeg video conversion failed"):
@@ -380,7 +382,7 @@ class TestFFmpegVideoConverter:
     @pytest.mark.anyio
     async def test_output_template_overrides_return_value(self, sample_mp4_path):
         config = make_config(sample_mp4_path, format="mp4", output="converted")
-        action = FFmpegVideoConverterAction(config)
+        action = FFmpegVideoConverterAction(make_mock_action_owner(), config)
         ctx = make_context()
 
         result = await action.run(ctx)
@@ -401,7 +403,7 @@ class TestSingleInput:
         config = _make_config(format="mp4")
         ctx = _make_context(sample_mp4_path)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, VideoStreamResource)
         assert result.format == "mp4"
@@ -412,7 +414,7 @@ class TestSingleInput:
         config = _make_config(output="${result}", format="mp4")
         ctx = _make_context(sample_mp4_path)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, VideoStreamResource)
         await result.close()
@@ -427,7 +429,7 @@ class TestListInput:
         config = _make_config(format="mp4")
         ctx = _make_context([sample_mp4_path, sample_mp4_path])
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 2
@@ -451,7 +453,7 @@ class TestStreamInput:
         config = _make_config(format="mp4")
         ctx = _make_context(_make_iter)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -470,7 +472,7 @@ class TestStreamInput:
         config = _make_config(output="${result}", format="mp4")
         ctx = _make_context(_make_iter)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -490,7 +492,7 @@ class TestStreamInput:
         config = _make_config(output="${result}", format="mp4")
         ctx = _make_context(_make_iter)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, AsyncIterator)
         items = [item async for item in result]
@@ -512,7 +514,7 @@ class TestStreamOutputTemplate:
         config = _make_config(output="${result[]}", format="mp4")
         ctx = _make_context([sample_mp4_path, sample_mp4_path])
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert not isinstance(result, AsyncIterator)
 
@@ -521,7 +523,7 @@ class TestStreamOutputTemplate:
         config = _make_config(output="${result[]}", format="mp4")
         ctx = _make_context(sample_mp4_path)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert not isinstance(result, AsyncIterator)
 
@@ -536,7 +538,7 @@ class TestBatchSize:
         config = _make_config(batch_size=batch_size, format="mp4")
         ctx = _make_context([sample_mp4_path] * 3)
 
-        result = await FFmpegVideoConverterAction(config).run(ctx)
+        result = await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)
 
         assert isinstance(result, list)
         assert len(result) == 3
@@ -558,4 +560,4 @@ class TestErrorPropagation:
         ctx = _make_context([sample_mp4_path, str(bogus)])
 
         with pytest.raises(RuntimeError, match="ffmpeg video conversion failed"):
-            await FFmpegVideoConverterAction(config).run(ctx)
+            await FFmpegVideoConverterAction(make_mock_action_owner(), config).run(ctx)

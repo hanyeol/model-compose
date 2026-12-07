@@ -16,6 +16,8 @@ from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics
     YoloPoseTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 FRAME_RATE = 2.0
 FRAME_PERIOD = 1.0 / FRAME_RATE
 
@@ -62,6 +64,7 @@ def _run(frames: List[List[Dict[str, Any]]], params: Dict[str, Any], frame_rate:
     which nobody was detected, which still advances the clock.
     """
     action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     track_segments: Dict[int, Dict[str, Any]] = {}
     frame_period = 1.0 / frame_rate
 
@@ -159,6 +162,7 @@ class TestFloatingPointRobustness:
         # rate=5, offset=3600: pathological pair where (offset + n/rate) - prev
         # exceeds 1/rate by ~2.7e-13 on some n.
         action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         params = _default_params(merge_gap=0.0)
         segments = _segments(self._run_at(action, frame_rate=5.0, offset=3600.0, num_frames=10, params=params))
         assert len(segments) == 1
@@ -166,6 +170,7 @@ class TestFloatingPointRobustness:
     def test_ulp_jitter_at_odd_rate_does_not_split(self):
         # rate=7.5, offset=12.5: another combo where derivation paths diverge.
         action = YoloPoseTrackingTaskAction.__new__(YoloPoseTrackingTaskAction)
+        action.owner = make_mock_action_owner()
         params = _default_params(merge_gap=0.0)
         segments = _segments(self._run_at(action, frame_rate=7.5, offset=12.5, num_frames=10, params=params))
         assert len(segments) == 1

@@ -35,7 +35,7 @@ from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.core.foundation.streaming.media import MediaSource, create_media_source
 from mindor.dsl.schema.action import VideoSceneDetectorActionConfig
 
-from tests.async_helpers import assert_does_not_block, collect_async
+from tests.async_helpers import assert_does_not_block, collect_async, make_mock_action_owner
 
 
 ffmpeg_required = pytest.mark.skipif(
@@ -133,7 +133,7 @@ class TestFFmpegVideoSceneDetectorAsync:
     @pytest.mark.anyio
     async def test_run_does_not_block_event_loop(self, sample_video):
         """ffmpeg scene detection + ffprobe metadata calls — the loop must stay responsive."""
-        action = FFmpegVideoSceneDetectorAction(_make_config())
+        action = FFmpegVideoSceneDetectorAction(make_mock_action_owner(), _make_config())
         ctx = _make_context(sample_video)
 
         result = await assert_does_not_block(
@@ -172,7 +172,7 @@ class TestFFmpegVideoSceneDetectorAsync:
 
         Single-input + streaming=True returns a StreamChunkIterator directly.
         """
-        action = FFmpegVideoSceneDetectorAction(_make_config(streaming=True))
+        action = FFmpegVideoSceneDetectorAction(make_mock_action_owner(), _make_config(streaming=True))
         ctx = _make_context(sample_video)
 
         async def _consume():
@@ -194,7 +194,7 @@ class TestFFmpegVideoSceneDetectorAsync:
     @pytest.mark.anyio
     async def test_batch_input_processes_each(self, sample_video):
         """List input returns List[List[Scene]]."""
-        action = FFmpegVideoSceneDetectorAction(_make_config())
+        action = FFmpegVideoSceneDetectorAction(make_mock_action_owner(), _make_config())
         ctx = _make_context([sample_video, sample_video])
 
         result = await assert_does_not_block(

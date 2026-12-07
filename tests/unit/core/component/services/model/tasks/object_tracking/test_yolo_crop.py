@@ -20,6 +20,8 @@ from mindor.core.component.services.model.tasks.object_tracking.custom.ultralyti
     YoloObjectTrackingTaskAction,
 )
 
+from tests.async_helpers import make_mock_action_owner
+
 
 def _frame(height: int = 200, width: int = 300) -> PILImage.Image:
     pixels = np.arange(height * width * 3, dtype=np.uint8).reshape(height, width, 3)
@@ -54,6 +56,7 @@ def test_crop_via_subregion_matches_full_frame(padding: float) -> None:
     }
 
     action = YoloObjectTrackingTaskAction.__new__(YoloObjectTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     from_full = action._crop_object_image(object_full, padding)
     from_sub = action._crop_object_image(object_sub, padding)
 
@@ -79,6 +82,7 @@ def test_crop_at_frame_edge_clips_same_from_subregion() -> None:
     }
 
     action = YoloObjectTrackingTaskAction.__new__(YoloObjectTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     from_full = action._crop_object_image(object_full, 0.2)
     from_sub = action._crop_object_image(object_sub, 0.2)
 
@@ -124,6 +128,7 @@ def test_crop_tracks_smoothed_bbox_under_motion(padding: float, smoothing: float
     }
 
     action = YoloObjectTrackingTaskAction.__new__(YoloObjectTrackingTaskAction)
+    action.owner = make_mock_action_owner()
     from_full = action._crop_object_image(object_full, padding)
     from_sub = action._crop_object_image(object_sub, padding)
 

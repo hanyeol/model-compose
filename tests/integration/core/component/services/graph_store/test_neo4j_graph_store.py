@@ -21,6 +21,7 @@ from mindor.core.component.services.graph_store.drivers.neo4j import (
     Neo4jQueryBuilder,
 )
 from mindor.core.component.context import ComponentActionContext
+from tests.async_helpers import make_mock_action_owner
 
 
 @pytest.fixture
@@ -98,7 +99,7 @@ class TestInsertAndQuery:
             "method": "insert",
             "nodes": {"label": "Person", "properties": {"name": "Alice", "age": 30}},
         })
-        action = Neo4jGraphStoreAction(config)
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config)
         result = await action.run(ctx, driver, None)
 
         assert result["created_nodes"] == 1
@@ -124,7 +125,7 @@ class TestInsertAndQuery:
                 {"label": "Person", "properties": {"name": "Charlie"}},
             ],
         })
-        action = Neo4jGraphStoreAction(config)
+        action = Neo4jGraphStoreAction(make_mock_action_owner(), config)
         result = await action.run(ctx, driver, None)
 
         assert result["created_nodes"] == 3
@@ -147,7 +148,7 @@ class TestInsertAndQuery:
                 {"label": "Person", "properties": {"name": "Bob", "age": 25}},
             ],
         })
-        await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
 
         # Query with params
         query_config = ActionAdapter.validate_python({
@@ -155,7 +156,7 @@ class TestInsertAndQuery:
             "query": "MATCH (p:Person {name: $name}) RETURN p.name AS name, p.age AS age",
             "params": {"name": "Alice"},
         })
-        result = await Neo4jGraphStoreAction(query_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), query_config).run(ctx, driver, None)
 
         assert len(result) == 1
         assert result[0]["name"] == "Alice"
@@ -176,7 +177,7 @@ class TestRelationships:
                 {"label": "Person", "properties": {"name": "Bob"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id = insert_result["ids"]
 
         # Create relationship
@@ -189,7 +190,7 @@ class TestRelationships:
                 "properties": {"since": 2020},
             },
         })
-        rel_result = await Neo4jGraphStoreAction(rel_config).run(ctx, driver, None)
+        rel_result = await Neo4jGraphStoreAction(make_mock_action_owner(), rel_config).run(ctx, driver, None)
 
         assert rel_result["created_relationships"] == 1
         assert len(rel_result["ids"]) == 1
@@ -218,7 +219,7 @@ class TestUpdate:
             "method": "insert",
             "nodes": {"label": "Person", "properties": {"name": "Alice", "age": 30}},
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         node_id = insert_result["ids"][0]
 
         # Update
@@ -227,7 +228,7 @@ class TestUpdate:
             "node_id": node_id,
             "properties": {"age": 31, "city": "Seoul"},
         })
-        update_result = await Neo4jGraphStoreAction(update_config).run(ctx, driver, None)
+        update_result = await Neo4jGraphStoreAction(make_mock_action_owner(), update_config).run(ctx, driver, None)
         assert update_result["affected_rows"] == 1
 
         # Verify
@@ -244,7 +245,7 @@ class TestUpdate:
             "method": "insert",
             "nodes": {"label": "Person", "properties": {"name": "Alice"}},
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         node_id = insert_result["ids"][0]
 
         update_config = ActionAdapter.validate_python({
@@ -252,7 +253,7 @@ class TestUpdate:
             "node_id": node_id,
             "labels": ["Employee"],
         })
-        await Neo4jGraphStoreAction(update_config).run(ctx, driver, None)
+        await Neo4jGraphStoreAction(make_mock_action_owner(), update_config).run(ctx, driver, None)
 
         async with driver.session() as session:
             res = await session.run("MATCH (p:Person:Employee {name: 'Alice'}) RETURN p.name AS name")
@@ -274,14 +275,14 @@ class TestDelete:
                 {"label": "Person", "properties": {"name": "Bob"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id = insert_result["ids"]
 
         rel_config = ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })
-        await Neo4jGraphStoreAction(rel_config).run(ctx, driver, None)
+        await Neo4jGraphStoreAction(make_mock_action_owner(), rel_config).run(ctx, driver, None)
 
         # Delete with detach
         delete_config = ActionAdapter.validate_python({
@@ -289,7 +290,7 @@ class TestDelete:
             "node_id": alice_id,
             "detach": True,
         })
-        delete_result = await Neo4jGraphStoreAction(delete_config).run(ctx, driver, None)
+        delete_result = await Neo4jGraphStoreAction(make_mock_action_owner(), delete_config).run(ctx, driver, None)
         assert delete_result["affected_rows"] == 1
 
         # Verify Alice deleted, Bob remains
@@ -309,14 +310,14 @@ class TestDelete:
                 {"label": "Person", "properties": {"name": "Bob"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id = insert_result["ids"]
 
         rel_config = ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })
-        rel_result = await Neo4jGraphStoreAction(rel_config).run(ctx, driver, None)
+        rel_result = await Neo4jGraphStoreAction(make_mock_action_owner(), rel_config).run(ctx, driver, None)
         rel_id = rel_result["ids"][0]
 
         # Delete relationship only
@@ -324,7 +325,7 @@ class TestDelete:
             "method": "delete",
             "relationship_id": rel_id,
         })
-        delete_result = await Neo4jGraphStoreAction(delete_config).run(ctx, driver, None)
+        delete_result = await Neo4jGraphStoreAction(make_mock_action_owner(), delete_config).run(ctx, driver, None)
         assert delete_result["affected_rows"] == 1
 
         # Both nodes should still exist
@@ -354,17 +355,17 @@ class TestTraverse:
                 {"label": "Person", "properties": {"name": "Charlie"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id, charlie_id = insert_result["ids"]
 
         # Alice -> Bob
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })).run(ctx, driver, None)
 
         # Bob -> Charlie
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": bob_id, "to": charlie_id},
         })).run(ctx, driver, None)
@@ -377,7 +378,7 @@ class TestTraverse:
             "max_depth": 2,
             "relationship_types": ["KNOWS"],
         })
-        result = await Neo4jGraphStoreAction(traverse_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), traverse_config).run(ctx, driver, None)
 
         names = {r["node"]["name"] for r in result}
         assert "Bob" in names
@@ -396,15 +397,15 @@ class TestTraverse:
                 {"label": "Person", "properties": {"name": "Charlie"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id, charlie_id = insert_result["ids"]
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })).run(ctx, driver, None)
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": bob_id, "to": charlie_id},
         })).run(ctx, driver, None)
@@ -417,7 +418,7 @@ class TestTraverse:
             "max_depth": 1,
             "relationship_types": ["KNOWS"],
         })
-        result = await Neo4jGraphStoreAction(traverse_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), traverse_config).run(ctx, driver, None)
 
         names = {r["node"]["name"] for r in result}
         assert names == {"Bob"}
@@ -434,15 +435,15 @@ class TestTraverse:
                 {"label": "Person", "properties": {"name": "Charlie"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id, charlie_id = insert_result["ids"]
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })).run(ctx, driver, None)
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": charlie_id, "to": bob_id},
         })).run(ctx, driver, None)
@@ -454,7 +455,7 @@ class TestTraverse:
             "direction": "both",
             "max_depth": 1,
         })
-        result = await Neo4jGraphStoreAction(traverse_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), traverse_config).run(ctx, driver, None)
 
         names = {r["node"]["name"] for r in result}
         assert "Alice" in names
@@ -472,15 +473,15 @@ class TestTraverse:
                 {"label": "Person", "properties": {"name": "Charlie"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id, charlie_id = insert_result["ids"]
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })).run(ctx, driver, None)
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": charlie_id, "to": bob_id},
         })).run(ctx, driver, None)
@@ -492,7 +493,7 @@ class TestTraverse:
             "direction": "in",
             "max_depth": 1,
         })
-        result = await Neo4jGraphStoreAction(traverse_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), traverse_config).run(ctx, driver, None)
 
         names = {r["node"]["name"] for r in result}
         assert names == {"Alice", "Charlie"}
@@ -509,16 +510,16 @@ class TestTraverse:
                 {"label": "Company", "properties": {"name": "Acme"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id, acme_id = insert_result["ids"]
 
         # Alice -> Bob (KNOWS), Alice -> Acme (WORKS_AT)
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "KNOWS", "from": alice_id, "to": bob_id},
         })).run(ctx, driver, None)
 
-        await Neo4jGraphStoreAction(ActionAdapter.validate_python({
+        await Neo4jGraphStoreAction(make_mock_action_owner(), ActionAdapter.validate_python({
             "method": "insert",
             "relationships": {"type": "WORKS_AT", "from": alice_id, "to": acme_id},
         })).run(ctx, driver, None)
@@ -531,7 +532,7 @@ class TestTraverse:
             "max_depth": 1,
             "node_labels": ["Company"],
         })
-        result = await Neo4jGraphStoreAction(traverse_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), traverse_config).run(ctx, driver, None)
 
         assert len(result) == 1
         assert result[0]["node"]["name"] == "Acme"
@@ -550,7 +551,7 @@ class TestUpdateRelationship:
                 {"label": "Person", "properties": {"name": "Bob"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id = insert_result["ids"]
 
         rel_config = ActionAdapter.validate_python({
@@ -562,7 +563,7 @@ class TestUpdateRelationship:
                 "properties": {"since": 2020},
             },
         })
-        rel_result = await Neo4jGraphStoreAction(rel_config).run(ctx, driver, None)
+        rel_result = await Neo4jGraphStoreAction(make_mock_action_owner(), rel_config).run(ctx, driver, None)
         rel_id = rel_result["ids"][0]
 
         # Update relationship properties
@@ -571,7 +572,7 @@ class TestUpdateRelationship:
             "relationship_id": rel_id,
             "properties": {"since": 2021, "strength": "strong"},
         })
-        update_result = await Neo4jGraphStoreAction(update_config).run(ctx, driver, None)
+        update_result = await Neo4jGraphStoreAction(make_mock_action_owner(), update_config).run(ctx, driver, None)
         assert update_result["affected_rows"] == 1
 
         # Verify
@@ -597,7 +598,7 @@ class TestInsertRelationshipWithoutProperties:
                 {"label": "Person", "properties": {"name": "Bob"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id = insert_result["ids"]
 
         # Relationship without properties
@@ -609,7 +610,7 @@ class TestInsertRelationshipWithoutProperties:
                 "to": bob_id,
             },
         })
-        rel_result = await Neo4jGraphStoreAction(rel_config).run(ctx, driver, None)
+        rel_result = await Neo4jGraphStoreAction(make_mock_action_owner(), rel_config).run(ctx, driver, None)
 
         assert rel_result["created_relationships"] == 1
 
@@ -629,14 +630,14 @@ class TestQueryWithOutput:
             "method": "insert",
             "nodes": {"label": "Person", "properties": {"name": "Alice", "age": 30}},
         })
-        await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
 
         query_config = ActionAdapter.validate_python({
             "method": "query",
             "query": "MATCH (p:Person) RETURN p.name AS name",
             "output": "${result}",
         })
-        await Neo4jGraphStoreAction(query_config).run(ctx, driver, None)
+        await Neo4jGraphStoreAction(make_mock_action_owner(), query_config).run(ctx, driver, None)
 
         # Verify render_variable was called with the output template
         ctx.render_variable.assert_any_call("${result}", ignore_files=True)
@@ -656,7 +657,7 @@ class TestDeleteMultiple:
                 {"label": "Person", "properties": {"name": "Charlie"}},
             ],
         })
-        insert_result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        insert_result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         alice_id, bob_id, _ = insert_result["ids"]
 
         # Delete two nodes at once
@@ -665,7 +666,7 @@ class TestDeleteMultiple:
             "node_id": [alice_id, bob_id],
             "detach": True,
         })
-        delete_result = await Neo4jGraphStoreAction(delete_config).run(ctx, driver, None)
+        delete_result = await Neo4jGraphStoreAction(make_mock_action_owner(), delete_config).run(ctx, driver, None)
         assert delete_result["affected_rows"] == 2
 
         async with driver.session() as session:
@@ -685,13 +686,13 @@ class TestQueryNoParams:
             "method": "insert",
             "nodes": {"label": "Person", "properties": {"name": "Alice"}},
         })
-        await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
 
         query_config = ActionAdapter.validate_python({
             "method": "query",
             "query": "MATCH (p:Person) RETURN p.name AS name",
         })
-        result = await Neo4jGraphStoreAction(query_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), query_config).run(ctx, driver, None)
 
         assert len(result) == 1
         assert result[0]["name"] == "Alice"
@@ -708,7 +709,7 @@ class TestQueryWithDatabase:
             "nodes": {"label": "Person", "properties": {"name": "Alice"}},
             "database": "neo4j",
         })
-        result = await Neo4jGraphStoreAction(insert_config).run(ctx, driver, None)
+        result = await Neo4jGraphStoreAction(make_mock_action_owner(), insert_config).run(ctx, driver, None)
         assert result["created_nodes"] == 1
 
 

@@ -88,22 +88,29 @@ class SshShellAction(ShellAction):
             timeout=params["timeout"],
         )
 
-        # Watch the cancellation token and close the stream when it fires; the
-        # closed stream makes ssh_client's finally-block take the "early exit"
-        # path and close the remote channel, which unblocks recv_exit_status()
-        # and lets the remote process exit.
+        # Watch the cancellation token and interrupt our own readline wait when
+        # it fires; cancelling the pending await makes the `async for` exit and
+        # `stream.aclose()` runs in the enclosing finally, which closes the
+        # remote channel and unblocks recv_exit_status(). We can't call
+        # stream.aclose() directly from the watcher — the generator is running
+        # inside `async for` and self-close is forbidden there.
         if cancellation_token is not None:
-            async def _close_on_cancel():
-                await asyncio.to_thread(cancellation_token.wait)
-                await stream.aclose()
+            consumer_task = asyncio.current_task()
 
-            cancel_watcher = asyncio.create_task(_close_on_cancel())
+            async def _cancel_consumer_on_signal():
+                await asyncio.to_thread(cancellation_token.wait)
+                consumer_task.cancel()
+
+            cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())
         else:
             cancel_watcher = None
 
         try:
             async for line in stream:
                 yield line
+        except asyncio.CancelledError:
+            if cancellation_token is None or not cancellation_token.is_cancelled():
+                raise
         finally:
             if cancel_watcher is not None and not cancel_watcher.done():
                 cancel_watcher.cancel()
@@ -112,6 +119,8 @@ class SshShellAction(ShellAction):
                     await cancel_watcher
                 except (asyncio.CancelledError, Exception):
                     pass
+
+            await stream.aclose()
 
 @register_shell_driver(ShellDriverType.SSH)
 class SshShellDriver(ShellDriver):

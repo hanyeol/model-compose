@@ -233,7 +233,7 @@ component:
     output: ${response[].choices[0].delta.content}
 ```
 
-Real-time TTS, video-to-frames, and live chat examples live under [data-streaming/](examples/data-streaming/) and [showcase/](examples/showcase/).
+Real-time TTS, video-to-frames, and live chat examples live under [data-streaming/](examples/data-streaming/) and [showcases/](examples/showcases/).
 
 ### 🌐 MCP Servers
 
@@ -327,7 +327,7 @@ Browse examples by category:
 | Category | What's inside |
 |---|---|
 | [`agents/`](examples/agents/) | Code reviewer, RAG assistant, Web researcher, Web page analyzer, ... |
-| [`showcase/`](examples/showcase/) | End-to-end pipelines: disk analysis, face-based scene search, real-time TTS |
+| [`showcases/`](examples/showcases/) | End-to-end pipelines: disk analysis, face-based scene search, real-time TTS |
 | [`model-providers/`](examples/model-providers/) | OpenAI, Anthropic, xAI, Google, ElevenLabs, vLLM |
 | [`model-tasks/`](examples/model-tasks/) | Local chat, embedding, TTS, VLM, face embedding, ... |
 | [`media-processing/`](examples/media-processing/) | Audio/video/image processing: extraction, conversion, scene detection |

@@ -17,6 +17,7 @@ from mindor.core.logger import logging
 from ..base import ShellDriver, ShellDriverType, register_shell_driver
 from ..base import ComponentActionContext
 from .common import ShellAction
+import asyncio
 
 class SshShellAction(ShellAction):
     config: SshShellActionConfig
@@ -79,14 +80,38 @@ class SshShellAction(ShellAction):
 
         logging.debug("[shell] Streaming remote command: %s (cwd: %s)", " ".join(command), params["working_dir"])
 
-        async for line in self.client.stream_command(
+        stream = self.client.stream_command(
             command,
             stdin=stdin,
             working_dir=params["working_dir"] or None,
             env=params["env"],
             timeout=params["timeout"],
-        ):
-            yield line
+        )
+
+        # Watch the cancellation token and close the stream when it fires; the
+        # closed stream makes ssh_client's finally-block take the "early exit"
+        # path and close the remote channel, which unblocks recv_exit_status()
+        # and lets the remote process exit.
+        if cancellation_token is not None:
+            async def _close_on_cancel():
+                await asyncio.to_thread(cancellation_token.wait)
+                await stream.aclose()
+
+            cancel_watcher = asyncio.create_task(_close_on_cancel())
+        else:
+            cancel_watcher = None
+
+        try:
+            async for line in stream:
+                yield line
+        finally:
+            if cancel_watcher is not None and not cancel_watcher.done():
+                cancel_watcher.cancel()
+
+                try:
+                    await cancel_watcher
+                except (asyncio.CancelledError, Exception):
+                    pass
 
 @register_shell_driver(ShellDriverType.SSH)
 class SshShellDriver(ShellDriver):

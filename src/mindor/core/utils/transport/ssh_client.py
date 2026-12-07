@@ -190,12 +190,14 @@ class SshClient:
         logging.debug(f"Streaming remote command on {self.params.host}:{self.params.port}: {remote_command}")
 
         stdin_feeder = asyncio.create_task(self._feed_remote_stdin(remote_stdin, stdin)) if stdin is not None else None
+        reached_eof = False
 
         try:
             while True:
                 line = await asyncio.wait_for(asyncio.to_thread(remote_stdout.readline), timeout=timeout)
 
                 if not line:
+                    reached_eof = True
                     break
 
                 yield line
@@ -208,9 +210,19 @@ class SshClient:
                 except (asyncio.CancelledError, Exception):
                     pass
 
+            # If the generator was closed before EOF (aclose / GeneratorExit /
+            # CancelledError), the remote command may be long-running and will
+            # never return an exit status on its own — close the channel first
+            # so recv_exit_status() can return instead of blocking forever.
+            if not reached_eof:
+                try:
+                    await asyncio.to_thread(remote_stdout.channel.close)
+                except Exception:
+                    pass
+
             exit_code = await asyncio.to_thread(remote_stdout.channel.recv_exit_status)
 
-            if exit_code != 0:
+            if reached_eof and exit_code != 0:
                 stderr = await asyncio.to_thread(remote_stderr.read)
 
                 logging.warning(

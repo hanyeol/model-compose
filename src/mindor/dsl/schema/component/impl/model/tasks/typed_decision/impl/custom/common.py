@@ -5,3 +5,4 @@ class TypedDecisionModelFamily(str, Enum):
     NIMBLE = "nimble"
     LAYA   = "laya"
     CLEF   = "clef"
+    D3     = "d3"

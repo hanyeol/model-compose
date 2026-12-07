@@ -23,4 +23,8 @@ class CustomTypedDecisionTaskDriver:
             from .clef import ClefTypedDecisionTaskDriver
             return ClefTypedDecisionTaskDriver(owner, daemon)
 
+        if config.family == TypedDecisionModelFamily.D3:
+            from .d3 import D3TypedDecisionTaskDriver
+            return D3TypedDecisionTaskDriver(owner, daemon)
+
         raise ValueError(f"Unknown family: {config.family}")

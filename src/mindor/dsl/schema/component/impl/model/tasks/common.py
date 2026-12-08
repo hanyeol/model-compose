@@ -204,13 +204,21 @@ class ModelSubmoduleConfig(BaseModel):
                     values = { **extras, "model": values }
 
             model = values.get("model")
-            if isinstance(model, str):
-                if is_url(model):
-                    values["model"] = { "provider": ModelProvider.LOCAL, "url": model }
-                elif is_local_path(model):
-                    values["model"] = { "provider": ModelProvider.LOCAL, "path": model }
-                else:
-                    values["model"] = { "provider": ModelProvider.HUGGINGFACE, "repository": model }
+            if isinstance(model, str) and is_url(model):
+                values["model"] = {
+                    "provider": ModelProvider.LOCAL,
+                    "url": model
+                }
+            elif isinstance(model, str) and is_local_path(model):
+                values["model"] = {
+                    "provider": ModelProvider.LOCAL,
+                    "path": model
+                }
+            elif isinstance(model, str):
+                values["model"] = {
+                    "provider": ModelProvider.HUGGINGFACE,
+                    "repository": model
+                }
 
             model = values.get("model")
             if isinstance(model, dict) and "provider" not in model:

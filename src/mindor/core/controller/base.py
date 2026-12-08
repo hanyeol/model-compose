@@ -963,6 +963,13 @@ class ControllerService(AsyncService):
                 future: asyncio.Future[Tuple[TaskStatus, Optional[str]]] = asyncio.get_running_loop().create_future()
 
                 async def _on_stream_terminated(event: str, error: Optional[str]) -> None:
+                    # Consumer stopped reading (HTTP disconnect) or the stream raised —
+                    # fire the task's cancellation token so drivers that hold external
+                    # resources (SSH channels, subprocesses, browser sessions, etc.)
+                    # tear them down instead of waiting for the next explicit cancel.
+                    if event == "cancelled":
+                        cancellation_token.cancel()
+
                     if not future.done():
                         future.set_result((TaskStatus(event), error))
 

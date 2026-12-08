@@ -68,25 +68,51 @@ class LocalShellAction(ShellAction):
                     return
                 yield line.decode(errors="replace")
 
-        async with stream_subprocess(
-            command,
-            stdin=stdin,
-            stdout_handler=_handle_stdout,
-            working_dir=params["working_dir"],
-            env=params["env"],
-        ) as (process, stdout_iterator, _):
-            while True:
+        # Watch the cancellation token and cancel our own task when it fires;
+        # cancelling the pending await exits the inner loop and `stream_subprocess`'s
+        # __aexit__ kills the subprocess on its way out.
+        if cancellation_token is not None:
+            consumer_task = asyncio.current_task()
+
+            async def _cancel_consumer_on_signal():
+                await asyncio.to_thread(cancellation_token.wait)
+                consumer_task.cancel()
+
+            cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())
+        else:
+            cancel_watcher = None
+
+        try:
+            async with stream_subprocess(
+                command,
+                stdin=stdin,
+                stdout_handler=_handle_stdout,
+                working_dir=params["working_dir"],
+                env=params["env"],
+            ) as (process, stdout_iterator, _):
+                while True:
+                    try:
+                        line = await asyncio.wait_for(stdout_iterator.__anext__(), timeout=params["timeout"])
+                    except StopAsyncIteration:
+                        break
+                    except asyncio.TimeoutError:
+                        raise TimeoutError(f"Command timed out: {' '.join(command)}")
+                    yield line
+
+                await process.wait()
+
+                logging.debug("[shell] Streaming command exited with code %d", process.returncode)
+        except asyncio.CancelledError:
+            if cancellation_token is None or not cancellation_token.is_cancelled():
+                raise
+        finally:
+            if cancel_watcher is not None and not cancel_watcher.done():
+                cancel_watcher.cancel()
+
                 try:
-                    line = await asyncio.wait_for(stdout_iterator.__anext__(), timeout=params["timeout"])
-                except StopAsyncIteration:
-                    break
-                except asyncio.TimeoutError:
-                    raise TimeoutError(f"Command timed out: {' '.join(command)}")
-                yield line
-
-            await process.wait()
-
-            logging.debug("[shell] Streaming command exited with code %d", process.returncode)
+                    await cancel_watcher
+                except (asyncio.CancelledError, Exception):
+                    pass
 
     def _resolve_working_directory(self, working_dir: Optional[str]) -> str:
         if working_dir:

@@ -95,12 +95,9 @@ class SshShellAction(ShellAction):
             pty=params["pty"],
         )
 
-        # Watch the cancellation token and interrupt our own readline wait when
-        # it fires; cancelling the pending await makes the `async for` exit and
-        # `stream.aclose()` runs in the enclosing finally, which closes the
-        # remote channel and unblocks recv_exit_status(). We can't call
-        # stream.aclose() directly from the watcher — the generator is running
-        # inside `async for` and self-close is forbidden there.
+        # Watch the cancellation token and cancel our own task when it fires;
+        # cancelling the pending await exits the `async for` and `stream.aclose()`
+        # runs in the enclosing finally, which closes the remote channel.
         if cancellation_token is not None:
             consumer_task = asyncio.current_task()
 

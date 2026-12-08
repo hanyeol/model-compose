@@ -317,9 +317,9 @@ class HtmlFrameRendererAction(ComponentAction):
 
         for html, props in zip(htmls, props if props is not None else [ None ] * len(htmls)):
             if streaming:
-                results.append(self._stream_frames(html, props, params))
+                results.append(self._stream_frames(html, props, params, cancellation_token))
             else:
-                results.append(await self._collect_frames(html, props, params))
+                results.append(await self._collect_frames(html, props, params, cancellation_token))
 
         return results
 
@@ -328,10 +328,11 @@ class HtmlFrameRendererAction(ComponentAction):
         html: UrlResource,
         props: Optional[Dict[str, Any]],
         params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
         frames: List[Dict[str, Any]] = []
 
-        async for frame in self._stream_frames(html, props, params):
+        async for frame in self._stream_frames(html, props, params, cancellation_token):
             frames.append(frame)
 
         return frames
@@ -341,11 +342,26 @@ class HtmlFrameRendererAction(ComponentAction):
         html: UrlResource,
         props: Optional[Dict[str, Any]],
         params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken] = None,
     ) -> AsyncIterator[Dict[str, Any]]:
         filename_format = params["filename_format"]
         worker_count    = params["worker_count"]
 
         sessions = [ await self.session_factory() for _ in range(worker_count) ]
+
+        # Watch the cancellation token and cancel our own task when it fires;
+        # cancelling the pending await exits the render loop so the enclosing
+        # finally runs and the browser sessions are closed.
+        if cancellation_token is not None:
+            consumer_task = asyncio.current_task()
+
+            async def _cancel_consumer_on_signal():
+                await asyncio.to_thread(cancellation_token.wait)
+                consumer_task.cancel()
+
+            cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())
+        else:
+            cancel_watcher = None
 
         try:
             orchestrator = HtmlFrameRenderOrchestrator(sessions, html, props, params)
@@ -361,7 +377,18 @@ class HtmlFrameRendererAction(ComponentAction):
                     frame["filename"] = format_filename(filename_format, number + 1)
 
                 yield frame
+        except asyncio.CancelledError:
+            if cancellation_token is None or not cancellation_token.is_cancelled():
+                raise
         finally:
+            if cancel_watcher is not None and not cancel_watcher.done():
+                cancel_watcher.cancel()
+
+                try:
+                    await cancel_watcher
+                except (asyncio.CancelledError, Exception):
+                    pass
+
             await asyncio.gather(
                 *(session.close() for session in sessions),
                 return_exceptions=True,

@@ -23,9 +23,9 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.gateway import find_gateway_by_port
 
 if TYPE_CHECKING:
-    from PIL import Image as PILImage
     from mindor.core.workflow.context import WorkflowContext
     from mindor.core.workflow.notifiers import ComponentEventNotifier
+    from PIL import Image as PILImage
 
 ComponentEventPayload = Dict[str, Any]
 ComponentEventCallback = Callable[[ComponentEventPayload], Awaitable[None]]

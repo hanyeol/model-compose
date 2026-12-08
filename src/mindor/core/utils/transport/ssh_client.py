@@ -179,19 +179,16 @@ class SshClient:
         timeout: Optional[float] = None,
         pty: bool = False,
         completion: Optional[asyncio.Future] = None,
+        cancel_event: Optional[asyncio.Event] = None,
     ) -> AsyncIterator[str]:
         """Yield stdout lines from a remote command as they are produced.
 
-        `timeout` acts as a per-line idle timeout, matching the local shell
-        driver's semantics. `stdin` is an optional async byte stream fed to
-        the remote process's standard input. `pty=True` allocates a
-        pseudo-terminal so the remote process receives SIGHUP when the
-        channel closes — useful for long-running commands that would survive
-        a bare channel close — at the cost of stderr being merged into
-        stdout and programs switching to tty-mode output (ANSI colors, block
-        buffering, etc.). `completion`, when provided, resolves with
-        `(exit_code, stderr_bytes)` after the remote process ends so callers
-        can inspect the exit status once the stream drains.
+        `timeout` is a per-line idle timeout. `pty=True` sends SIGHUP to the
+        remote process on channel close at the cost of merging stderr into
+        stdout and tty-mode output. `completion`, when provided, resolves with
+        `(exit_code, stderr_bytes)` once the stream drains. `cancel_event`,
+        when set, closes the channel from a watcher so readline() returns EOF
+        regardless of where the generator is suspended.
         """
         remote_command = self._build_remote_command(command, working_dir, env)
         remote_stdin, remote_stdout, remote_stderr = await asyncio.to_thread(
@@ -206,6 +203,23 @@ class SshClient:
         stdin_feeder = asyncio.create_task(self._feed_remote_stdin(remote_stdin, stdin)) if stdin is not None else None
         reached_eof = False
 
+        # Close the remote channel when `cancel_event` fires. paramiko's
+        # channel.close() is thread-safe and causes the blocking readline()
+        # to return empty, so the loop reaches EOF and the finally runs —
+        # regardless of whether the generator is suspended at yield or
+        # actively awaiting readline.
+        if cancel_event is not None:
+            async def _close_channel_on_signal():
+                await cancel_event.wait()
+                try:
+                    await asyncio.to_thread(remote_stdout.channel.close)
+                except Exception:
+                    pass
+
+            channel_closer = asyncio.create_task(_close_channel_on_signal())
+        else:
+            channel_closer = None
+
         try:
             while True:
                 line = await asyncio.wait_for(asyncio.to_thread(remote_stdout.readline), timeout=timeout)
@@ -216,6 +230,14 @@ class SshClient:
 
                 yield line
         finally:
+            if channel_closer is not None and not channel_closer.done():
+                channel_closer.cancel()
+
+                try:
+                    await channel_closer
+                except (asyncio.CancelledError, Exception):
+                    pass
+
             if stdin_feeder is not None and not stdin_feeder.done():
                 stdin_feeder.cancel()
 

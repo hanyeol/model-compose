@@ -96,6 +96,21 @@ class SshShellAction(ShellAction):
 
         logging.debug("[shell] Streaming remote command: %s (cwd: %s)", " ".join(command), params["working_dir"])
 
+        # Bridge the token (threading.Event backed) to an asyncio.Event so the
+        # transport can wait on a pure-asyncio primitive without pulling in our
+        # cancellation module.
+        if cancellation_token is not None:
+            cancel_event = asyncio.Event()
+
+            async def _watch_cancellation():
+                await wait_until_cancelled(cancellation_token)
+                cancel_event.set()
+
+            cancel_watcher = asyncio.create_task(_watch_cancellation())
+        else:
+            cancel_event = None
+            cancel_watcher = None
+
         completion: asyncio.Future = asyncio.get_running_loop().create_future()
         stream = self.client.stream_command(
             command,
@@ -105,28 +120,12 @@ class SshShellAction(ShellAction):
             timeout=params["timeout"],
             pty=params["pty"],
             completion=completion,
+            cancel_event=cancel_event,
         )
-
-        # Watch the cancellation token and cancel our own task when it fires;
-        # cancelling the pending await exits the `async for` and `stream.aclose()`
-        # runs in the enclosing finally, which closes the remote channel.
-        if cancellation_token is not None:
-            consumer_task = asyncio.current_task()
-
-            async def _cancel_consumer_on_signal():
-                await wait_until_cancelled(cancellation_token)
-                consumer_task.cancel()
-
-            cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())
-        else:
-            cancel_watcher = None
 
         try:
             async for line in stream:
                 yield line
-        except asyncio.CancelledError:
-            if cancellation_token is None or not cancellation_token.is_cancelled():
-                raise
         finally:
             if cancel_watcher is not None and not cancel_watcher.done():
                 cancel_watcher.cancel()

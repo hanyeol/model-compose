@@ -164,6 +164,7 @@ async def stream_subprocess(
     env: Optional[Dict[str, str]] = None,
     pass_fds: Tuple[int, ...] = (),
     on_started: Optional[Callable[[], Awaitable[None]]] = None,
+    cancel_event: Optional[asyncio.Event] = None,
 ) -> AsyncGenerator[Tuple[Process, AsyncIterator[Any], Optional[asyncio.Task]], None]:
     """Spawn a subprocess and expose its stdout as an async iterator while it runs.
 
@@ -176,6 +177,10 @@ async def stream_subprocess(
     that can read a `pipe:<fd>` input beyond stdin). `on_started` runs once the
     child exists — that is where the caller closes its own copies of those
     descriptors and begins writing to them.
+
+    `cancel_event`, when set, kills the child from a watcher so stdout EOFs and
+    the consumer's `async for` returns normally — avoids relying on task
+    cancellation reaching the right suspension point.
 
     On context exit (including consumer break or exception): the process is killed,
     stdin stdin_feeder is awaited, and `stderr_task` is awaited so the caller can inspect
@@ -219,6 +224,15 @@ async def stream_subprocess(
     stdin_feeder = asyncio.create_task(_feed_stdin()) if stdin is not None else None
     stderr_task = asyncio.create_task(stderr_handler(process.stderr)) if stderr_handler is not None else None
 
+    if cancel_event is not None:
+        async def _kill_on_cancel() -> None:
+            await cancel_event.wait()
+            await kill_process(process, timeout=2.0)
+
+        cancel_watcher = asyncio.create_task(_kill_on_cancel())
+    else:
+        cancel_watcher = None
+
     if stdout_handler is not None:
         stdout_iterator = stdout_handler(process.stdout)
     else:
@@ -238,6 +252,14 @@ async def stream_subprocess(
         stdout_iterator = _drain_stdout()
 
     async def _finalize(normal_exit: bool) -> None:
+        if cancel_watcher is not None and not cancel_watcher.done():
+            cancel_watcher.cancel()
+
+            try:
+                await cancel_watcher
+            except (asyncio.CancelledError, Exception):
+                pass
+
         # On a normal exit the consumer read stdout to EOF, so the child has closed
         # its stdout and is on its way out. Wait for it to reap its real returncode
         # before falling back to kill — otherwise SIGKILL overwrites a clean exit

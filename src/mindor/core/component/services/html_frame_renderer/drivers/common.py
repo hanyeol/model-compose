@@ -106,7 +106,10 @@ class HtmlFrameRenderOrchestrator:
         self._result_queue: asyncio.Queue[FrameRenderResult] = asyncio.Queue()
         self._worker_tasks: List[asyncio.Task] = []
 
-    async def render_frames(self) -> AsyncIterator[Tuple[int, ImageStreamResource, float]]:
+    async def render_frames(
+        self,
+        cancel_event: Optional[asyncio.Event] = None,
+    ) -> AsyncIterator[Tuple[int, ImageStreamResource, float]]:
         logging.debug(
             "Capturing %d frames at %s fps (%.3fs) across %d worker(s)",
             self._frame_count, self._frame_rate, self._params["duration"], len(self._sessions),
@@ -126,6 +129,24 @@ class HtmlFrameRenderOrchestrator:
             asyncio.create_task(self._run_worker(session))
             for session in self._sessions
         ]
+
+        # Watch `cancel_event` and abort the render — cancels workers and
+        # unblocks the main loop by posting an error sentinel. Workers finish
+        # cleanly on CancelledError; the sentinel ensures `_result_queue.get()`
+        # returns even when no worker got to write a result first.
+        if cancel_event is not None:
+            async def _watch_cancellation():
+                await cancel_event.wait()
+                for task in self._worker_tasks:
+                    task.cancel()
+                await self._result_queue.put(FrameRenderResult(
+                    number=-1,
+                    error=asyncio.CancelledError("render cancelled"),
+                ))
+
+            cancel_watcher = asyncio.create_task(_watch_cancellation())
+        else:
+            cancel_watcher = None
 
         try:
             # Initial burst: enqueue up to `worker_count` frame numbers so every
@@ -162,6 +183,14 @@ class HtmlFrameRenderOrchestrator:
                     yield frame.number, frame.image, frame.timestamp
                     next_to_yield += 1
         finally:
+            if cancel_watcher is not None and not cancel_watcher.done():
+                cancel_watcher.cancel()
+
+                try:
+                    await cancel_watcher
+                except (asyncio.CancelledError, Exception):
+                    pass
+
             await self._stop_workers()
 
     async def _run_worker(self, session: HtmlFrameRendererSession) -> None:
@@ -349,24 +378,25 @@ class HtmlFrameRendererAction(ComponentAction):
 
         sessions = [ await self.session_factory() for _ in range(worker_count) ]
 
-        # Watch the cancellation token and cancel our own task when it fires;
-        # cancelling the pending await exits the render loop so the enclosing
-        # finally runs and the browser sessions are closed.
+        # Bridge the token (threading.Event backed) to an asyncio.Event so the
+        # orchestrator can wait on a pure-asyncio primitive and abort its
+        # workers directly when it fires.
         if cancellation_token is not None:
-            consumer_task = asyncio.current_task()
+            cancel_event = asyncio.Event()
 
-            async def _cancel_consumer_on_signal():
+            async def _watch_cancellation():
                 await wait_until_cancelled(cancellation_token)
-                consumer_task.cancel()
+                cancel_event.set()
 
-            cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())
+            cancel_watcher = asyncio.create_task(_watch_cancellation())
         else:
+            cancel_event = None
             cancel_watcher = None
 
         try:
             orchestrator = HtmlFrameRenderOrchestrator(sessions, html, props, params)
 
-            async for number, image, timestamp in orchestrator.render_frames():
+            async for number, image, timestamp in orchestrator.render_frames(cancel_event=cancel_event):
                 frame: Dict[str, Any] = {
                     "number":    number + 1,  # 1-based
                     "image":     image,
@@ -377,9 +407,6 @@ class HtmlFrameRendererAction(ComponentAction):
                     frame["filename"] = format_filename(filename_format, number + 1)
 
                 yield frame
-        except asyncio.CancelledError:
-            if cancellation_token is None or not cancellation_token.is_cancelled():
-                raise
         finally:
             if cancel_watcher is not None and not cancel_watcher.done():
                 cancel_watcher.cancel()

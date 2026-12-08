@@ -80,18 +80,19 @@ class LocalShellAction(ShellAction):
 
                 yield line.decode(errors="replace")
 
-        # Watch the cancellation token and cancel our own task when it fires;
-        # cancelling the pending await exits the inner loop and `stream_subprocess`'s
-        # __aexit__ kills the subprocess on its way out.
+        # Bridge the token (threading.Event backed) to an asyncio.Event so
+        # `stream_subprocess` can wait on a pure-asyncio primitive and kill
+        # the child directly when it fires.
         if cancellation_token is not None:
-            consumer_task = asyncio.current_task()
+            cancel_event = asyncio.Event()
 
-            async def _cancel_consumer_on_signal():
+            async def _watch_cancellation():
                 await wait_until_cancelled(cancellation_token)
-                consumer_task.cancel()
+                cancel_event.set()
 
-            cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())
+            cancel_watcher = asyncio.create_task(_watch_cancellation())
         else:
+            cancel_event = None
             cancel_watcher = None
 
         try:
@@ -101,6 +102,7 @@ class LocalShellAction(ShellAction):
                 stdout_handler=_handle_stdout,
                 working_dir=params["working_dir"],
                 env=params["env"],
+                cancel_event=cancel_event,
             ) as (process, stdout_iterator, _):
                 while True:
                     try:
@@ -116,16 +118,14 @@ class LocalShellAction(ShellAction):
 
                 logging.debug("[shell] Streaming command exited with code %d", process.returncode)
 
-                self._evaluate_exit_code(
-                    command,
-                    process.returncode,
-                    "",
-                    params["success_when"],
-                    params["fail_when"]
-                )
-        except asyncio.CancelledError:
-            if cancellation_token is None or not cancellation_token.is_cancelled():
-                raise
+                if cancellation_token is None or not cancellation_token.is_cancelled():
+                    self._evaluate_exit_code(
+                        command,
+                        process.returncode,
+                        "",
+                        params["success_when"],
+                        params["fail_when"]
+                    )
         finally:
             if cancel_watcher is not None and not cancel_watcher.done():
                 cancel_watcher.cancel()

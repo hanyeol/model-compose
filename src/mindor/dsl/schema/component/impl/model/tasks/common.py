@@ -191,15 +191,13 @@ class ModelSubmoduleConfig(BaseModel):
     @model_validator(mode="before")
     def inflate_model(cls, values: Any):
         if isinstance(values, str):
-            if is_local_path(values):
-                return { "model": { "provider": ModelProvider.LOCAL, "path": values } }
-            return { "model": { "provider": ModelProvider.HUGGINGFACE, "repository": values } }
+            values = { "model": values }
 
         if isinstance(values, dict):
             # Flat shorthand: `{provider: ..., repository: ..., checkpoint: ...}`
             # desugars into `{model: {provider: ..., repository: ...}, checkpoint: ...}`.
             if "model" not in values:
-                model_keys = { "provider", "repository", "path", "name", "revision" }
+                model_keys = { "provider", "repository", "path", "url", "name", "revision" }
                 if any(key in values for key in model_keys):
                     extra_keys = set(cls.model_fields.keys()) - { "model" }
                     extras = { key: values.pop(key) for key in extra_keys if key in values }
@@ -207,17 +205,19 @@ class ModelSubmoduleConfig(BaseModel):
 
             model = values.get("model")
             if isinstance(model, str):
-                if is_local_path(model):
+                if is_url(model):
+                    values["model"] = { "provider": ModelProvider.LOCAL, "url": model }
+                elif is_local_path(model):
                     values["model"] = { "provider": ModelProvider.LOCAL, "path": model }
                 else:
                     values["model"] = { "provider": ModelProvider.HUGGINGFACE, "repository": model }
 
             model = values.get("model")
             if isinstance(model, dict) and "provider" not in model:
-                if "repository" in model:
-                    model["provider"] = ModelProvider.HUGGINGFACE
-                elif "name" in model:
+                if "name" in model:
                     model["provider"] = ModelProvider.NAMED
+                elif "repository" in model:
+                    model["provider"] = ModelProvider.HUGGINGFACE
                 else:
                     model["provider"] = ModelProvider.LOCAL
 

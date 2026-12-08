@@ -252,6 +252,15 @@ async def stream_subprocess(
         stdout_iterator = _drain_stdout()
 
     async def _finalize(normal_exit: bool) -> None:
+        # Kill synchronously on abnormal exit before any await: the except
+        # path may run inside an already-cancelled anyio cancel scope where
+        # every await re-raises CancelledError, so an awaited kill never runs.
+        if not normal_exit and process.returncode is None:
+            try:
+                process.kill()
+            except (ProcessLookupError, Exception):
+                pass
+
         if cancel_watcher is not None and not cancel_watcher.done():
             cancel_watcher.cancel()
 
@@ -270,18 +279,21 @@ async def stream_subprocess(
             except asyncio.TimeoutError:
                 pass
 
-        await kill_process(process, timeout=2.0)
+        try:
+            await kill_process(process, timeout=2.0)
+        except (asyncio.CancelledError, Exception):
+            pass
 
         if stdin_feeder is not None:
             try:
                 await stdin_feeder
-            except Exception:
+            except (asyncio.CancelledError, Exception):
                 pass
 
         if stderr_task is not None:
             try:
                 await stderr_task
-            except Exception:
+            except (asyncio.CancelledError, Exception):
                 pass
 
     try:

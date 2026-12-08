@@ -211,6 +211,7 @@ class SshClient:
         if cancel_event is not None:
             async def _close_channel_on_signal():
                 await cancel_event.wait()
+
                 try:
                     await asyncio.to_thread(remote_stdout.channel.close)
                 except Exception:
@@ -230,6 +231,15 @@ class SshClient:
 
                 yield line
         finally:
+            # Close synchronously before any await: this finally may run inside
+            # an already-cancelled anyio cancel scope where every await re-raises
+            # CancelledError, so an awaited close would never actually run.
+            if not reached_eof:
+                try:
+                    remote_stdout.channel.close()
+                except Exception:
+                    pass
+
             if channel_closer is not None and not channel_closer.done():
                 channel_closer.cancel()
 
@@ -246,26 +256,20 @@ class SshClient:
                 except (asyncio.CancelledError, Exception):
                     pass
 
-            # If the generator was closed before EOF (aclose / GeneratorExit /
-            # CancelledError), the remote command may be long-running and will
-            # never return an exit status on its own — close the channel first
-            # so recv_exit_status() can return instead of blocking forever.
-            if not reached_eof:
-                try:
-                    await asyncio.to_thread(remote_stdout.channel.close)
-                except Exception:
-                    pass
+            # Best-effort exit-status/stderr reporting; may be cancelled.
+            try:
+                exit_code = await asyncio.to_thread(remote_stdout.channel.recv_exit_status)
+                stderr = await asyncio.to_thread(remote_stderr.read) if reached_eof and exit_code != 0 else b""
 
-            exit_code = await asyncio.to_thread(remote_stdout.channel.recv_exit_status)
-            stderr = await asyncio.to_thread(remote_stderr.read) if reached_eof and exit_code != 0 else b""
+                if reached_eof and exit_code != 0:
+                    logging.warning(
+                        f"Remote command exited with code {exit_code}: {stderr.decode(errors='replace').strip()}"
+                    )
 
-            if reached_eof and exit_code != 0:
-                logging.warning(
-                    f"Remote command exited with code {exit_code}: {stderr.decode(errors='replace').strip()}"
-                )
-
-            if completion is not None and not completion.done():
-                completion.set_result((exit_code, stderr))
+                if completion is not None and not completion.done():
+                    completion.set_result((exit_code, stderr))
+            except (asyncio.CancelledError, Exception):
+                pass
 
     async def start_remote_port_forwarding(
         self,

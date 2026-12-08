@@ -183,6 +183,12 @@ class HtmlFrameRenderOrchestrator:
                     yield frame.number, frame.image, frame.timestamp
                     next_to_yield += 1
         finally:
+            # Cancel workers synchronously before any await: this finally may
+            # run inside an already-cancelled anyio cancel scope where every
+            # await re-raises CancelledError. The gather below is best-effort.
+            for task in self._worker_tasks:
+                task.cancel()
+
             if cancel_watcher is not None and not cancel_watcher.done():
                 cancel_watcher.cancel()
 
@@ -191,7 +197,10 @@ class HtmlFrameRenderOrchestrator:
                 except (asyncio.CancelledError, Exception):
                     pass
 
-            await self._stop_workers()
+            try:
+                await asyncio.gather(*self._worker_tasks, return_exceptions=True)
+            except (asyncio.CancelledError, Exception):
+                pass
 
     async def _run_worker(self, session: HtmlFrameRendererSession) -> None:
         """Pull frame numbers and push results. Render exceptions are wrapped
@@ -212,14 +221,6 @@ class HtmlFrameRenderOrchestrator:
                 raise
             except BaseException as e:
                 await self._result_queue.put(FrameRenderResult(number=number, error=e))
-
-    async def _stop_workers(self) -> None:
-        for task in self._worker_tasks:
-            task.cancel()
-
-        # Drain CancelledError (and any late non-cancel exceptions) so the event
-        # loop doesn't log "Task exception was never retrieved" warnings.
-        await asyncio.gather(*self._worker_tasks, return_exceptions=True)
 
 class HtmlFrameRendererAction(ComponentAction):
     config: HtmlFrameRendererActionConfig
@@ -416,7 +417,7 @@ class HtmlFrameRendererAction(ComponentAction):
                 except (asyncio.CancelledError, Exception):
                     pass
 
-            await asyncio.gather(
-                *(session.close() for session in sessions),
-                return_exceptions=True,
-            )
+            # Fire-and-forget so closes complete even if this finally runs
+            # inside an already-cancelled anyio cancel scope.
+            for session in sessions:
+                asyncio.ensure_future(session.close())

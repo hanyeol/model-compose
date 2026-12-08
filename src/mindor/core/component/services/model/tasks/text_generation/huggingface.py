@@ -231,7 +231,7 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
         else:
             raise ValueError(f"Unsupported response_format type: {response_format['type']}")
 
-        return LogitsProcessorList([xgr.contrib.hf.LogitsProcessor(grammar)])
+        return LogitsProcessorList([ xgr.contrib.hf.LogitsProcessor(grammar) ])
 
     def _build_structural_tag(self, response_format: Dict[str, Any], grammar_trigger: str) -> Dict[str, Any]:
         if response_format["type"] == ResponseFormatType.JSON_OBJECT:

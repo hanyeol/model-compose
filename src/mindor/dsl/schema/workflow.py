@@ -47,6 +47,12 @@ class WorkflowVariableConfig(BaseModel):
     type: WorkflowVariableType = Field(..., description="Type of the workflow variable.")
     is_list: bool = Field(default=False, description="Whether the variable holds a list of `type` (matches the `[]` marker in DSL).")
     subtype: Optional[str] = Field(default=None, description="Refined subtype narrowing the variable's `type`.")
+    attrs: Optional[Dict[str, str]] = Field(default=None, description="Type-specific attributes for the variable (e.g., sample_rate, channels for pcm).")
+    format: Optional[WorkflowVariableFormat] = Field(default=None, description="Encoding format applied to the variable's value (e.g., path, url, data-uri, base64).")
+    options: Optional[List[str]] = Field(default=None, description="Allowed values for the variable when `type` is `file` or `select`.")
+    required: bool = Field(default=False, description="Whether the variable must be supplied.")
+    default: Optional[Any] = Field(default=None, description="Default value used when the variable is not supplied.")
+    annotations: List[WorkflowVariableAnnotationConfig] = Field(default_factory=list, description="Custom annotations attached to the variable.")
 
     @model_validator(mode="before")
     def normalize_list_marker(cls, values: Any):
@@ -56,12 +62,6 @@ class WorkflowVariableConfig(BaseModel):
                 values["type"] = type_value[:-2]
                 values["is_list"] = True
         return values
-    attrs: Optional[Dict[str, str]] = Field(default=None, description="Type-specific attributes for the variable (e.g., sample_rate, channels for pcm).")
-    format: Optional[WorkflowVariableFormat] = Field(default=None, description="Encoding format applied to the variable's value (e.g., path, url, data-uri, base64).")
-    options: Optional[List[str]] = Field(default=None, description="Allowed values for the variable when `type` is `file` or `select`.")
-    required: bool = Field(default=False, description="Whether the variable must be supplied.")
-    default: Optional[Any] = Field(default=None, description="Default value used when the variable is not supplied.")
-    annotations: List[WorkflowVariableAnnotationConfig] = Field(default_factory=list, description="Custom annotations attached to the variable.")
 
     def get_annotation_value(self, name: str) -> Optional[str]:
         if self.annotations:

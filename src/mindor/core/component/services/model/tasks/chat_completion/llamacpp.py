@@ -106,8 +106,8 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
         from llama_cpp import llama_chat_format
 
         template  = self.chat_template or self.model.metadata.get("tokenizer.chat_template")
-        eos_token = self.model.detokenize([self.model.token_eos()]).decode("utf-8", errors="ignore")
-        bos_token = self.model.detokenize([self.model.token_bos()]).decode("utf-8", errors="ignore")
+        eos_token = self.model.detokenize([ self.model.token_eos() ]).decode("utf-8", errors="ignore")
+        bos_token = self.model.detokenize([ self.model.token_bos() ]).decode("utf-8", errors="ignore")
 
         if not template:
             raise ValueError("Chat template not found in model metadata; cannot format chat messages.")
@@ -121,6 +121,21 @@ class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
 @register_model_task_driver(ModelTaskType.CHAT_COMPLETION, ModelDriverType.LLAMACPP)
 class LlamaCppChatCompletionTaskDriver(LlamaCppTextGenerationTaskDriver):
     config: LlamaCppChatCompletionModelComponentConfig
+
+    async def _load_model(self) -> None:
+        await super()._load_model()
+
+        # llama-cpp-python's create_completion detokenizes with special=False, which drops
+        # control tokens like <tool_call> / <think> (single-token in some GGUFs, e.g. Qwen4)
+        # from the completion text. Chat's tool_call_parser / reasoning_parser rely on
+        # those markers reaching them as literal text — see issue #150. Patch detokenize
+        # on this driver's Llama instance so every internal caller sees special=True.
+        detokenize = self.model.detokenize
+
+        def detokenize_with_specials(*args, **kwargs):
+            return detokenize(*args, **{ **kwargs, "special": True })
+
+        self.model.detokenize = detokenize_with_specials
 
     async def _run(
         self,

@@ -5,7 +5,7 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import SshShellActionConfig
 from mindor.dsl.schema.transport.ssh import SshAuthType, SshConnectionConfig
 from mindor.core.foundation.variable.time import parse_time
-from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.cancellation import CancellationToken, wait_until_cancelled
 from mindor.core.utils.transport.ssh_client import (
     SshAuthParams,
     SshClient,
@@ -114,7 +114,7 @@ class SshShellAction(ShellAction):
             consumer_task = asyncio.current_task()
 
             async def _cancel_consumer_on_signal():
-                await asyncio.to_thread(cancellation_token.wait)
+                await wait_until_cancelled(cancellation_token)
                 consumer_task.cancel()
 
             cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())

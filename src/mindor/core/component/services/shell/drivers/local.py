@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import LocalShellComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import LocalShellActionConfig
-from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.cancellation import CancellationToken, wait_until_cancelled
 from mindor.core.utils.shell import run_command_foreground, run_subprocess, stream_subprocess
 from mindor.core.logger import logging
 from ..base import ShellDriver, ShellDriverType, register_shell_driver
@@ -87,7 +87,7 @@ class LocalShellAction(ShellAction):
             consumer_task = asyncio.current_task()
 
             async def _cancel_consumer_on_signal():
-                await asyncio.to_thread(cancellation_token.wait)
+                await wait_until_cancelled(cancellation_token)
                 consumer_task.cancel()
 
             cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())

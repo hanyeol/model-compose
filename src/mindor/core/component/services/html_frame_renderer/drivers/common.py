@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from mindor.dsl.schema.action import HtmlFrameRendererActionConfig
 from mindor.core.foundation.streaming.image import ImageStreamResource
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator, StreamIterator
-from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.cancellation import CancellationToken, wait_until_cancelled
 from mindor.core.foundation.media.filename import format_filename
 from mindor.core.utils.iterators import BatchSourceIterator
 from mindor.core.utils.url import UrlResource
@@ -356,7 +356,7 @@ class HtmlFrameRendererAction(ComponentAction):
             consumer_task = asyncio.current_task()
 
             async def _cancel_consumer_on_signal():
-                await asyncio.to_thread(cancellation_token.wait)
+                await wait_until_cancelled(cancellation_token)
                 consumer_task.cancel()
 
             cancel_watcher = asyncio.create_task(_cancel_consumer_on_signal())

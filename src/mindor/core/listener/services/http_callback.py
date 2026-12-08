@@ -123,6 +123,7 @@ class HttpCallbackListener(ListenerService):
                         future.set_result((await item.render_variable(callback.result)) if callback.result else item.body)
                     else:
                         future.set_exception(RuntimeError(f"Task failed for '{callback_id}'"))
+
                     self._remove_pending_future(callback_id)
 
             return Response(status_code=200)

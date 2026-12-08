@@ -40,12 +40,22 @@ class LocalShellAction(ShellAction):
             raise TimeoutError(f"Command timed out: {' '.join(command)}")
 
         exit_code = process.returncode
+        stdout = stdout.decode().strip()
+        stderr = stderr.decode().strip()
 
         logging.debug("[shell] Command exited with code %d", exit_code)
 
+        self._evaluate_exit_code(
+            command,
+            exit_code,
+            stderr,
+            params["success_when"],
+            params["fail_when"]
+        )
+
         return {
-            "stdout": stdout.decode().strip(),
-            "stderr": stderr.decode().strip(),
+            "stdout": stdout,
+            "stderr": stderr,
             "exit_code": exit_code,
         }
 
@@ -64,8 +74,10 @@ class LocalShellAction(ShellAction):
         async def _handle_stdout(stdout: asyncio.StreamReader) -> AsyncIterator[str]:
             while True:
                 line = await stdout.readline()
+
                 if not line:
                     return
+
                 yield line.decode(errors="replace")
 
         # Watch the cancellation token and cancel our own task when it fires;
@@ -97,11 +109,20 @@ class LocalShellAction(ShellAction):
                         break
                     except asyncio.TimeoutError:
                         raise TimeoutError(f"Command timed out: {' '.join(command)}")
+
                     yield line
 
                 await process.wait()
 
                 logging.debug("[shell] Streaming command exited with code %d", process.returncode)
+
+                self._evaluate_exit_code(
+                    command,
+                    process.returncode,
+                    "",
+                    params["success_when"],
+                    params["fail_when"]
+                )
         except asyncio.CancelledError:
             if cancellation_token is None or not cancellation_token.is_cancelled():
                 raise

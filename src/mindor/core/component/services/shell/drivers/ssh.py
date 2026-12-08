@@ -65,12 +65,22 @@ class SshShellAction(ShellAction):
             timeout=params["timeout"],
             pty=params["pty"],
         )
+        stdout = stdout.decode().strip()
+        stderr = stderr.decode().strip()
 
         logging.debug("[shell] Remote command exited with code %d", exit_code)
 
+        self._evaluate_exit_code(
+            command,
+            exit_code,
+            stderr,
+            params["success_when"],
+            params["fail_when"]
+        )
+
         return {
-            "stdout": stdout.decode().strip(),
-            "stderr": stderr.decode().strip(),
+            "stdout": stdout,
+            "stderr": stderr,
             "exit_code": exit_code,
         }
 
@@ -86,6 +96,7 @@ class SshShellAction(ShellAction):
 
         logging.debug("[shell] Streaming remote command: %s (cwd: %s)", " ".join(command), params["working_dir"])
 
+        completion: asyncio.Future = asyncio.get_running_loop().create_future()
         stream = self.client.stream_command(
             command,
             stdin=stdin,
@@ -93,6 +104,7 @@ class SshShellAction(ShellAction):
             env=params["env"],
             timeout=params["timeout"],
             pty=params["pty"],
+            completion=completion,
         )
 
         # Watch the cancellation token and cancel our own task when it fires;
@@ -125,6 +137,16 @@ class SshShellAction(ShellAction):
                     pass
 
             await stream.aclose()
+
+        if completion.done() and (cancellation_token is None or not cancellation_token.is_cancelled()):
+            exit_code, stderr = completion.result()
+            self._evaluate_exit_code(
+                command,
+                exit_code,
+                stderr.decode(errors="replace").strip(),
+                params["success_when"],
+                params["fail_when"]
+            )
 
     def _resolve_working_directory(self, working_dir: Optional[str]) -> str:
         # Remote paths are interpreted by the login shell; no local expansion.

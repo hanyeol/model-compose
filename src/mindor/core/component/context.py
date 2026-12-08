@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Type, TypeVar, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Awaitable, Callable, Any
+from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Awaitable, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.core.foundation.variable.renderer import VariableRenderer
 from mindor.core.foundation.variable.image import ImageValueRenderer, ImageArrayValue
@@ -13,11 +13,8 @@ from mindor.core.foundation.variable.model_3d import Model3DValueRenderer, Model
 from mindor.core.foundation.variable.media import MediaValueRenderer, MediaArrayValue
 from mindor.core.foundation.variable.file import FileValueRenderer, FileArrayValue
 from mindor.core.foundation.variable.text import TextValueRenderer, TextArrayValue
-from mindor.core.foundation.variable.size import parse_size
-from mindor.core.foundation.variable.time import TimeValueRenderer, parse_time
-from mindor.core.foundation.variable.decimal import parse_decimal
-from mindor.core.foundation.variable.color import parse_color, Color
-from mindor.core.foundation.variable.box import parse_box, Box
+from mindor.core.foundation.variable.time import TimeValueRenderer
+from mindor.core.foundation.variable.scalar import ScalarValueRenderer, ScalarT, ScalarCaster
 from mindor.core.foundation.variable.array import ArrayValueRenderer, ArrayValue
 from mindor.core.foundation.variable.vector import VectorValueRenderer, VectorValue, VectorArrayValue
 from mindor.core.foundation.streaming.media import MediaSource
@@ -29,16 +26,6 @@ if TYPE_CHECKING:
     from PIL import Image as PILImage
     from mindor.core.workflow.context import WorkflowContext
     from mindor.core.workflow.notifiers import ComponentEventNotifier
-
-ScalarT = TypeVar("ScalarT")
-
-_SCALAR_PARSERS: Dict[str, Callable[[Any], Any]] = {
-    "time":     parse_time,
-    "size":     parse_size,
-    "decimal":  parse_decimal,
-    "color":    parse_color,
-    "box":      parse_box,
-}
 
 ComponentEventPayload = Dict[str, Any]
 ComponentEventCallback = Callable[[ComponentEventPayload], Awaitable[None]]
@@ -278,27 +265,20 @@ class ComponentActionContext:
     ) -> Optional[Union[ArrayValue, List[Optional[ArrayValue]], AsyncIterator[Optional[ArrayValue]]]]:
         return await ArrayValueRenderer().render(await self.render_variable(value), item_is_list, single_as_array)
 
+    async def render_scalar(
+        self,
+        value: Any,
+        caster: ScalarCaster,
+        default: Optional[ScalarT] = None,
+    ) -> Optional[ScalarT]:
+        return await ScalarValueRenderer().render(await self.render_variable(value), caster, default)
+
     async def render_time(
         self,
         value: Any,
         default: Optional[float] = None
     ) -> Optional[Union[float, List[Optional[float]], AsyncIterator[Optional[float]]]]:
         return await TimeValueRenderer().render(await self.render_variable(value), default)
-
-    async def render_scalar(
-        self,
-        value: Any,
-        caster: Union[Callable[[Any], ScalarT], Literal[ "time", "size", "decimal", "color", "box" ]],
-        default: Optional[Union[ScalarT, float, int, Color, Box]] = None
-    ) -> Optional[Union[ScalarT, float, int, Color, Box]]:
-        value = await self.render_variable(value) if value is not None else None
-
-        if value is not None:
-            if isinstance(caster, str):
-                return _SCALAR_PARSERS[caster](value)
-            return caster(value)
-
-        return default
 
     async def resolve_source(self, key: str, index: Optional[int], scope: Optional[str]) -> Any:
         sources = self.sources.get(scope or "__global__", {})

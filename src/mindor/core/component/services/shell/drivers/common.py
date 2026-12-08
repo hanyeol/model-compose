@@ -85,16 +85,26 @@ class ShellAction(ComponentAction):
             return (await context.render_variable(self.config.output)) if not streaming and not is_direct_output else result
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        working_dir = await context.render_variable(self.config.working_dir)
-        env         = await context.render_variable({ **(self.env or {}), **(self.config.env or {}) })
-        timeout     = await context.render_scalar(self.config.timeout, "time") if self.config.timeout else None
+        working_dir  = await context.render_variable(self.config.working_dir)
+        env          = await context.render_variable({ **(self.env or {}), **(self.config.env or {}) })
+        timeout      = await context.render_scalar(self.config.timeout, "time") if self.config.timeout else None
+        success_when = await context.render_scalar(self.config.success_when, int)
+        fail_when    = await context.render_scalar(self.config.fail_when, int)
 
         working_dir = self._resolve_working_directory(working_dir)
 
+        if isinstance(success_when, int):
+            success_when = [ success_when ]
+
+        if isinstance(fail_when, int):
+            fail_when = [ fail_when ]
+
         return {
-            "working_dir": working_dir,
-            "env":         env,
-            "timeout":     timeout,
+            "working_dir":  working_dir,
+            "env":          env,
+            "timeout":      timeout,
+            "success_when": success_when,
+            "fail_when":    fail_when,
         }
 
     async def _process_batch(
@@ -142,6 +152,31 @@ class ShellAction(ComponentAction):
             return stdin
 
         raise TypeError(f"shell stdin must be bytes, str, or an async byte stream; got {type(stdin).__name__}")
+
+    def _evaluate_exit_code(
+        self,
+        command: List[str],
+        exit_code: int,
+        stderr: str,
+        success_when: Optional[List[int]],
+        fail_when: Optional[List[int]],
+    ) -> None:
+        if success_when is not None or fail_when is not None:
+            if success_when is not None and exit_code in success_when:
+                return
+
+            if fail_when is not None and exit_code not in fail_when:
+                return
+        else:
+            if exit_code == 0:
+                return
+
+        message = f"Command failed with exit code {exit_code}: {' '.join(command)}"
+
+        if stderr:
+            message = f"{message}\n{stderr}"
+
+        raise RuntimeError(message)
 
     @abstractmethod
     async def _run_command(

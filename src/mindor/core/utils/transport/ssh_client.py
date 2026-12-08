@@ -178,6 +178,7 @@ class SshClient:
         env: Optional[Dict[str, str]] = None,
         timeout: Optional[float] = None,
         pty: bool = False,
+        completion: Optional[asyncio.Future] = None,
     ) -> AsyncIterator[str]:
         """Yield stdout lines from a remote command as they are produced.
 
@@ -188,7 +189,9 @@ class SshClient:
         channel closes — useful for long-running commands that would survive
         a bare channel close — at the cost of stderr being merged into
         stdout and programs switching to tty-mode output (ANSI colors, block
-        buffering, etc.).
+        buffering, etc.). `completion`, when provided, resolves with
+        `(exit_code, stderr_bytes)` after the remote process ends so callers
+        can inspect the exit status once the stream drains.
         """
         remote_command = self._build_remote_command(command, working_dir, env)
         remote_stdin, remote_stdout, remote_stderr = await asyncio.to_thread(
@@ -232,13 +235,15 @@ class SshClient:
                     pass
 
             exit_code = await asyncio.to_thread(remote_stdout.channel.recv_exit_status)
+            stderr = await asyncio.to_thread(remote_stderr.read) if reached_eof and exit_code != 0 else b""
 
             if reached_eof and exit_code != 0:
-                stderr = await asyncio.to_thread(remote_stderr.read)
-
                 logging.warning(
                     f"Remote command exited with code {exit_code}: {stderr.decode(errors='replace').strip()}"
                 )
+
+            if completion is not None and not completion.done():
+                completion.set_result((exit_code, stderr))
 
     async def start_remote_port_forwarding(
         self,

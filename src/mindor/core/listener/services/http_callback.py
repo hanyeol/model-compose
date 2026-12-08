@@ -7,6 +7,7 @@ from mindor.dsl.schema.listener import HttpCallbackListenerConfig, HttpCallbackC
 from mindor.core.utils.transport.http_request import parse_request_body, parse_options_header
 from mindor.core.utils.uvicorn import create_uvicorn_server
 from mindor.core.foundation.variable.renderer import VariableRenderer
+from mindor.core.foundation.variable.scalar import ScalarValueRenderer, ScalarT, ScalarCaster
 from ..base import ListenerService, ListenerType, register_listener
 from threading import Lock
 import asyncio
@@ -34,8 +35,16 @@ class HttpCallbackContext:
         for item in await self._items():
             yield HttpCallbackContext(item, self.query, False, None)
 
-    async def render_variable(self, template: str) -> Any:
-        return await self.renderer.render(template)
+    async def render_variable(self, value: str) -> Any:
+        return await self.renderer.render(value)
+
+    async def render_scalar(
+        self,
+        value: Any,
+        caster: ScalarCaster,
+        default: Optional[ScalarT] = None,
+    ) -> Optional[ScalarT]:
+        return await ScalarValueRenderer().render(await self.render_variable(value), caster, default)
 
     async def _items(self) -> List[Any]:
         item = await self.renderer.render(self.item) if self.item else self.body
@@ -121,13 +130,23 @@ class HttpCallbackListener(ListenerService):
         return _handler
 
     async def _is_callback_succeeded(self, callback: HttpCallbackConfig, context: HttpCallbackContext) -> bool:
-        status = await context.render_variable(callback.status)
+        status       = await context.render_variable(callback.status)
+        success_when = await context.render_scalar(callback.success_when, str)
+        fail_when    = await context.render_scalar(callback.fail_when, str)
+
+        if isinstance(success_when, str):
+            success_when = [ success_when ]
+
+        if isinstance(fail_when, str):
+            fail_when = [ fail_when ]
 
         if status:
-            if status in (callback.success_when or []):
+            if status in (success_when or []):
                 return True
-            if status in (callback.fail_when or []):
+
+            if status in (fail_when or []):
                 return False
+
             return None
 
         return True

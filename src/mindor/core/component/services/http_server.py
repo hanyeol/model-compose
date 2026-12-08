@@ -25,14 +25,22 @@ class HttpServerCompletion(ABC):
 
 class HttpServerPollingCompletion(HttpServerCompletion):
     async def run(self, context: ComponentActionContext, client: HttpClient) -> Any:
-        path    = await context.render_variable(self.config.path)
-        method  = await context.render_variable(self.config.method)
-        params  = await context.render_variable(self.config.params)
-        body    = await self._resolve_body(context)
-        headers = await context.render_variable(self.config.headers)
+        path         = await context.render_variable(self.config.path)
+        method       = await context.render_variable(self.config.method)
+        params       = await context.render_variable(self.config.params)
+        body         = await self._resolve_body(context)
+        headers      = await context.render_variable(self.config.headers)
+        success_when = await context.render_scalar(self.config.success_when, str)
+        fail_when    = await context.render_scalar(self.config.fail_when, str)
+        interval     = await context.render_scalar(self.config.interval, "time", 5.0)
+        timeout      = await context.render_scalar(self.config.timeout, "time", 300.0)
 
-        interval = await context.render_scalar(self.config.interval, "time", 5.0)
-        timeout  = await context.render_scalar(self.config.timeout, "time", 300.0)
+        if isinstance(success_when, str):
+            success_when = [ success_when ]
+
+        if isinstance(fail_when, str):
+            fail_when = [ fail_when ]
+
         deadline = datetime.now(timezone.utc) + timedelta(seconds=timeout)
 
         await asyncio.sleep(interval)
@@ -42,15 +50,18 @@ class HttpServerPollingCompletion(HttpServerCompletion):
             context.register_source("result", response)
 
             status = await context.render_scalar(self.config.status, str)
+
             if status:
-                if status in (self.config.success_when or []):
+                if status in (success_when or []):
                     return response
-                if status in (self.config.fail_when or []):
+
+                if status in (fail_when or []):
                     raise RuntimeError(f"Polling failed: status '{status}' matched a failure condition.")
             else: # use status code
-                if is_status_code_matched(status_code, self.config.success_when or []):
+                if is_status_code_matched(status_code, success_when or []):
                     return response
-                if is_status_code_matched(status_code, self.config.fail_when or []):
+
+                if is_status_code_matched(status_code, fail_when or []):
                     raise RuntimeError(f"Polling failed: status code '{status_code}' matched a failure condition.")
 
             await asyncio.sleep(interval)
@@ -59,8 +70,10 @@ class HttpServerPollingCompletion(HttpServerCompletion):
 
     async def _resolve_body(self, context: ComponentActionContext) -> Any:
         body = await context.render_variable(self.config.body)
+
         if isinstance(body, StreamResource):
             return StreamResourcePayload(body)
+
         return body
 
 class HttpServerCallbackCompletion(HttpServerCompletion):

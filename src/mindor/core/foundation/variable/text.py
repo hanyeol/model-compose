@@ -142,6 +142,7 @@ class TextValueRenderer:
 
         if single_as_array and value is not None:
             text = await self._render_element(value, collect=True)
+
             if text is not None:
                 return TextArrayValue([ text ], is_single=True)
 
@@ -163,6 +164,7 @@ class TextValueRenderer:
         if isinstance(value, StreamChunkIterator) and value.is_fragmented:
             if collect:
                 return await load_text_from_iterator(value)
+
             return value
 
         if isinstance(value, StreamResource):

@@ -9,8 +9,7 @@ from mindor.dsl.schema.action import ActionConfig
 from mindor.dsl.schema.listener import ListenerConfig
 from mindor.dsl.schema.gateway import GatewayConfig
 from mindor.dsl.schema.workflow import WorkflowConfig
-from mindor.dsl.schema.machine import MachineConfig, SshMachineConfig, RunPodMachineConfig, VastaiMachineConfig
-from mindor.dsl.schema.runtime import RemoteTransportConfig
+from mindor.dsl.schema.machine import MachineConfig
 from mindor.dsl.schema.runtime import RuntimeType
 from mindor.core.foundation.async_service import AsyncService
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamEncodingIterator
@@ -321,17 +320,6 @@ class ComponentService(AsyncService):
 
     def _create_runtime_manager(self):
         component_config = self._resolve_runtime_remote_machine()
-        remote = getattr(component_config.runtime, "remote", None)
-        machine_config = remote.machine if remote is not None else None
-
-        if isinstance(machine_config, RunPodMachineConfig):
-            from .runtime.runpod import ComponentRunPodMachineManager
-            return ComponentRunPodMachineManager(self.id, component_config, self.global_configs, machine_config)
-
-        if isinstance(machine_config, VastaiMachineConfig):
-            from .runtime.vastai import ComponentVastaiMachineManager
-            return ComponentVastaiMachineManager(self.id, component_config, self.global_configs, machine_config)
-
         runtime_type = component_config.runtime.type
 
         if runtime_type == RuntimeType.PROCESS:

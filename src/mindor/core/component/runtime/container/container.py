@@ -42,7 +42,11 @@ class ComponentContainerSpec:
         return name or "default"
 
 class ComponentContainerRuntimeManager(ComponentRuntimeManager):
-    """Manager for container-backed component runtimes (Docker / Apple)."""
+    """Manager for container-backed component runtimes (Docker / Apple).
+
+    Container runtimes reject ``remote:`` at the DSL level, so no machine
+    backend is ever attached here — the lifecycle hooks go through the
+    container backend unconditionally."""
     def __init__(
         self,
         component_id: str,

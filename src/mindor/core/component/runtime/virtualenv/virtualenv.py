@@ -3,8 +3,10 @@ from __future__ import annotations
 from typing import Any, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.runtime import VirtualEnvRuntimeConfig
+from mindor.dsl.schema.machine import MachineConfig, RunPodMachineConfig, VastaiMachineConfig
 from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeManager, ComponentRuntimeProxy
+from mindor.core.component.runtime.machine import CommonMachineBackend
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.virtualenv import LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime
 from mindor.core.utils.channels.subprocess_pipe import SubprocessPipeChannel
@@ -17,14 +19,12 @@ _LOCAL_WORKER_MODULE  = "mindor.core.component.runtime.virtualenv.local"
 _REMOTE_WORKER_MODULE = "mindor.core.component.runtime.virtualenv.remote"
 
 class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
-    """Manager: provisions and runs a venv-isolated worker.
+    """Manager for the virtualenv runtime (isolation axis).
 
-    Dispatches between two transports based on ``config.remote``:
-    - ``None`` → ``LocalVirtualEnvRuntime`` (local venv + inherited pipe fds).
-    - set     → ``RemoteVirtualEnvRuntime`` over SSH, running
-                 ``python -m mindor.core.component.runtime.virtualenv.remote``
-                 on the remote host.
-    """
+    Dispatches between local / SSH paths on its own and delegates to the
+    inherited ``_machine_backend`` when the configured machine is cloud-
+    managed (RunPod / Vastai) — the pod/instance stands in for the venv
+    so no venv provisioning happens on those paths."""
     def __init__(
         self,
         component_id: str,
@@ -39,8 +39,26 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         self._venv_label    = resolve_venv_label(component_config)
 
         self._runtime: Optional[Union[LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime]] = None
+        self._machine_backend: Optional[CommonMachineBackend] = None
+
+        if self._runtime_config.remote is not None:
+            self._machine_backend = self._create_machine_backend(self._runtime_config.remote.machine)
+
+    def _create_machine_backend(self, machine: MachineConfig) -> Optional[CommonMachineBackend]:
+        if isinstance(machine, RunPodMachineConfig):
+            from ..machine.runpod import RunPodMachineBackend
+            return RunPodMachineBackend(self.worker_id, self.component_config, self.global_configs, machine)
+
+        if isinstance(machine, VastaiMachineConfig):
+            from ..machine.vastai import VastaiMachineBackend
+            return VastaiMachineBackend(self.worker_id, self.component_config, self.global_configs, machine)
+
+        return None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
+        if self._machine_backend is not None:
+            return self._machine_backend._get_setup_requirements()
+
         if self._runtime_config.remote is not None:
             return [ "paramiko" ]
 
@@ -50,6 +68,10 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         # The venv itself + `mindor` + user requirements are the slow,
         # cacheable half of this runtime. Materialize them at setup() so a
         # later start() only has to spawn the worker.
+        if self._machine_backend is not None:
+            await self._machine_backend.setup()
+            return
+
         if self._runtime_config.remote is not None:
             await self._setup_remote()
             return
@@ -57,17 +79,28 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         await self._setup_local()
 
     async def _teardown(self) -> None:
+        if self._machine_backend is not None:
+            await self._machine_backend.teardown()
+            return
+
         # The venv is a reusable asset — leave it for the next setup. Only
         # drop our in-memory handle so a fresh setup() rebuilds the view.
         self._runtime = None
 
     async def _launch(self) -> Any:
+        if self._machine_backend is not None:
+            return await self._machine_backend.launch()
+
         if isinstance(self._runtime, RemoteVirtualEnvRuntime):
             return await self._launch_remote()
 
         return await self._launch_local()
 
     async def _shutdown(self, channel: Any) -> None:
+        if self._machine_backend is not None:
+            await self._machine_backend.shutdown(channel)
+            return
+
         if isinstance(channel, SubprocessPipeChannel):
             try:
                 channel.close()
@@ -78,6 +111,9 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
             await self._runtime.stop()
 
     def _create_proxy(self, channel: Any) -> ComponentRuntimeProxy:
+        if self._machine_backend is not None:
+            return self._machine_backend.create_proxy(channel)
+
         if isinstance(self._runtime, RemoteVirtualEnvRuntime):
             proxy: ComponentRuntimeProxy = ComponentRemoteVirtualEnvRuntimeProxy(
                 self.worker_id,

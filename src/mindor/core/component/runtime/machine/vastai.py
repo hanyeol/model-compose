@@ -4,11 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.machine import VastaiMachineConfig
 from mindor.core.component.base import ComponentGlobalConfigs
-from mindor.core.component.runtime.common import (
-    ComponentRuntimeManager,
-    ComponentRuntimeProxy,
-    ComponentRuntimeWorker,
-)
+from mindor.core.component.runtime.common import ComponentRuntimeProxy, ComponentRuntimeWorker
 from mindor.core.foundation.runtime.ipc_message import IpcMessage
 from mindor.core.foundation.runtime.ipc_websocket_channel import IpcWebsocketTransport, IpcWebsocketChannel
 from mindor.core.foundation.variable.time import parse_time
@@ -18,13 +14,14 @@ from mindor.core.component.runtime.base.ipc_message import IpcStartPayload
 from mindor.core.foundation.project import get_component_state_path
 from mindor.core.foundation.package import mindor as mindor_package
 from mindor.core.logger import logging
+from .common import CommonMachineBackend
 from pathlib import Path
 import argparse, asyncio, json, os, secrets, sys
 
 # Instance bootstrap pins — intentionally hardcoded (not DSL fields) to avoid
 # surfacing an "escape hatch" users would feel obliged to customise.
 _INSTANCE_BASE_IMAGE    = "pytorch/pytorch:2.13.0-cuda13.2-cudnn9-runtime"
-_INSTANCE_WORKER_MODULE = "mindor.core.component.runtime.vastai"
+_INSTANCE_WORKER_MODULE = "mindor.core.component.runtime.machine.vastai"
 
 # Container-disk workspace used when the instance has no network volume
 # linked — ephemeral, so every launch pays extract + install.
@@ -85,16 +82,21 @@ class ComponentVastaiMachineProxy(ComponentRuntimeProxy):
     async def _recv_message(self) -> Optional[bytes]:
         return await self.channel.recv()
 
-class ComponentVastaiMachineManager(ComponentRuntimeManager):
-    """Manager for a component whose execution is backed by a Vast.ai GPU instance."""
+class VastaiMachineBackend(CommonMachineBackend):
+    """Machine backend for a Vast.ai GPU instance.
+
+    Owns instance lifecycle (via ``VastaiMachine``), WebSocket IPC, and the
+    `mindor` source upload path. Used by isolation-axis Runtime managers
+    (process, virtualenv) to run their worker inside the instance without
+    reimplementing cloud-instance orchestration."""
     def __init__(
         self,
-        component_id: str,
+        worker_id: str,
         component_config: ComponentConfig,
         global_configs: ComponentGlobalConfigs,
         machine_config: VastaiMachineConfig,
     ):
-        super().__init__(component_id, component_config, global_configs)
+        super().__init__(worker_id, component_config, global_configs)
 
         self._machine_config: VastaiMachineConfig = machine_config
         self._start_timeout = parse_time(self._machine_config.start_timeout) if self._machine_config.start_timeout is not None else None
@@ -138,7 +140,7 @@ class ComponentVastaiMachineManager(ComponentRuntimeManager):
                 self.worker_id,
             )
 
-        await self._provision_runtime()
+        await self._provision_machine()
 
     async def _teardown(self) -> None:
         if self._machine is None:
@@ -150,7 +152,7 @@ class ComponentVastaiMachineManager(ComponentRuntimeManager):
         finally:
             self._machine = None
 
-    async def _launch(self) -> IpcWebsocketTransport:
+    async def launch(self) -> IpcWebsocketTransport:
         try:
             await self._machine.start()
         except VastaiError as e:
@@ -176,7 +178,7 @@ class ComponentVastaiMachineManager(ComponentRuntimeManager):
             await self._machine.remove()
             self._discard_instance_state()
 
-            await self._provision_runtime()
+            await self._provision_machine()
 
         # Instance may already carry a live worker (claimed from a prior
         # session whose bootstrap finished and whose WS server is still
@@ -228,7 +230,7 @@ class ComponentVastaiMachineManager(ComponentRuntimeManager):
                 pass
             raise
 
-    async def _shutdown(self, channel: IpcWebsocketTransport) -> None:
+    async def shutdown(self, channel: IpcWebsocketTransport) -> None:
         try:
             await channel.close()
         except Exception as e:
@@ -236,7 +238,7 @@ class ComponentVastaiMachineManager(ComponentRuntimeManager):
 
         await self._machine.stop()
 
-    def _create_proxy(self, channel: IpcWebsocketTransport) -> ComponentVastaiMachineProxy:
+    def create_proxy(self, channel: IpcWebsocketTransport) -> ComponentVastaiMachineProxy:
         proxy = ComponentVastaiMachineProxy(
             self.worker_id,
             self.component_config,
@@ -291,7 +293,7 @@ class ComponentVastaiMachineManager(ComponentRuntimeManager):
 
         return transport
 
-    async def _provision_runtime(self) -> None:
+    async def _provision_machine(self) -> None:
         """Create a brand-new instance, mint a fresh auth token, and persist
         the pair so the next session can claim it. Used both on first-time
         setup and as the recovery path when a resume fails irrecoverably."""
@@ -491,7 +493,7 @@ def _worker_factory(message: IpcMessage, websocket: Any) -> ComponentVastaiMachi
     )
 
 def main() -> None:
-    """Entrypoint when launched as `python -m mindor.core.component.runtime.vastai`."""
+    """Entrypoint when launched as `python -m mindor.core.component.runtime.machine.vastai`."""
     parser = argparse.ArgumentParser(prog="mindor-vastai-worker")
     parser.add_argument("--port", type=int, default=int(os.environ.get("MINDOR_WORKER_PORT", "8000")))
     parser.add_argument("--host", type=str, default="0.0.0.0")

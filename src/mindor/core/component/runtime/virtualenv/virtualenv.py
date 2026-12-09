@@ -7,7 +7,7 @@ from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeManager, ComponentRuntimeProxy
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.virtualenv import LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime
-from mindor.core.utils.channels.ssh_exec import SshExecChannel
+from mindor.dsl.schema.runtime.remote import SshRemoteTransportConfig
 from mindor.core.utils.channels.subprocess_pipe import SubprocessPipeChannel
 from .label import resolve_venv_label
 from .local import ComponentLocalVirtualEnvRuntimeProxy
@@ -42,7 +42,7 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         self._runtime: Optional[Union[LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime]] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        if self._runtime_config.remote is not None:
+        if isinstance(self._runtime_config.remote, SshRemoteTransportConfig):
             return [ "paramiko" ]
 
         return None
@@ -145,5 +145,5 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         # Parent uses: read responses on response_r, write requests on request_w.
         return SubprocessPipeChannel(request_fd=response_r, response_fd=request_w)
 
-    async def _launch_remote(self) -> SshExecChannel:
+    async def _launch_remote(self) -> Any:
         return await self._runtime.start()

@@ -1,17 +1,22 @@
 from __future__ import annotations
 
 from typing import Optional
-import os, socket
+import os, socket, struct
+
+# IPC frame prefix shared with IpcMessage: header_len + binary_len (BE u32).
+_IPC_FRAME_PREFIX = struct.Struct(">II")
+_IPC_FRAME_PREFIX_SIZE = _IPC_FRAME_PREFIX.size
 
 class UnixSocketChannel:
-    """Bidirectional line-framed bytes channel over a connected Unix domain socket.
+    """Bidirectional length-prefixed bytes channel over a connected Unix domain socket.
 
     Mirrors `SubprocessPipeChannel`'s `send(bytes) -> None` / `recv() -> Optional[bytes]`
-    / `close()` interface. Encoding (e.g., `IpcMessage.serialize`) is the caller's
-    responsibility.
+    / `close()` interface.
 
-    Framing: callers pass whole messages without a trailing newline; the channel
-    appends `\\n` on send and strips it on recv.
+    Framing: callers pass complete `IpcMessage.serialize()` frames whose first
+    8 bytes encode header_len + binary_len. `send` writes the blob as-is; `recv`
+    reads the 8-byte prefix, then reads exactly `header_len + binary_len` more
+    bytes and returns the full frame.
 
     Connection-oriented; one channel wraps exactly one accepted/connected socket.
     """
@@ -25,18 +30,24 @@ class UnixSocketChannel:
         if self._closed:
             raise RuntimeError("UnixSocketChannel is closed")
 
-        self._writer.write(message + b"\n")
+        self._writer.write(message)
 
     def recv(self) -> Optional[bytes]:
         if self._closed:
             return None
 
-        line = self._reader.readline()
+        prefix = self._read_exactly(_IPC_FRAME_PREFIX_SIZE)
 
-        if not line:
+        if prefix is None:
             return None
 
-        return line.rstrip(b"\n")
+        header_length, binary_length = _IPC_FRAME_PREFIX.unpack(prefix)
+        body = self._read_exactly(header_length + binary_length)
+
+        if body is None:
+            return None
+
+        return prefix + body
 
     def close(self) -> None:
         if self._closed:
@@ -50,6 +61,19 @@ class UnixSocketChannel:
             except Exception:
                 pass
 
+    def _read_exactly(self, length: int) -> Optional[bytes]:
+        buffer = bytearray()
+
+        while len(buffer) < length:
+            chunk = self._reader.read(length - len(buffer))
+
+            if not chunk:
+                return None
+
+            buffer.extend(chunk)
+
+        return bytes(buffer)
+
 class UnixSocketListener:
     """Listening Unix domain socket helper.
 
@@ -59,6 +83,7 @@ class UnixSocketListener:
     """
     def __init__(self, path: str, mode: int = 0o600, backlog: int = 1):
         self.path = path
+
         self._sock: Optional[socket.socket] = None
         self._closed = False
 
@@ -75,15 +100,25 @@ class UnixSocketListener:
         sock.listen(backlog)
         self._sock = sock
 
+    def __enter__(self) -> UnixSocketListener:
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
     def accept(self, timeout: Optional[float] = None) -> UnixSocketChannel:
         if self._sock is None:
             raise RuntimeError("UnixSocketListener is closed")
+
         self._sock.settimeout(timeout)
+
         try:
             conn, _ = self._sock.accept()
         finally:
             self._sock.settimeout(None)
+
         conn.settimeout(None)
+
         return UnixSocketChannel(conn)
 
     def close(self) -> None:
@@ -97,15 +132,10 @@ class UnixSocketListener:
                 self._sock.close()
             except Exception:
                 pass
+
             self._sock = None
         try:
             if os.path.exists(self.path):
                 os.unlink(self.path)
         except OSError:
             pass
-
-    def __enter__(self) -> UnixSocketListener:
-        return self
-
-    def __exit__(self, exc_type, exc, tb) -> None:
-        self.close()

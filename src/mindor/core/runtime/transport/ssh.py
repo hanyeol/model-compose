@@ -8,17 +8,18 @@ from mindor.core.utils.transport.ssh_client import (
     SshKeyfileAuthParams,
     SshPasswordAuthParams,
 )
-from mindor.core.utils.channels.ssh_exec import SshExecChannel
+from mindor.core.utils.channels.ssh_transport import SshTransportChannel
 from mindor.core.runtime.shell import CommonShell, PosixShell, WindowsShell
+from .common import CommonRuntimeTransport
 import asyncio, re, socket, uuid
 
-class SshRuntimeTransport:
+class SshRuntimeTransport(CommonRuntimeTransport):
     """Owns one SSH connection used by a remote-capable runtime manager.
 
     Lifecycle:
         transport = SshRuntimeTransport(config.remote)
         await transport.connect()
-        channel = await transport.open_exec_channel(cmd, env=...)
+        channel = await transport.open_channel(cmd, env=...)
         ...
         await transport.close()
     """
@@ -81,18 +82,18 @@ class SshRuntimeTransport:
 
         return PosixShell()
 
-    async def open_exec_channel(
+    async def open_channel(
         self,
         command: str,
         env: Optional[Dict[str, str]] = None,
-    ) -> SshExecChannel:
+    ) -> SshTransportChannel:
         """Run ``command`` on a fresh exec channel over the shared transport.
 
         ``env`` goes through SSH's ``env`` request, which OpenSSH silently
         drops for anything not whitelisted in ``AcceptEnv`` — prefix
         ``VAR=value`` inline when the variables must actually land.
         """
-        def _open() -> SshExecChannel:
+        def _open() -> SshTransportChannel:
             channel = self.client.transport.open_session()
 
             if env:
@@ -104,7 +105,7 @@ class SshRuntimeTransport:
 
             channel.exec_command(command)
 
-            return SshExecChannel(channel)
+            return SshTransportChannel(channel)
 
         return await asyncio.to_thread(_open)
 

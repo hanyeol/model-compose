@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 from mindor.dsl.schema.runtime import ProcessRuntimeConfig
 from mindor.core.logger import logging
-from mindor.dsl.schema.runtime.remote import SshRemoteTransportConfig
-from mindor.core.runtime.transport.ssh import SshRuntimeTransport
+from mindor.dsl.schema.runtime.remote import RemoteTransportConfig
+from mindor.core.runtime.transport import CommonRuntimeTransport, create_runtime_transport
 from mindor.core.runtime.shell import CommonShell
-from mindor.core.utils.channels.ssh_exec import SshExecChannel
 from ..common import CommonRuntime
 
 class RemoteProcessRuntime(CommonRuntime):
@@ -32,7 +31,7 @@ class RemoteProcessRuntime(CommonRuntime):
 
     def __init__(
         self,
-        remote_config: SshRemoteTransportConfig,
+        remote_config: RemoteTransportConfig,
         worker_module: str,
         config: ProcessRuntimeConfig,
         verbose: bool = False,
@@ -41,12 +40,12 @@ class RemoteProcessRuntime(CommonRuntime):
 
         self.worker_module = worker_module
 
-        self._transport: SshRuntimeTransport = SshRuntimeTransport(remote_config)
-        self._channel: Optional[SshExecChannel] = None
+        self._transport: CommonRuntimeTransport = create_runtime_transport(remote_config)
+        self._channel: Optional[Any] = None
         self._shell: Optional[CommonShell] = None
 
-    async def start(self, env: Optional[Dict[str, str]] = None) -> SshExecChannel:
-        logging.info("process: ssh connecting to %s...", self._transport.host)
+    async def start(self, env: Optional[Dict[str, str]] = None) -> Any:
+        logging.info("process: connecting to %s...", self._transport.host)
 
         await self._transport.connect()
 
@@ -76,7 +75,7 @@ class RemoteProcessRuntime(CommonRuntime):
 
         logging.info("process: launching remote worker on %s...", self._transport.host)
 
-        self._channel = await self._transport.open_exec_channel(command)
+        self._channel = await self._transport.open_channel(command)
 
         return self._channel
 
@@ -92,5 +91,5 @@ class RemoteProcessRuntime(CommonRuntime):
         await self._transport.close()
 
     @property
-    def channel(self) -> Optional[SshExecChannel]:
+    def channel(self) -> Optional[Any]:
         return self._channel

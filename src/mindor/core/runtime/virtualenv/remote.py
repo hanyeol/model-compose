@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import Dict, Iterable, Optional
+from typing import Any, Dict, Iterable, Optional
 from mindor.dsl.schema.runtime import VirtualEnvRuntimeConfig
 from mindor.dsl.schema.runtime.impl.virtualenv import VirtualEnvDriver
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
 from mindor.core.logger import logging
-from mindor.dsl.schema.runtime.remote import SshRemoteTransportConfig
-from mindor.core.runtime.transport.ssh import SshRuntimeTransport
-from mindor.core.utils.channels.ssh_exec import SshExecChannel
+from mindor.dsl.schema.runtime.remote import RemoteTransportConfig
+from mindor.core.runtime.transport import CommonRuntimeTransport, create_runtime_transport
 from mindor.core.runtime.shell import CommonShell
 from ..common import CommonRuntime
 import asyncio
@@ -44,7 +43,7 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
     def __init__(
         self,
-        remote_config: SshRemoteTransportConfig,
+        remote_config: RemoteTransportConfig,
         worker_id: str,
         worker_module: str,
         config: VirtualEnvRuntimeConfig,
@@ -59,15 +58,15 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         self._stop_timeout = parse_time(config.stop_timeout) if config.stop_timeout is not None else None
 
-        self._transport: SshRuntimeTransport = SshRuntimeTransport(remote_config)
-        self._channel: Optional[SshExecChannel] = None
+        self._transport: CommonRuntimeTransport = create_runtime_transport(remote_config)
+        self._channel: Optional[Any] = None
         self._shell: Optional[CommonShell] = None
         self._executable: Optional[str] = None
         self._venv_path: Optional[str] = None
         self._mindor_source_path: Optional[str] = None
 
     @property
-    def channel(self) -> Optional[SshExecChannel]:
+    def channel(self) -> Optional[Any]:
         return self._channel
 
     async def establish(self) -> None:
@@ -109,7 +108,7 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         logging.debug("virtualenv: acquiring remote bootstrap lock at %s", lock_path)
 
-        channel = await self._transport.open_exec_channel(command)
+        channel = await self._transport.open_channel(command)
 
         try:
             await asyncio.wait_for(self._await_lock_ready(channel), timeout=timeout)
@@ -209,7 +208,7 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         await self._run_command_script(script)
 
-    async def start(self, env: Optional[Dict[str, str]] = None) -> SshExecChannel:
+    async def start(self, env: Optional[Dict[str, str]] = None) -> Any:
         """Launch the worker via the venv's python over an SSH exec channel."""
         env = { **(self.config.env or {}), **(env or {}) }
         command = self._shell.launch_module_command(
@@ -221,7 +220,7 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         logging.info("virtualenv: launching remote worker on %s...", self._transport.host)
 
-        self._channel = await self._transport.open_exec_channel(command)
+        self._channel = await self._transport.open_channel(command)
 
         return self._channel
 
@@ -350,13 +349,13 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         Using IPC frames (instead of parsing exit status + raw stderr)
         keeps the wire format consistent with the lock-holder script and
-        avoids ``SshExecChannel.recv`` — which already speaks length-prefixed
+        avoids ``channel.recv`` — which already speaks length-prefixed
         frames — from mis-parsing free-form stdout (issue #138).
         """
         command_script = self._build_command_script(script)
         command = self._shell.oneliner_script_command(self._executable, command_script)
 
-        channel = await self._transport.open_exec_channel(command)
+        channel = await self._transport.open_channel(command)
 
         try:
             frame = await channel.recv()
@@ -446,7 +445,7 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
         )
 
     @staticmethod
-    async def _await_lock_ready(channel: SshExecChannel) -> None:
+    async def _await_lock_ready(channel: Any) -> None:
         """Wait for the holder's STATUS(lock-ready) IPC message.
 
         The holder sends a single length-prefixed IPC message after

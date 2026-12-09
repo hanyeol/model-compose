@@ -11,13 +11,14 @@ if TYPE_CHECKING:
 _IPC_FRAME_PREFIX = struct.Struct(">II")
 _IPC_FRAME_PREFIX_SIZE = _IPC_FRAME_PREFIX.size
 
-class SshExecChannel:
+class SshTransportChannel:
     """Bidirectional length-prefixed bytes channel over an SSH exec channel.
 
-    Mirrors `AppleContainerAttachChannel`'s shape: the channel wraps a backend
-    primitive (here, a paramiko ``Channel`` returned by ``exec_command``) and
-    exposes async ``send(bytes) -> None`` / ``recv() -> Optional[bytes]`` /
-    ``close()``.
+    Returned by ``SshRuntimeTransport.open_channel``. Wraps a paramiko
+    ``Channel`` obtained from ``exec_command`` and exposes async
+    ``send(bytes) -> None`` / ``recv() -> Optional[bytes]`` / ``close()`` —
+    the duck-typed contract that ``CommonRuntimeTransport.open_channel``
+    promises.
 
     Wire:
     - **Send (host → remote)**: written to the exec channel's stdin stream.
@@ -38,7 +39,7 @@ class SshExecChannel:
 
     async def send(self, message: bytes) -> None:
         if self._closed:
-            raise RuntimeError("SshExecChannel is closed")
+            raise RuntimeError("SshTransportChannel is closed")
 
         await asyncio.to_thread(self._channel.sendall, message)
 

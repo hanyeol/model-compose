@@ -6,7 +6,6 @@ from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeProxy, ComponentRuntimeWorker
 from mindor.core.component.runtime.base.ipc_stdio_channel import stdio_worker_factory
 from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel
-from mindor.core.utils.channels.ssh_exec import SshExecChannel
 import struct
 
 # IPC frame prefix shared with IpcMessage: header_len + binary_len (BE u32).
@@ -77,8 +76,9 @@ class ComponentRemoteVirtualEnvRuntimeWorker(ComponentRuntimeWorker):
         return bytes(buffer)
 
 class ComponentRemoteVirtualEnvRuntimeProxy(ComponentRuntimeProxy):
-    """SSH-exec-based IPC proxy for remote venv workers."""
-    channel: SshExecChannel
+    """IPC proxy for remote venv workers. Programs against whatever
+    channel object the transport returned — ``send`` / ``recv`` / ``close``
+    are the only methods used."""
 
     async def _send_message(self, message: bytes) -> None:
         await self.channel.send(message)

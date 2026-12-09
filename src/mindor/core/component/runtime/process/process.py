@@ -7,7 +7,7 @@ from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeManager, ComponentRuntimeProxy
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.process import LocalProcessRuntime, RemoteProcessRuntime
-from mindor.core.utils.channels.ssh_exec import SshExecChannel
+from mindor.dsl.schema.runtime.remote import SshRemoteTransportConfig
 from .local import ComponentLocalProcessRuntimeProxy, Queue, run_local_worker
 from .remote import ComponentRemoteProcessRuntimeProxy
 
@@ -37,7 +37,7 @@ class ComponentProcessRuntimeManager(ComponentRuntimeManager):
         self._runtime: Optional[Union[LocalProcessRuntime, RemoteProcessRuntime]] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        if self._runtime_config.remote is not None:
+        if isinstance(self._runtime_config.remote, SshRemoteTransportConfig):
             return [ "paramiko" ]
 
         return None
@@ -97,7 +97,7 @@ class ComponentProcessRuntimeManager(ComponentRuntimeManager):
 
         return (request_queue, response_queue)
 
-    async def _launch_remote(self) -> SshExecChannel:
+    async def _launch_remote(self) -> Any:
         self._runtime = RemoteProcessRuntime(
             remote_config=self._runtime_config.remote,
             worker_module=_REMOTE_WORKER_MODULE,

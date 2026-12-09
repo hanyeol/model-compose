@@ -1,21 +1,80 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Union, Optional, Dict, List, Iterator, Any
+from typing import Union, Optional, Dict, List, Any
 from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from threading import Thread
 from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceTextGenerationModelActionConfig
 from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common import ResponseFormatType
 from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.utils.streamer import SyncGeneratorStreamer
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import LlamaCppModelTaskDriver, ComponentActionContext
 from .common import TextGenerationTaskAction
-import asyncio, json
+import asyncio, codecs, json, re
 
 if TYPE_CHECKING:
-    from mindor.core.component.base import ComponentService
     from llama_cpp import Llama, LlamaGrammar
+    from llama_cpp._internals import LlamaSampler
+    from mindor.core.component.base import ComponentService
+
+class BatchedSequenceStream:
+    """Per-sequence async stream bridged from the batched decode worker thread.
+
+    One ``_generate_batch`` streaming call drives a single decode loop for every
+    (prompt, sequence) pair; each pair owns a stream and receives its own text chunks.
+    Push/close run on the worker thread and are forwarded onto the caller's loop so
+    asynchronous iteration can drain them with backpressure.
+    """
+    _END = object()
+
+    def __init__(self, loop: asyncio.AbstractEventLoop):
+        # The queue is created inline because _generate_batch instantiates streams on the
+        # loop thread; forwarding through run_coroutine_threadsafe from the same thread would
+        # deadlock. Pushes from the decode worker thread go through run_coroutine_threadsafe.
+        self._loop = loop
+        self._queue: asyncio.Queue = asyncio.Queue()
+        self._exhausted = False
+
+    def __aiter__(self) -> AsyncIterator[str]:
+        return self
+
+    async def __anext__(self) -> str:
+        if self._exhausted:
+            raise StopAsyncIteration
+
+        item = await self._queue.get()
+
+        if item is self._END:
+            self._exhausted = True
+
+            raise StopAsyncIteration
+
+        return item
+
+    def push(self, chunk: str) -> None:
+        asyncio.run_coroutine_threadsafe(self._queue.put(chunk), self._loop).result()
+
+    def close(self) -> None:
+        asyncio.run_coroutine_threadsafe(self._queue.put(self._END), self._loop).result()
+
+@dataclass
+class SequenceState:
+    """Mutable per-sequence state threaded through prefill → decode loop → emission."""
+    seq_id: int
+    prompt_index: int
+    sequence_index: int
+    prompt_tokens: List[int]
+    sampler: LlamaSampler
+    stream: Optional[BatchedSequenceStream] = None
+    completion_tokens: List[int] = field(default_factory=list)
+    completion_text: str = ""
+    emitted_chars: int = 0
+    decoder: Any = None
+    batch_index: int = -1
+    next_pos: int = 0
+    done: bool = False
 
 class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
     config: HuggingfaceTextGenerationModelActionConfig
@@ -85,74 +144,256 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Union[List[List[str]], List[List[AsyncIterator[str]]]]:
-        # llama.cpp has no native `n`; get num_return_sequences by looping.
         num_return_sequences = params["num_return_sequences"] or 1
-
-        # Grammar compilation (LlamaGrammar.from_json_schema / from_string) is CPU-bound and
-        # would block the event loop if run in _resolve_params. Build it once here, off the
-        # loop, and reuse it across all (prompt, sequence) pairs in this batch.
         generation_params = params["generation"]
         response_format = params["response_format"]
+        grammar: Optional[LlamaGrammar] = None
 
+        # Grammar compilation (LlamaGrammar.from_json_schema / from_string) is CPU-bound,
+        # so build once off the event loop and reuse across every sequence in this batch.
         if response_format["type"] != ResponseFormatType.TEXT:
             grammar = await self._run_in_executor(self._build_grammar, response_format)
-            generation_params = { **generation_params, "grammar": grammar }
-
-            if "grammar_triggers" in params:
-                generation_params["grammar_triggers"] = params["grammar_triggers"]
-                generation_params["grammar_lazy"] = True
 
         if streaming:
             loop = asyncio.get_running_loop()
-            return [
-                [
-                    SyncGeneratorStreamer(self._stream_text(prompt, generation_params, cancellation_token), loop)
-                    for _ in range(num_return_sequences)
-                ]
-                for prompt in texts
+            streams: List[List[BatchedSequenceStream]] = [
+                [ BatchedSequenceStream(loop) for _ in range(num_return_sequences) ]
+                for _ in texts
             ]
 
+            def _run() -> None:
+                try:
+                    self._generate_sequences(
+                        texts,
+                        num_return_sequences,
+                        generation_params,
+                        grammar,
+                        params.get("grammar_triggers"),
+                        streams,
+                        cancellation_token,
+                    )
+                except BaseException:
+                    logging.exception("llamacpp batched decode worker failed")
+                finally:
+                    for row in streams:
+                        for stream in row:
+                            stream.close()
+
+            Thread(target=_run, daemon=True).start()
+
+            return streams
+
         def _generate() -> List[List[str]]:
-            return [
-                [
-                    self._generate_text(prompt, generation_params, cancellation_token)
-                    for _ in range(num_return_sequences)
-                ]
-                for prompt in texts
-            ]
+            return self._generate_sequences(
+                texts,
+                num_return_sequences,
+                generation_params,
+                grammar,
+                params.get("grammar_triggers"),
+                None,
+                cancellation_token,
+            )
 
         return await self._run_in_executor(_generate)
 
-    def _generate_text(
+    def _generate_sequences(
         self,
-        prompt: str,
+        texts: List[str],
+        num_return_sequences: int,
         generation_params: Dict[str, Any],
-        cancellation_token: Optional[CancellationToken] = None,
-    ) -> str:
-        if cancellation_token is not None:
-            chunks: List[str] = []
+        grammar: Optional[LlamaGrammar],
+        grammar_triggers: Optional[List[Dict[str, Any]]],
+        streams: Optional[List[List[BatchedSequenceStream]]],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[List[str]]:
+        import llama_cpp
+        from llama_cpp._internals import LlamaBatch
 
-            for token in self._stream_text(prompt, generation_params, cancellation_token):
-                chunks.append(token)
+        max_tokens = generation_params.get("max_tokens")
+        stop_sequences: List[str] = list(generation_params.get("stop") or [])
+        max_stop_prefix = max((len(stop) for stop in stop_sequences), default=0)
+        add_bos = self.model._model.add_bos_token()
 
-            return "".join(chunks)
+        states: List[SequenceState] = []
 
-        return self.model(prompt, stream=False, **generation_params)["choices"][0]["text"]
+        for prompt_index, text in enumerate(texts):
+            prompt_tokens = self.model.tokenize(text.encode("utf-8"), add_bos=add_bos, special=True)
 
-    def _stream_text(
+            for sequence_index in range(num_return_sequences):
+                # Seeds must differ across siblings so num_return_sequences>1 produces distinct
+                # samples from the same prompt; the sampler itself owns the RNG state.
+                seed = ((prompt_index * num_return_sequences) + sequence_index + 1) & 0xFFFFFFFF
+                states.append(SequenceState(
+                    seq_id=len(states),
+                    prompt_index=prompt_index,
+                    sequence_index=sequence_index,
+                    prompt_tokens=prompt_tokens,
+                    sampler=self._build_sampler(generation_params, grammar, grammar_triggers, seed),
+                    stream=streams[prompt_index][sequence_index] if streams is not None else None,
+                    decoder=codecs.getincrementaldecoder("utf-8")(errors="replace"),
+                ))
+
+        for state in states:
+            self.model._ctx.kv_cache_seq_rm(state.seq_id, -1, -1)
+
+        prefill_capacity = sum(len(state.prompt_tokens) for state in states)
+        batch_capacity = max(prefill_capacity, len(states), 1)
+        batch = LlamaBatch(n_tokens=batch_capacity, embd=0, n_seq_max=1, verbose=False)
+
+        try:
+            for state in states:
+                batch.add_sequence(state.prompt_tokens, state.seq_id, logits_all=False)
+
+                # add_sequence flags the last token of each sequence as the sampling point.
+                state.batch_index = batch.batch.n_tokens - 1
+                state.next_pos = len(state.prompt_tokens)
+
+            if batch.batch.n_tokens > 0:
+                self.model._ctx.decode(batch)
+
+            while True:
+                if cancellation_token is not None and cancellation_token.is_cancelled():
+                    break
+
+                active = [ state for state in states if not state.done ]
+
+                if not active:
+                    break
+
+                for state in active:
+                    next_token = state.sampler.sample(self.model._ctx, state.batch_index)
+                    state.sampler.accept(next_token)
+
+                    if llama_cpp.llama_vocab_is_eog(self.model._model.vocab, next_token):
+                        state.done = True
+                        self._finalize_completion(state)
+
+                        continue
+
+                    state.completion_tokens.append(next_token)
+                    piece = self.model.detokenize(
+                        [ next_token ],
+                        prev_tokens=state.prompt_tokens + state.completion_tokens[:-1],
+                    )
+                    state.completion_text += state.decoder.decode(piece, final=False)
+
+                    hit = self._earliest_stop_index(state.completion_text, stop_sequences)
+
+                    if hit >= 0:
+                        if state.stream is not None and hit > state.emitted_chars:
+                            state.stream.push(state.completion_text[state.emitted_chars:hit])
+                            state.emitted_chars = hit
+
+                        state.completion_text = state.completion_text[:hit]
+                        state.done = True
+
+                        continue
+
+                    if max_tokens is not None and len(state.completion_tokens) >= max_tokens:
+                        state.done = True
+                        self._finalize_completion(state)
+
+                        continue
+
+                    if state.stream is not None:
+                        safe_end = max(state.emitted_chars, len(state.completion_text) - max(0, max_stop_prefix - 1))
+
+                        if safe_end > state.emitted_chars:
+                            state.stream.push(state.completion_text[state.emitted_chars:safe_end])
+                            state.emitted_chars = safe_end
+
+                batch.reset()
+
+                for state in states:
+                    if state.done:
+                        continue
+
+                    self._append_decode_token(
+                        batch,
+                        state.completion_tokens[-1],
+                        state.seq_id,
+                        state.next_pos,
+                    )
+                    state.batch_index = batch.batch.n_tokens - 1
+                    state.next_pos += 1
+
+                if batch.batch.n_tokens == 0:
+                    break
+
+                self.model._ctx.decode(batch)
+        finally:
+            batch.close()
+
+            for state in states:
+                self.model._ctx.kv_cache_seq_rm(state.seq_id, -1, -1)
+
+            # Decoding wrote seq 0 KV at absolute positions chosen here, bypassing
+            # Llama.eval. Llama still tracks _n_tokens / _input_ids from any prior
+            # high-level call; leaving that view stale would make a subsequent
+            # create_completion / generate skip tokens it thinks are cached but
+            # whose KV we overwrote. Drop the Python-side view so mixed callers
+            # start clean.
+            self.model.reset()
+
+        results: List[List[str]] = [ [ "" ] * num_return_sequences for _ in texts ]
+
+        for state in states:
+            results[state.prompt_index][state.sequence_index] = state.completion_text
+
+        return results
+
+    def _build_sampler(
         self,
-        prompt: str,
         generation_params: Dict[str, Any],
-        cancellation_token: Optional[CancellationToken] = None,
-    ) -> Iterator[str]:
-        for chunk in self.model(prompt, stream=True, **generation_params):
-            if cancellation_token is not None and cancellation_token.is_cancelled():
-                break
+        grammar: Optional[LlamaGrammar],
+        grammar_triggers: Optional[List[Dict[str, Any]]],
+        seed: int,
+    ) -> LlamaSampler:
+        from llama_cpp._internals import LlamaSampler
 
-            text = chunk["choices"][0].get("text", "")
+        sampler = LlamaSampler()
+        sampler.add_penalties(
+            penalty_last_n=self.model.last_n_tokens_size,
+            penalty_repeat=1.0,
+            penalty_freq=0.0,
+            penalty_present=0.0,
+        )
 
-            if text:
-                yield text
+        if grammar is not None:
+            if grammar_triggers:
+                patterns, tokens = self._unpack_grammar_triggers(grammar_triggers)
+                sampler.add_grammar_lazy_patterns(self.model._model, grammar, patterns, tokens)
+            else:
+                sampler.add_grammar(self.model._model, grammar)
+
+        temperature = generation_params.get("temperature")
+
+        if temperature is not None and temperature <= 0.0:
+            sampler.add_greedy()
+
+            return sampler
+
+        top_k = generation_params.get("top_k")
+
+        if top_k is not None:
+            sampler.add_top_k(top_k)
+
+        top_p = generation_params.get("top_p")
+
+        if top_p is not None:
+            sampler.add_top_p(top_p, 1)
+
+        min_p = generation_params.get("min_p")
+
+        if min_p is not None:
+            sampler.add_min_p(min_p, 1)
+
+        if temperature is not None:
+            sampler.add_temp(temperature)
+
+        sampler.add_dist(seed)
+
+        return sampler
 
     def _build_grammar(self, response_format: Dict[str, Any]) -> LlamaGrammar:
         from llama_cpp import LlamaGrammar
@@ -167,6 +408,70 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
             return LlamaGrammar.from_string(response_format["grammar"])
 
         raise ValueError(f"Unsupported response_format type: {response_format['type']}")
+
+    def _finalize_completion(self, state: SequenceState) -> None:
+        tail = state.decoder.decode(b"", final=True)
+
+        if tail:
+            state.completion_text += tail
+
+        if state.stream is not None and state.emitted_chars < len(state.completion_text):
+            state.stream.push(state.completion_text[state.emitted_chars:])
+            state.emitted_chars = len(state.completion_text)
+
+    @staticmethod
+    def _append_decode_token(batch: Any, token: int, seq_id: int, pos: int) -> None:
+        # LlamaBatch.add_sequence always starts pos at 0, so single-token decode-step appends
+        # with an absolute position must write the batch slots by hand.
+        index = batch.batch.n_tokens
+        batch.batch.token[index] = token
+        batch.batch.pos[index] = pos
+        batch.batch.seq_id[index][0] = seq_id
+        batch.batch.n_seq_id[index] = 1
+        batch.batch.logits[index] = True
+        batch.batch.n_tokens = index + 1
+
+    @staticmethod
+    def _earliest_stop_index(text: str, stop_sequences: List[str]) -> int:
+        earliest = -1
+
+        for stop in stop_sequences:
+            hit = text.find(stop)
+
+            if hit < 0:
+                continue
+
+            if earliest < 0 or hit < earliest:
+                earliest = hit
+
+        return earliest
+
+    @staticmethod
+    def _unpack_grammar_triggers(grammar_triggers: List[Dict[str, Any]]) -> tuple[List[str], List[int]]:
+        patterns: List[str] = []
+        tokens: List[int] = []
+
+        for trigger in grammar_triggers:
+            kind = trigger.get("type")
+
+            if kind == "word":
+                patterns.append(re.escape(trigger["word"]))
+
+                continue
+
+            if kind == "pattern":
+                patterns.append(trigger["pattern"])
+
+                continue
+
+            if kind == "token":
+                tokens.append(int(trigger["token"]))
+
+                continue
+
+            raise ValueError(f"Unsupported grammar trigger type: {kind!r}")
+
+        return patterns, tokens
 
 @register_model_task_driver(ModelTaskType.TEXT_GENERATION, ModelDriverType.LLAMACPP)
 class LlamaCppTextGenerationTaskDriver(LlamaCppModelTaskDriver):

@@ -23,6 +23,7 @@ class LlamaCppModelTaskDriver(ModelTaskDriver):
 
     async def _load_model(self) -> None:
         from llama_cpp import Llama
+        import llama_cpp.llama_cpp as llama_cpp_bindings
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
@@ -34,7 +35,32 @@ class LlamaCppModelTaskDriver(ModelTaskDriver):
                 **self._get_model_options(self.config),
             }
 
-            return Llama(model_path=model_path, **params)
+            # Llama.__init__ reads n_seq_max from llama_context_default_params() (default: 1)
+            # and never exposes it as a kwarg, so to run multiple sequences in one decode we
+            # patch the factory for the duration of construction. The target is the inner
+            # llama_cpp.llama_cpp module because llama.py imports it as a local alias; the
+            # top-level llama_cpp package re-exports a bound copy that Llama.__init__ does
+            # not consult. Ordinary chat/completion keeps n_seq_max=1; batched decoding
+            # bumps it via engine options.
+            n_seq_max = params.pop("n_seq_max", None)
+
+            if n_seq_max is not None:
+                context_default_params = llama_cpp_bindings.llama_context_default_params
+
+                def patched_context_default_params():
+                    context_params = context_default_params()
+                    context_params.n_seq_max = n_seq_max
+
+                    return context_params
+
+                llama_cpp_bindings.llama_context_default_params = patched_context_default_params
+
+                try:
+                    return Llama(model_path=model_path, **params)
+                finally:
+                    llama_cpp_bindings.llama_context_default_params = context_default_params
+            else:
+                return Llama(model_path=model_path, **params)
 
         self.model = await self._run_in_executor(_load)
 

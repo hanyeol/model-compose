@@ -5,6 +5,7 @@ class LlamaCppEngineOptionsConfig(BaseModel):
     n_gpu_layers: Optional[int] = Field(default=None, description="Number of model layers offloaded to GPU; -1 offloads all layers.")
     n_ctx: Optional[int] = Field(default=None, description="Context window size in tokens.")
     n_batch: Optional[int] = Field(default=None, description="Batch size used for prompt processing.")
+    n_seq_max: Optional[int] = Field(default=None, description="Maximum number of parallel sequences per decode batch; bump above 1 to batch multiple prompts or return sequences.")
     n_threads: Optional[int] = Field(default=None, description="Number of CPU threads used for inference.")
     flash_attn: Optional[bool] = Field(default=None, description="Enable flash attention to shrink the compute buffer at long context.")
     type_k: Optional[int] = Field(default=None, description="GGML type used for the K cache (e.g. quantized KV cache).")

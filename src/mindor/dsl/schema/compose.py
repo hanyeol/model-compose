@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from pydantic import model_validator
 
 from .controller import ControllerConfig
+from .machine import MachineConfig
 from .component import ComponentConfig
 from .component.impl.common import apply_component_validators
 from .listener import ListenerConfig
@@ -14,6 +15,7 @@ from .logger import LoggerConfig
 
 class ComposeConfig(BaseModel):
     controller: ControllerConfig = Field(..., description="Controller that hosts workflows and exposes them to clients.")
+    machines: List[MachineConfig] = Field(default_factory=list, description="Named machines that components can target as shared remote execution environments.")
     components: List[ComponentConfig] = Field(default_factory=list, description="Reusable components that define API calls, model tasks, and other operations.")
     listeners: List[ListenerConfig] = Field(default_factory=list, description="Listeners that receive asynchronous responses from external services.")
     gateways: List[GatewayConfig] = Field(default_factory=list, description="Gateways that expose local endpoints through public tunnels.")
@@ -26,6 +28,14 @@ class ComposeConfig(BaseModel):
     def inflate_missing_controller(cls, values: Dict[str, Any]):
         if values.get("controller") is None:
             values["controller"] = {}
+        return values
+
+    @model_validator(mode="before")
+    def inflate_single_machine(cls, values: Dict[str, Any]):
+        if "machines" not in values:
+            machine = values.pop("machine", None)
+            if machine:
+                values["machines"] = [ machine ]
         return values
 
     @model_validator(mode="before")

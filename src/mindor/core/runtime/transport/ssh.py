@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Optional, Dict, Union
-from mindor.dsl.schema.runtime.remote import SshRemoteTransportConfig
+from mindor.dsl.schema.runtime import RemoteTransportConfig
 from mindor.core.utils.transport.ssh_client import (
     SshClient,
     SshConnectionParams,
@@ -16,22 +16,28 @@ import asyncio, re, socket, uuid
 class SshRuntimeTransport(CommonRuntimeTransport):
     """Owns one SSH connection used by a remote-capable runtime manager.
 
+    ``config.machine`` carries the identity and auth of the target host;
+    the surrounding ``config`` carries the connection policy (keepalive,
+    timeouts). Both come from the DSL ``remote:`` block — the machine as
+    either a named reference resolved upstream or an inline ``machine:``
+    dict, the transport as the ``remote:`` object itself.
+
     Lifecycle:
-        transport = SshRuntimeTransport(config.remote)
+        transport = SshRuntimeTransport(config)
         await transport.connect()
         channel = await transport.open_channel(cmd, env=...)
         ...
         await transport.close()
     """
-    def __init__(self, config: SshRemoteTransportConfig):
-        self.config: SshRemoteTransportConfig = config
+    def __init__(self, config: RemoteTransportConfig):
+        super().__init__(config)
 
-        self._client: Optional[SshClient] = SshClient(self._build_connection_params(config))
+        self._client: Optional[SshClient] = SshClient(self._build_connection_params())
         self._working_dir: Optional[str] = None
 
     @property
     def host(self) -> str:
-        return self.config.host
+        return self.config.machine.host
 
     @property
     def working_dir(self) -> Optional[str]:
@@ -47,8 +53,8 @@ class SshRuntimeTransport(CommonRuntimeTransport):
     async def connect(self) -> None:
         await self.client.connect()
 
-        if self.config.working_dir:
-            self._working_dir = await self._resolve_working_dir(self.config.working_dir)
+        if self.config.machine.working_dir:
+            self._working_dir = await self._resolve_working_dir(self.config.machine.working_dir)
 
     async def resolve_remote_path(self, path: str) -> str:
         """Expand a leading ``~`` and canonicalize ``path`` against the
@@ -244,26 +250,26 @@ class SshRuntimeTransport(CommonRuntimeTransport):
 
         return await asyncio.to_thread(_run)
 
-    def _build_connection_params(self, config: SshRemoteTransportConfig) -> SshConnectionParams:
+    def _build_connection_params(self) -> SshConnectionParams:
         return SshConnectionParams(
-            host=config.host,
-            port=config.port,
-            auth=self._build_auth_params(config),
-            keepalive_interval=int(config.keepalive_interval),
+            host=self.config.machine.host,
+            port=self.config.machine.port,
+            auth=self._build_auth_params(),
+            keepalive_interval=int(self.config.keepalive_interval),
         )
 
-    def _build_auth_params(self, config: SshRemoteTransportConfig) -> Union[SshKeyfileAuthParams, SshPasswordAuthParams]:
-        if config.key:
+    def _build_auth_params(self) -> Union[SshKeyfileAuthParams, SshPasswordAuthParams]:
+        if self.config.machine.key:
             return SshKeyfileAuthParams(
-                username=config.user or "",
-                keyfile=config.key,
-                passphrase=config.key_passphrase,
+                username=self.config.machine.user or "",
+                keyfile=self.config.machine.key,
+                passphrase=self.config.machine.key_passphrase,
             )
 
-        if config.password is not None:
+        if self.config.machine.password is not None:
             return SshPasswordAuthParams(
-                username=config.user or "",
-                password=config.password,
+                username=self.config.machine.user or "",
+                password=self.config.machine.password,
             )
 
         raise ValueError(

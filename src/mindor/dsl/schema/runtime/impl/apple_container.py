@@ -1,8 +1,7 @@
 from typing import Union, Literal, Optional
 from pydantic import Field, model_validator
 from mindor.dsl.schema.containers.apple_container import AppleContainerConfig
-from mindor.dsl.schema.runtime.remote import RemoteTransportConfig
-from .common import RuntimeType, CommonRuntimeConfig
+from .common import RuntimeType, CommonRuntimeConfig, RemoteTransportConfig
 
 class AppleContainerRuntimeConfig(CommonRuntimeConfig):
     type: Literal[RuntimeType.APPLE_CONTAINER]

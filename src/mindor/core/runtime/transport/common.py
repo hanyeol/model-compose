@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
+from mindor.dsl.schema.runtime import RemoteTransportConfig
 from mindor.core.runtime.shell import CommonShell
 
 class CommonRuntimeTransport(ABC):
@@ -19,6 +20,8 @@ class CommonRuntimeTransport(ABC):
     Optional[bytes]``, and ``close()`` — callers program against that
     duck-typed contract rather than a shared base class.
     """
+    def __init__(self, config: RemoteTransportConfig):
+        self.config: RemoteTransportConfig = config
 
     @property
     @abstractmethod

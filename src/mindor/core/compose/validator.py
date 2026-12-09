@@ -13,12 +13,33 @@ class ComposeValidator:
     def validate(self) -> List[str]:
         self.errors = []
 
+        self._validate_duplicate_machine_ids()
         self._validate_duplicate_component_ids()
         self._validate_duplicate_workflow_ids()
+        self._validate_machine_references()
         self._validate_workflow_references()
         self._validate_workflows()
 
         return self.errors
+
+    def _validate_duplicate_machine_ids(self):
+        seen: set = set()
+
+        for index, machine in enumerate(self.config.machines):
+            if machine.id is None:
+                self.errors.append(
+                    f"machines[{index}].id: "
+                    f"Machine declared under `machines:` must have an `id`"
+                )
+                continue
+
+            if machine.id in seen:
+                self.errors.append(
+                    f"machine '{machine.id}'.id: "
+                    f"Duplicate machine ID '{machine.id}'"
+                )
+            else:
+                seen.add(machine.id)
 
     def _validate_duplicate_component_ids(self):
         seen: set = set()
@@ -49,6 +70,32 @@ class ComposeValidator:
                 )
             else:
                 seen.add(workflow.id)
+
+    def _validate_machine_references(self):
+        machine_ids = { machine.id for machine in self.config.machines if machine.id is not None }
+
+        for component in self.config.components:
+            runtime = getattr(component, "runtime", None)
+            if runtime is None:
+                continue
+
+            remote = getattr(runtime, "remote", None)
+            if remote is None:
+                continue
+
+            machine = remote.machine
+
+            if isinstance(machine, str):
+                if machine not in machine_ids:
+                    self.errors.append(
+                        f"component '{component.id}'.runtime.remote.machine: "
+                        f"References non-existent machine '{machine}'"
+                    )
+            elif machine.id is not None:
+                self.errors.append(
+                    f"component '{component.id}'.runtime.remote.machine.id: "
+                    f"Inline machine cannot have `id`; declare it under `machines:` and reference by ID"
+                )
 
     def _validate_workflow_references(self):
         workflow_ids = { workflow.id for workflow in self.config.workflows }

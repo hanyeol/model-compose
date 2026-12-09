@@ -7,29 +7,28 @@ from mindor.dsl.schema.runtime.impl.virtualenv import VirtualEnvDriver
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
 from mindor.core.logger import logging
-from mindor.dsl.schema.runtime.remote import RemoteTransportConfig
 from mindor.core.runtime.transport import CommonRuntimeTransport, create_runtime_transport
 from mindor.core.runtime.shell import CommonShell
 from ..common import CommonRuntime
 import asyncio
 
 class RemoteVirtualEnvRuntime(CommonRuntime):
-    """Lifecycle wrapper around a venv-isolated Python worker on a remote host.
+    """Lifecycle wrapper around a venv-isolated Python worker on a remote machine.
 
     Mirrors ``LocalVirtualEnvRuntime`` for the ``config.remote`` case: owns
-    one SSH transport and provisions a venv on the remote filesystem by
-    piping shell commands over `exec_command`. The remote host must already
-    have an installed copy of ``mindor`` that `import mindor` can find
-    through the user's interactive shell — this runtime wires the venv to
-    that installation via a ``mindor.pth`` file rather than shipping the
-    source over SSH.
+    one transport and provisions a venv on the remote filesystem by piping
+    shell commands over `exec_command`. The remote host must already have
+    an installed copy of ``mindor`` that `import mindor` can find through
+    the user's interactive shell — this runtime wires the venv to that
+    installation via a ``mindor.pth`` file rather than shipping the source
+    over the wire.
 
     Supports both POSIX (bash/zsh) and PowerShell login shells on the
     remote; the right command dialect is chosen in `establish()` by asking
     the remote python for ``platform.system()``.
 
     Typical flow:
-        runtime = RemoteVirtualEnvRuntime(remote_config, worker_id, worker_module, config)
+        runtime = RemoteVirtualEnvRuntime(worker_id, worker_module, config)
         await runtime.establish()
         async with runtime.bootstrap_lock():
             await runtime.create_venv()
@@ -43,7 +42,6 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
     def __init__(
         self,
-        remote_config: RemoteTransportConfig,
         worker_id: str,
         worker_module: str,
         config: VirtualEnvRuntimeConfig,
@@ -58,7 +56,7 @@ class RemoteVirtualEnvRuntime(CommonRuntime):
 
         self._stop_timeout = parse_time(config.stop_timeout) if config.stop_timeout is not None else None
 
-        self._transport: CommonRuntimeTransport = create_runtime_transport(remote_config)
+        self._transport: CommonRuntimeTransport = create_runtime_transport(config.remote)
         self._channel: Optional[Any] = None
         self._shell: Optional[CommonShell] = None
         self._executable: Optional[str] = None

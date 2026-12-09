@@ -7,11 +7,10 @@ from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeManager, ComponentRuntimeProxy
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.virtualenv import LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime
-from mindor.dsl.schema.runtime.remote import SshRemoteTransportConfig
 from mindor.core.utils.channels.subprocess_pipe import SubprocessPipeChannel
-from .label import resolve_venv_label
 from .local import ComponentLocalVirtualEnvRuntimeProxy
 from .remote import ComponentRemoteVirtualEnvRuntimeProxy
+from .label import resolve_venv_label
 import os
 
 _LOCAL_WORKER_MODULE  = "mindor.core.component.runtime.virtualenv.local"
@@ -42,7 +41,7 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
         self._runtime: Optional[Union[LocalVirtualEnvRuntime, RemoteVirtualEnvRuntime]] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        if isinstance(self._runtime_config.remote, SshRemoteTransportConfig):
+        if self._runtime_config.remote is not None:
             return [ "paramiko" ]
 
         return None
@@ -114,7 +113,6 @@ class ComponentVirtualEnvRuntimeManager(ComponentRuntimeManager):
 
     async def _setup_remote(self) -> None:
         self._runtime = RemoteVirtualEnvRuntime(
-            remote_config=self._runtime_config.remote,
             worker_id=self.worker_id,
             worker_module=_REMOTE_WORKER_MODULE,
             config=self._runtime_config,

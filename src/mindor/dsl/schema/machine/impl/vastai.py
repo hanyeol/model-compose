@@ -1,9 +1,10 @@
 from typing import Union, Literal, Optional, Dict
 from pydantic import Field
-from .common import RuntimeType, CommonRuntimeConfig
+from .common import MachineType, CommonMachineConfig
 
-class VastaiRuntimeConfig(CommonRuntimeConfig):
-    type: Literal[RuntimeType.VASTAI]
+class VastaiMachineConfig(CommonMachineConfig):
+    """A named Vast.ai instance that components can target by machine ID."""
+    type: Literal[MachineType.VASTAI]
 
     api_key: str = Field(..., description="Vast.ai API key used to authenticate against the Vast.ai control plane.")
 

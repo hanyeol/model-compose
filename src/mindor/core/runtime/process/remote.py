@@ -3,17 +3,16 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 from mindor.dsl.schema.runtime import ProcessRuntimeConfig
 from mindor.core.logger import logging
-from mindor.dsl.schema.runtime.remote import RemoteTransportConfig
 from mindor.core.runtime.transport import CommonRuntimeTransport, create_runtime_transport
 from mindor.core.runtime.shell import CommonShell
 from ..common import CommonRuntime
 
 class RemoteProcessRuntime(CommonRuntime):
-    """Lifecycle wrapper around a worker process running on a remote host.
+    """Lifecycle wrapper around a worker process running on a remote machine.
 
     Mirrors ``LocalProcessRuntime`` for the ``config.remote`` case: owns a
-    single SSH transport and one exec channel that carries the IPC stream.
-    The worker binary / Python environment on the remote side is assumed to
+    single transport and one exec channel that carries the IPC stream. The
+    worker binary / Python environment on the remote side is assumed to
     already be provisioned by the user — this runtime only launches a command
     and wires stdin/stdout to the channel.
 
@@ -22,7 +21,7 @@ class RemoteProcessRuntime(CommonRuntime):
     remote python for ``platform.system()``.
 
     Typical flow:
-        runtime = RemoteProcessRuntime(remote_config, worker_module, config=config)
+        runtime = RemoteProcessRuntime(worker_module, config=config)
         channel = await runtime.start(env=...)
         ...
         await runtime.stop()
@@ -31,7 +30,6 @@ class RemoteProcessRuntime(CommonRuntime):
 
     def __init__(
         self,
-        remote_config: RemoteTransportConfig,
         worker_module: str,
         config: ProcessRuntimeConfig,
         verbose: bool = False,
@@ -40,7 +38,7 @@ class RemoteProcessRuntime(CommonRuntime):
 
         self.worker_module = worker_module
 
-        self._transport: CommonRuntimeTransport = create_runtime_transport(remote_config)
+        self._transport: CommonRuntimeTransport = create_runtime_transport(config.remote)
         self._channel: Optional[Any] = None
         self._shell: Optional[CommonShell] = None
 

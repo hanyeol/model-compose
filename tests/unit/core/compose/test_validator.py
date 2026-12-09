@@ -17,9 +17,11 @@ def _compose(
     components: List[Dict[str, Any]] = None,
     workflows: List[Dict[str, Any]] = None,
     listeners: List[Dict[str, Any]] = None,
+    machines: List[Dict[str, Any]] = None,
 ) -> ComposeConfig:
     return ComposeConfig.model_validate({
         "controller": {"type": "http-server", "port": 8080},
+        "machines": machines or [],
         "components": components or [],
         "workflows": workflows or [],
         "listeners": listeners or [],
@@ -325,6 +327,121 @@ class TestWorkflowReferencesInComponents:
         )
         errors = ComposeValidator(config).validate()
         assert any("default workflow but multiple workflows exist" in e for e in errors)
+
+
+class TestMachineIds:
+    def test_duplicate_machine_id(self):
+        config = _compose(
+            components=[_shell_component("c1")],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+            machines=[
+                {"id": "gpu", "type": "ssh", "host": "h1"},
+                {"id": "gpu", "type": "ssh", "host": "h2"},
+            ],
+        )
+        errors = ComposeValidator(config).validate()
+        assert any("Duplicate machine ID 'gpu'" in e for e in errors)
+
+    def test_unique_machine_ids_ok(self):
+        config = _compose(
+            components=[_shell_component("c1")],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+            machines=[
+                {"id": "gpu-1", "type": "ssh", "host": "h1"},
+                {"id": "gpu-2", "type": "ssh", "host": "h2"},
+            ],
+        )
+        errors = ComposeValidator(config).validate()
+        assert not any("Duplicate machine" in e for e in errors)
+
+
+class TestMachineReferences:
+    def _shell_component_remote(self, id: str, remote) -> Dict[str, Any]:
+        return {
+            "id": id,
+            "type": "shell",
+            "runtime": {"type": "process", "remote": remote},
+            "actions": [{"id": "__action__", "command": ["echo"]}],
+        }
+
+    def test_remote_shortform_string_resolves_to_declared_machine(self):
+        config = _compose(
+            components=[self._shell_component_remote("c1", "gpu")],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+            machines=[{"id": "gpu", "type": "ssh", "host": "h"}],
+        )
+        errors = ComposeValidator(config).validate()
+        assert not any("non-existent machine" in e for e in errors)
+
+    def test_remote_longform_machine_string_resolves(self):
+        config = _compose(
+            components=[self._shell_component_remote("c1", {"machine": "gpu"})],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+            machines=[{"id": "gpu", "type": "ssh", "host": "h"}],
+        )
+        errors = ComposeValidator(config).validate()
+        assert not any("non-existent machine" in e for e in errors)
+
+    def test_remote_string_reference_to_missing_machine_reports_error(self):
+        config = _compose(
+            components=[self._shell_component_remote("c1", "ghost")],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+        )
+        errors = ComposeValidator(config).validate()
+        assert any(
+            "non-existent machine 'ghost'" in e and "component 'c1'" in e
+            for e in errors
+        )
+
+    def test_inline_machine_dict_is_not_treated_as_machine_reference(self):
+        config = _compose(
+            components=[self._shell_component_remote("c1", {
+                "machine": {"type": "ssh", "host": "10.0.0.5"},
+            })],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+        )
+        errors = ComposeValidator(config).validate()
+        assert not any("non-existent machine" in e for e in errors)
+
+    def test_inline_machine_with_id_rejected(self):
+        config = _compose(
+            components=[self._shell_component_remote("c1", {
+                "machine": {"id": "x", "type": "ssh", "host": "10.0.0.5"},
+            })],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+        )
+        errors = ComposeValidator(config).validate()
+        assert any("Inline machine cannot have `id`" in e for e in errors)
+
+    def test_machines_entry_without_id_reports_error(self):
+        config = _compose(
+            components=[_shell_component("c1")],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+            machines=[{"type": "ssh", "host": "h1"}],
+        )
+        errors = ComposeValidator(config).validate()
+        assert any("must have an `id`" in e for e in errors)
+
+    def test_dispatch_inlines_string_machine_ref(self):
+        from mindor.core.component.base import ComponentGlobalConfigs, ComponentService
+        from mindor.core.component.component import create_component
+
+        config = _compose(
+            components=[self._shell_component_remote("c1", "lab")],
+            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
+            machines=[{"id": "lab", "type": "ssh", "host": "10.0.0.5", "user": "hanyeol"}],
+        )
+        global_configs = ComponentGlobalConfigs.create(
+            machines=config.machines,
+            components=config.components,
+            listeners=config.listeners,
+            gateways=config.gateways,
+            workflows=config.workflows,
+        )
+        component = create_component("c1", config.components[0], global_configs, daemon=False, cache=False)
+        resolved = component._resolve_runtime_remote_machine()
+        assert resolved.runtime.remote.machine.host == "10.0.0.5"
+        assert resolved.runtime.remote.machine.user == "hanyeol"
 
 
 class TestWorkflowReferencesInListeners:

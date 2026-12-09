@@ -1,28 +1,27 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Tuple
-from mindor.dsl.schema.runtime import VastaiRuntimeConfig
+from typing import Any, Dict, Optional
+from mindor.dsl.schema.machine import VastaiMachineConfig
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.utils.transport.vastai_client import VastaiClient, VastaiClientParams
 from mindor.core.logger import logging
-from .common import CommonRuntime
+from .common import CommonMachine
 
-class VastaiRuntime(CommonRuntime):
+class VastaiMachine(CommonMachine):
     """Lifecycle wrapper around a single Vast.ai GPU instance.
 
-    Mirrors the shape of ``RunPodRuntime`` / ``LocalVirtualEnvRuntime`` /
-    ``DockerContainer``: the instance owns one Vast.ai instance and exposes
-    ``create`` / ``start`` / ``stop`` / ``remove`` for its lifecycle.
-    Knows nothing about IPC — callers that talk to a worker inside the
-    instance open their own transport (typically a WebSocket to the
-    host-side public IP + mapped port).
+    Owns one instance and exposes ``create`` / ``claim`` / ``start`` /
+    ``stop`` / ``remove`` for its lifecycle. Knows nothing about IPC —
+    callers that talk to a worker inside the instance open their own
+    transport (typically a WebSocket to the host-side public IP + mapped
+    port).
     """
-    config: VastaiRuntimeConfig
+    config: VastaiMachineConfig
 
     def __init__(
         self,
         worker_id: str,
-        config: VastaiRuntimeConfig,
+        config: VastaiMachineConfig,
         verbose: bool = False,
     ):
         super().__init__(config, verbose)
@@ -140,7 +139,7 @@ class VastaiRuntime(CommonRuntime):
         self._instance = None
 
     @staticmethod
-    def _build_client_params(config: VastaiRuntimeConfig) -> VastaiClientParams:
+    def _build_client_params(config: VastaiMachineConfig) -> VastaiClientParams:
         return VastaiClientParams(
             api_key=config.api_key,
             gpu_type=config.gpu_type,

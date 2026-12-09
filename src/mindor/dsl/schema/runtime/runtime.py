@@ -11,8 +11,6 @@ RuntimeConfig = Annotated[
         VirtualEnvRuntimeConfig,
         DockerRuntimeConfig,
         AppleContainerRuntimeConfig,
-        RunPodRuntimeConfig,
-        VastaiRuntimeConfig,
     ],
     Field(discriminator="type")
 ]

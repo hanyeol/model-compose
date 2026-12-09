@@ -1,5 +1,6 @@
 from typing import Dict, List, Any
 from mindor.dsl.schema.controller import ControllerConfig
+from mindor.dsl.schema.machine import MachineConfig
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.listener import ListenerConfig
 from mindor.dsl.schema.gateway import GatewayConfig
@@ -12,6 +13,7 @@ class ControllerRuntimeSpecs:
     def __init__(
         self,
         controller: ControllerConfig,
+        machines: List[MachineConfig],
         components: List[ComponentConfig],
         listeners: List[ListenerConfig],
         gateways: List[GatewayConfig],
@@ -20,6 +22,7 @@ class ControllerRuntimeSpecs:
         loggers: List[LoggerConfig]
     ):
         self.controller: ControllerConfig = controller
+        self.machines: List[MachineConfig] = machines
         self.components: List[ComponentConfig] = components
         self.listeners: List[ListenerConfig] = listeners
         self.gateways: List[GatewayConfig] = gateways
@@ -37,6 +40,8 @@ class ControllerRuntimeSpecs:
 
         if getattr(self.controller.webui, "static_dir", None):
             specs["controller"]["webui"]["static_dir"] = "webui/static"
+
+        specs["machines"] = [ machine.model_dump() for machine in self.machines ]
 
         specs["components"] = [
             { **component.model_dump(), "runtime": "native" } for component in self.components

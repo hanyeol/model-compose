@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from enum import Enum
 from dataclasses import dataclass
 from mindor.dsl.schema.controller import ControllerConfig
+from mindor.dsl.schema.machine import MachineConfig
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.listener import ListenerConfig
 from mindor.dsl.schema.gateway import GatewayConfig
@@ -159,6 +160,7 @@ class ControllerService(AsyncService):
         self,
         config: ControllerConfig,
         workflows: List[WorkflowConfig],
+        machines: List[MachineConfig],
         components: List[ComponentConfig],
         systems: List[SystemConfig],
         listeners: List[ListenerConfig],
@@ -171,6 +173,7 @@ class ControllerService(AsyncService):
 
         self.config: ControllerConfig = config
         self.workflows: List[WorkflowConfig] = workflows
+        self.machines: List[MachineConfig] = machines
         self.components: List[ComponentConfig] = components
         self.listeners: List[ListenerConfig] = listeners
         self.gateways: List[GatewayConfig] = gateways
@@ -869,10 +872,10 @@ class ControllerService(AsyncService):
         return [ create_logger(f"logger-{index}", config, self.daemon, verbose) for index, config in enumerate(self.loggers or [ self._get_default_logger_config() ]) ]
 
     def _get_runtime_specs(self) -> ControllerRuntimeSpecs:
-        return ControllerRuntimeSpecs(self.config, self.components, self.listeners, self.gateways, self.workflows, self.tracers, self.loggers)
+        return ControllerRuntimeSpecs(self.config, self.machines, self.components, self.listeners, self.gateways, self.workflows, self.tracers, self.loggers)
 
     def _get_component_global_configs(self) -> ComponentGlobalConfigs:
-        return ComponentGlobalConfigs.create(self.components, self.listeners, self.gateways, self.workflows)
+        return ComponentGlobalConfigs.create(self.machines, self.components, self.listeners, self.gateways, self.workflows)
 
     def _get_default_logger_config(self) -> LoggerConfig:
         return ConsoleLoggerConfig(type=LoggerType.CONSOLE)
@@ -963,10 +966,6 @@ class ControllerService(AsyncService):
                 future: asyncio.Future[Tuple[TaskStatus, Optional[str]]] = asyncio.get_running_loop().create_future()
 
                 async def _on_stream_terminated(event: str, error: Optional[str]) -> None:
-                    # Consumer stopped reading (HTTP disconnect) or the stream raised —
-                    # fire the task's cancellation token so drivers that hold external
-                    # resources (SSH channels, subprocesses, browser sessions, etc.)
-                    # tear them down instead of waiting for the next explicit cancel.
                     if event == "cancelled":
                         cancellation_token.cancel()
 

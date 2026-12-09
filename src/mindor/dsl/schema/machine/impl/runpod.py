@@ -1,9 +1,10 @@
 from typing import Union, Literal, Optional, Dict
 from pydantic import Field
-from .common import RuntimeType, CommonRuntimeConfig
+from .common import MachineType, CommonMachineConfig
 
-class RunPodRuntimeConfig(CommonRuntimeConfig):
-    type: Literal[RuntimeType.RUNPOD]
+class RunPodMachineConfig(CommonMachineConfig):
+    """A named RunPod pod that components can target by machine ID."""
+    type: Literal[MachineType.RUNPOD]
 
     api_key: str = Field(..., description="RunPod API key used to authenticate against the RunPod control plane.")
 

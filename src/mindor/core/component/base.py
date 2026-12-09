@@ -9,6 +9,8 @@ from mindor.dsl.schema.action import ActionConfig
 from mindor.dsl.schema.listener import ListenerConfig
 from mindor.dsl.schema.gateway import GatewayConfig
 from mindor.dsl.schema.workflow import WorkflowConfig
+from mindor.dsl.schema.machine import MachineConfig, SshMachineConfig, RunPodMachineConfig, VastaiMachineConfig
+from mindor.dsl.schema.runtime import RemoteTransportConfig
 from mindor.dsl.schema.runtime import RuntimeType
 from mindor.core.foundation.async_service import AsyncService
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamEncodingIterator
@@ -42,6 +44,7 @@ class ActionResolver:
         return action.id, action
 
 class ComponentGlobalConfigs(BaseModel):
+    machines:   List[MachineConfig]   = Field(default_factory=list)
     components: List[ComponentConfig] = Field(default_factory=list)
     listeners:  List[ListenerConfig]  = Field(default_factory=list)
     gateways:   List[GatewayConfig]   = Field(default_factory=list)
@@ -49,12 +52,14 @@ class ComponentGlobalConfigs(BaseModel):
 
     @classmethod
     def create(cls,
+        machines:   List[MachineConfig],
         components: List[ComponentConfig],
         listeners:  List[ListenerConfig],
         gateways:   List[GatewayConfig],
         workflows:  List[WorkflowConfig],
     ) -> Self:
         return cls(
+            machines=machines,
             components=components,
             listeners=listeners,
             gateways=gateways,
@@ -124,7 +129,7 @@ class ComponentService(AsyncService):
         return requirements
 
     async def setup(self) -> None:
-        self._runtime_manager = self._create_runtime_manager(self.config.runtime.type)
+        self._runtime_manager = self._create_runtime_manager()
 
         if self._runtime_manager is not None:
             # Isolated runtime: provision its environment (image + container
@@ -314,32 +319,61 @@ class ComponentService(AsyncService):
 
         return create_component(id, config, self.global_configs, daemon=False)
 
-    def _create_runtime_manager(self, runtime_type: RuntimeType):
+    def _create_runtime_manager(self):
+        component_config = self._resolve_runtime_remote_machine()
+        remote = getattr(component_config.runtime, "remote", None)
+        machine_config = remote.machine if remote is not None else None
+
+        if isinstance(machine_config, RunPodMachineConfig):
+            from .runtime.runpod import ComponentRunPodMachineManager
+            return ComponentRunPodMachineManager(self.id, component_config, self.global_configs, machine_config)
+
+        if isinstance(machine_config, VastaiMachineConfig):
+            from .runtime.vastai import ComponentVastaiMachineManager
+            return ComponentVastaiMachineManager(self.id, component_config, self.global_configs, machine_config)
+
+        runtime_type = component_config.runtime.type
+
         if runtime_type == RuntimeType.PROCESS:
             from .runtime.process import ComponentProcessRuntimeManager
-            return ComponentProcessRuntimeManager(self.id, self.config, self.global_configs)
+            return ComponentProcessRuntimeManager(self.id, component_config, self.global_configs)
 
         if runtime_type == RuntimeType.VIRTUALENV:
             from .runtime.virtualenv import ComponentVirtualEnvRuntimeManager
-            return ComponentVirtualEnvRuntimeManager(self.id, self.config, self.global_configs)
+            return ComponentVirtualEnvRuntimeManager(self.id, component_config, self.global_configs)
 
         if runtime_type == RuntimeType.DOCKER:
             from .runtime.docker import ComponentDockerRuntimeManager
-            return ComponentDockerRuntimeManager(self.id, self.config, self.global_configs)
+            return ComponentDockerRuntimeManager(self.id, component_config, self.global_configs)
 
         if runtime_type == RuntimeType.APPLE_CONTAINER:
             from .runtime.apple_container import ComponentAppleContainerRuntimeManager
-            return ComponentAppleContainerRuntimeManager(self.id, self.config, self.global_configs)
-
-        if runtime_type == RuntimeType.RUNPOD:
-            from .runtime.runpod import ComponentRunPodRuntimeManager
-            return ComponentRunPodRuntimeManager(self.id, self.config, self.global_configs)
-
-        if runtime_type == RuntimeType.VASTAI:
-            from .runtime.vastai import ComponentVastaiRuntimeManager
-            return ComponentVastaiRuntimeManager(self.id, self.config, self.global_configs)
+            return ComponentAppleContainerRuntimeManager(self.id, component_config, self.global_configs)
 
         return None
+
+    def _resolve_runtime_remote_machine(self) -> ComponentConfig:
+        """Inline a named-machine reference so downstream managers always see
+        `runtime.remote.machine` as a resolved MachineConfig, never a bare id."""
+        remote = getattr(self.config.runtime, "remote", None)
+
+        if remote is None or not isinstance(remote.machine, str):
+            return self.config
+
+        resolved = None
+
+        for machine in self.global_configs.machines:
+            if machine.id == remote.machine:
+                resolved = machine
+                break
+
+        if resolved is None:
+            raise LookupError(f"runtime.remote.machine references unknown machine '{remote.machine}'")
+
+        projected_remote = remote.model_copy(update={"machine": resolved})
+        projected_runtime = self.config.runtime.model_copy(update={"remote": projected_remote})
+
+        return self.config.model_copy(update={"runtime": projected_runtime})
 
     def _build_runtime_event_forwarder(
         self,

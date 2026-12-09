@@ -1,27 +1,26 @@
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
-from mindor.dsl.schema.runtime import RunPodRuntimeConfig
+from mindor.dsl.schema.machine import RunPodMachineConfig
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.utils.transport.runpod_client import RunPodClient, RunPodClientParams
 from mindor.core.logger import logging
-from .common import CommonRuntime
+from .common import CommonMachine
 
-class RunPodRuntime(CommonRuntime):
+class RunPodMachine(CommonMachine):
     """Lifecycle wrapper around a single RunPod GPU pod.
 
-    Mirrors the shape of ``LocalVirtualEnvRuntime`` / ``LocalProcessRuntime`` /
-    ``DockerContainer``: the instance owns one pod and exposes
-    ``create`` / ``start`` / ``stop`` / ``remove`` for its lifecycle.
-    Knows nothing about IPC — callers that talk to a worker inside the pod
-    open their own transport (typically a WebSocket to the RunPod proxy URL).
+    Owns one pod and exposes ``create`` / ``claim`` / ``start`` / ``stop`` /
+    ``remove`` for its lifecycle. Knows nothing about IPC — callers that
+    talk to a worker inside the pod open their own transport (typically a
+    WebSocket to the RunPod proxy URL).
     """
-    config: RunPodRuntimeConfig
+    config: RunPodMachineConfig
 
     def __init__(
         self,
         worker_id: str,
-        config: RunPodRuntimeConfig,
+        config: RunPodMachineConfig,
         verbose: bool = False,
     ):
         super().__init__(config, verbose)
@@ -133,7 +132,7 @@ class RunPodRuntime(CommonRuntime):
         self._pod = None
 
     @staticmethod
-    def _build_client_params(config: RunPodRuntimeConfig) -> RunPodClientParams:
+    def _build_client_params(config: RunPodMachineConfig) -> RunPodClientParams:
         return RunPodClientParams(
             api_key=config.api_key,
             gpu_type=config.gpu_type,

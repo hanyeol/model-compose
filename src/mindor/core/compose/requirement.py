@@ -362,6 +362,7 @@ class RequirementCollector:
         from mindor.core.component.runtime.virtualenv import resolve_venv_label
 
         global_configs = ComponentGlobalConfigs.create(
+            machines=self.config.machines,
             components=self.config.components,
             listeners=self.config.listeners,
             gateways=self.config.gateways,

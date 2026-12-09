@@ -12,6 +12,7 @@ class ComposeManager:
         self.controller: ControllerService = create_controller(
             self.config.controller,
             self.config.workflows,
+            self.config.machines,
             self.config.components,
             self.config.systems,
             self.config.listeners,

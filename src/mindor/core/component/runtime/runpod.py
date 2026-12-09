@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import ComponentConfig
-from mindor.dsl.schema.runtime import RunPodRuntimeConfig
+from mindor.dsl.schema.machine import RunPodMachineConfig
 from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import (
     ComponentRuntimeManager,
@@ -12,7 +12,7 @@ from mindor.core.component.runtime.common import (
 from mindor.core.foundation.runtime.ipc_message import IpcMessage
 from mindor.core.foundation.runtime.ipc_websocket_channel import IpcWebsocketTransport, IpcWebsocketChannel
 from mindor.core.foundation.variable.time import parse_time
-from mindor.core.runtime.runpod import RunPodRuntime
+from mindor.core.machine.runpod import RunPodMachine
 from mindor.core.utils.transport.runpod_client import RunPodError
 from mindor.core.component.runtime.base.ipc_message import IpcStartPayload
 from mindor.core.foundation.project import get_component_state_path
@@ -35,7 +35,7 @@ _POD_DEFAULT_WORKSPACE_DIR = "/root/.mindor"
 # bootstrap-stage pod rolls over to the full bootstrap path quickly.
 _ATTACH_PROBE_TIMEOUT = 10.0
 
-class ComponentRunPodRuntimeWorker(ComponentRuntimeWorker):
+class ComponentRunPodMachineWorker(ComponentRuntimeWorker):
     """Component-side worker running inside a RunPod pod over a WebSocket."""
     def __init__(
         self,
@@ -75,7 +75,7 @@ class ComponentRunPodRuntimeWorker(ComponentRuntimeWorker):
         except Exception:
             pass
 
-class ComponentRunPodRuntimeProxy(ComponentRuntimeProxy):
+class ComponentRunPodMachineProxy(ComponentRuntimeProxy):
     """WebSocket-based IPC proxy for RunPod-spawned workers."""
     channel: IpcWebsocketTransport
 
@@ -85,30 +85,31 @@ class ComponentRunPodRuntimeProxy(ComponentRuntimeProxy):
     async def _recv_message(self) -> Optional[bytes]:
         return await self.channel.recv()
 
-class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
-    """Manager for a component backed by a RunPod GPU pod."""
+class ComponentRunPodMachineManager(ComponentRuntimeManager):
+    """Manager for a component whose execution is backed by a RunPod GPU pod."""
     def __init__(
         self,
         component_id: str,
         component_config: ComponentConfig,
         global_configs: ComponentGlobalConfigs,
+        machine_config: RunPodMachineConfig,
     ):
         super().__init__(component_id, component_config, global_configs)
 
-        self._runtime_config: RunPodRuntimeConfig = component_config.runtime
-        self._start_timeout = parse_time(self._runtime_config.start_timeout) if self._runtime_config.start_timeout is not None else None
-        self._stop_timeout  = parse_time(self._runtime_config.stop_timeout) if self._runtime_config.stop_timeout is not None else None
+        self._machine_config: RunPodMachineConfig = machine_config
+        self._start_timeout = parse_time(self._machine_config.start_timeout) if self._machine_config.start_timeout is not None else None
+        self._stop_timeout  = parse_time(self._machine_config.stop_timeout) if self._machine_config.stop_timeout is not None else None
 
         self._auth_token: Optional[str] = None
-        self._runtime: Optional[RunPodRuntime] = None
+        self._machine: Optional[RunPodMachine] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "runpod", "websockets" ]
 
     async def _setup(self) -> None:
-        self._runtime = RunPodRuntime(
+        self._machine = RunPodMachine(
             worker_id=self.worker_id,
-            config=self._runtime_config,
+            config=self._machine_config,
         )
 
         # Claim an existing pod only when a prior session recorded both its
@@ -121,11 +122,11 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         if state is not None:
             pod_id, self._auth_token = state
 
-            if await self._runtime.claim(pod_id):
+            if await self._machine.claim(pod_id):
                 logging.info(
                     "runpod: component '%s' claimed pod %s",
                     self.worker_id,
-                    self._runtime.pod_id,
+                    self._machine.pod_id,
                 )
 
                 return
@@ -139,18 +140,18 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         await self._provision_runtime()
 
     async def _teardown(self) -> None:
-        if self._runtime is None:
+        if self._machine is None:
             return
 
         try:
-            await self._runtime.remove()
+            await self._machine.remove()
             self._discard_pod_state()
         finally:
-            self._runtime = None
+            self._machine = None
 
     async def _launch(self) -> IpcWebsocketTransport:
         try:
-            await self._runtime.start()
+            await self._machine.start()
         except RunPodError as e:
             # Resume can fail permanently when the pod's host machine ran out
             # of free GPUs while stopped (reallocated to another user), or on
@@ -161,17 +162,17 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
             logging.warning(
                 "runpod: component '%s' failed to resume pod %s: %s",
                 self.worker_id,
-                self._runtime.pod_id,
+                self._machine.pod_id,
                 e,
             )
 
             logging.warning(
                 "runpod: terminating pod %s and provisioning a fresh one for component '%s'",
-                self._runtime.pod_id,
+                self._machine.pod_id,
                 self.worker_id,
             )
 
-            await self._runtime.remove()
+            await self._machine.remove()
             self._discard_pod_state()
 
             await self._provision_runtime()
@@ -187,7 +188,7 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
             logging.info(
                 "runpod: component '%s' attached to pod %s without re-bootstrap (worker already serving)",
                 self.worker_id,
-                self._runtime.pod_id,
+                self._machine.pod_id,
             )
 
             return transport
@@ -196,7 +197,7 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
 
         try:
             status = await self._upload_mindor_source(
-                url=f"{self._runtime.proxy_http_url}/",
+                url=f"{self._machine.proxy_http_url}/",
                 auth_token=self._auth_token,
                 timeout=self._start_timeout,
             )
@@ -205,13 +206,13 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
                 logging.info(
                     "runpod: component '%s' skipped install; pod %s already has the current `mindor` package",
                     self.worker_id,
-                    self._runtime.pod_id,
+                    self._machine.pod_id,
                 )
             else:
                 logging.info(
                     "runpod: component '%s' installed `mindor` package on pod %s",
                     self.worker_id,
-                    self._runtime.pod_id,
+                    self._machine.pod_id,
                 )
 
             return await self._attach_channel()
@@ -221,7 +222,7 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
             # start() to retry. Attach failures are often transient too
             # (slow bootstrap exceeding start_timeout), so don't terminate.
             try:
-                await self._runtime.stop()
+                await self._machine.stop()
             except Exception:
                 pass
             raise
@@ -232,10 +233,10 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         except Exception as e:
             logging.warning("runpod: component '%s' channel close failed: %s", self.worker_id, e)
 
-        await self._runtime.stop()
+        await self._machine.stop()
 
-    def _create_proxy(self, channel: IpcWebsocketTransport) -> ComponentRunPodRuntimeProxy:
-        proxy = ComponentRunPodRuntimeProxy(
+    def _create_proxy(self, channel: IpcWebsocketTransport) -> ComponentRunPodMachineProxy:
+        proxy = ComponentRunPodMachineProxy(
             self.worker_id,
             self.component_config,
             self.global_configs,
@@ -254,11 +255,11 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         want a cheap "is worker already up?" probe pass a small ``timeout``."""
         budget = timeout if timeout is not None else self._start_timeout
         transport = IpcWebsocketTransport(
-            url=self._runtime.proxy_websocket_url,
+            url=self._machine.proxy_websocket_url,
             auth_token=self._auth_token,
             connect_timeout=min(60.0, budget),
-            ping_interval=parse_time(self._runtime_config.ping_interval) or None,
-            ping_timeout=parse_time(self._runtime_config.ping_timeout) or None,
+            ping_interval=parse_time(self._machine_config.ping_interval) or None,
+            ping_timeout=parse_time(self._machine_config.ping_timeout) or None,
         )
 
         loop = asyncio.get_event_loop()
@@ -274,7 +275,7 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
             except Exception as e:
                 if loop.time() > deadline:
                     raise TimeoutError(
-                        f"pod {self._runtime.pod_id} worker did not accept websocket connection "
+                        f"pod {self._machine.pod_id} worker did not accept websocket connection "
                         f"within {budget}s: {e}"
                     ) from e
 
@@ -283,7 +284,7 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         logging.info(
             "runpod: component '%s' websocket transport connected to pod %s",
             self.worker_id,
-            self._runtime.pod_id,
+            self._machine.pod_id,
         )
 
         return transport
@@ -294,21 +295,21 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         and as the recovery path when a resume fails irrecoverably."""
         self._auth_token = secrets.token_urlsafe(32)
 
-        await self._runtime.create(
-            image=self._runtime_config.image or _POD_BASE_IMAGE,
+        await self._machine.create(
+            image=self._machine_config.image or _POD_BASE_IMAGE,
             env=self._build_pod_environment(),
-            docker_args=self._build_pod_bootstrap(self._runtime_config.worker_port),
+            docker_args=self._build_pod_bootstrap(self._machine_config.worker_port),
         )
 
         # Keep the pod RUNNING: `_launch` runs immediately after and would
         # just pay a resume round-trip (~30s) to flip STOPPED back to RUNNING.
         # Billing exposure is bounded by `_shutdown`'s stop on normal exit.
-        self._save_pod_state(self._runtime.pod_id, self._auth_token)
+        self._save_pod_state(self._machine.pod_id, self._auth_token)
 
         logging.info(
             "runpod: component '%s' provisioned (pod %s)",
             self.worker_id,
-            self._runtime.pod_id,
+            self._machine.pod_id,
         )
 
     def _build_pod_bootstrap(self, worker_port: int) -> str:
@@ -404,7 +405,7 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         # loop while the interpreter compiles bytecode for every module.
         env["UV_COMPILE_BYTECODE"] = "1"
 
-        if self._runtime_config.network_volume_id:
+        if self._machine_config.network_volume_id:
             # MooseFS backs RunPod network volumes; its hardlink support is
             # unreliable across clients — uv's default hardlink install
             # produces stale file handles mid-write on larger wheels (seen
@@ -417,13 +418,13 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
             # exceeded". Point TMPDIR at the volume so staging has room.
             env["TMPDIR"] = f"{self._get_pod_workspace_root()}/tmp"
 
-        if self._runtime_config.environment:
-            env.update(self._runtime_config.environment)
+        if self._machine_config.environment:
+            env.update(self._machine_config.environment)
 
         env["MINDOR_WORKER_AUTH_TOKEN"] = self._auth_token
-        env["MINDOR_WORKER_PORT"] = str(self._runtime_config.worker_port)
-        env["MINDOR_WORKER_PING_INTERVAL"] = str(self._runtime_config.ping_interval)
-        env["MINDOR_WORKER_PING_TIMEOUT"] = str(self._runtime_config.ping_timeout)
+        env["MINDOR_WORKER_PORT"] = str(self._machine_config.worker_port)
+        env["MINDOR_WORKER_PING_INTERVAL"] = str(self._machine_config.ping_interval)
+        env["MINDOR_WORKER_PING_TIMEOUT"] = str(self._machine_config.ping_timeout)
 
         # Host-side mindor version — the pod's upload server replies 304 to
         # the host when its on-disk cache already matches this value, so the
@@ -435,8 +436,8 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
     def _get_pod_workspace_root(self) -> str:
         """Mindor source + pip cache + site-packages root. Network volume
         mount when attached (persistent), container disk otherwise."""
-        if self._runtime_config.network_volume_id:
-            return self._runtime_config.volume_mount_path
+        if self._machine_config.network_volume_id:
+            return self._machine_config.volume_mount_path
 
         return _POD_DEFAULT_WORKSPACE_DIR
 
@@ -472,10 +473,10 @@ class ComponentRunPodRuntimeManager(ComponentRuntimeManager):
         the host, scoped by compose project namespace."""
         return get_component_state_path(self.worker_id) / "runpod.json"
 
-def _worker_factory(message: IpcMessage, websocket: Any) -> ComponentRunPodRuntimeWorker:
+def _worker_factory(message: IpcMessage, websocket: Any) -> ComponentRunPodMachineWorker:
     payload = IpcStartPayload.model_validate(message.payload or {})
 
-    return ComponentRunPodRuntimeWorker(
+    return ComponentRunPodMachineWorker(
         payload.component_id,
         payload.component_config,
         payload.global_configs,

@@ -47,6 +47,11 @@ class TestStringShorthand:
         assert isinstance(cfg.model, LocalModelConfig)
         assert cfg.model.path == "./weights/vae"
 
+    def test_url_string_infers_local_provider_with_url(self):
+        cfg = ModelSubmoduleConfig.model_validate("https://example.com/weights.safetensors")
+        assert isinstance(cfg.model, LocalModelConfig)
+        assert cfg.model.url.endpoint == "https://example.com/weights.safetensors"
+
     def test_string_shorthand_leaves_siblings_at_defaults(self):
         cfg = ModelSubmoduleConfig.model_validate("org/repo")
         assert cfg.checkpoint is None
@@ -78,6 +83,15 @@ class TestFlatShorthand:
         cfg = ModelSubmoduleConfig.model_validate({"name": "sdxl-base"})
         assert isinstance(cfg.model, NamedModelConfig)
         assert cfg.model.name == "sdxl-base"
+
+    def test_flat_url_promoted_into_local_model(self):
+        cfg = ModelSubmoduleConfig.model_validate({
+            "url": "https://example.com/weights.safetensors",
+            "checkpoint": "weights.safetensors",
+        })
+        assert isinstance(cfg.model, LocalModelConfig)
+        assert cfg.model.url.endpoint == "https://example.com/weights.safetensors"
+        assert cfg.checkpoint == "weights.safetensors"
 
     def test_flat_with_revision_promotes_only_model_keys(self):
         cfg = ModelSubmoduleConfig.model_validate({
@@ -137,6 +151,11 @@ class TestNestedForm:
         cfg = ModelSubmoduleConfig.model_validate({"model": "/weights/x"})
         assert isinstance(cfg.model, LocalModelConfig)
         assert cfg.model.path == "/weights/x"
+
+    def test_nested_model_as_url_desugars_to_local_with_url(self):
+        cfg = ModelSubmoduleConfig.model_validate({"model": "https://example.com/w.bin"})
+        assert isinstance(cfg.model, LocalModelConfig)
+        assert cfg.model.url.endpoint == "https://example.com/w.bin"
 
     def test_nested_model_without_provider_but_with_repository(self):
         cfg = ModelSubmoduleConfig.model_validate({"model": {"repository": "org/repo"}})

@@ -14,13 +14,13 @@ import asyncio, sys, time
 class GenericMachine(CommonMachine):
     """User-provided machine reached over SSH.
 
-    Peers with ``CloudMachine`` subclasses under ``MachineService``. The
-    machine is addressed directly (no provider API) — the only remote work
-    on first ``start`` is uploading the host mindor source to
+    Peers with ``ManagedMachine`` subclasses under ``MachineService``.
+    The machine is addressed directly (no provider API) — the only remote
+    work on first ``start`` is uploading the host mindor source to
     ``{working_dir}/.mindor-src/`` and installing bootstrap requirements
     into ``{working_dir}/.site-packages/``. Each ``open_channel`` then
     opens a fresh SSH exec session running the same ``machine.worker``
-    module that the in-pod dispatcher spawns for cloud machines, so the
+    module that the in-pod dispatcher spawns for managed machines, so the
     peek + venv-reexec flow is identical on both transports.
 
     ``stop``/``remove`` are soft: the remote host isn't ours to pause or

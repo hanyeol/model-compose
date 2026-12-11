@@ -5,13 +5,13 @@ from mindor.dsl.schema.machine import RunPodMachineConfig
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.utils.transport.runpod_client import RunPodClient, RunPodClientParams, RunPodError
 from mindor.core.logger import logging
-from .cloud import CloudMachine
+from .managed import ManagedMachine
 
-class RunPodMachine(CloudMachine):
-    """Cloud-machine + in-pod dispatcher driver for a RunPod GPU pod.
+class RunPodMachine(ManagedMachine):
+    """Managed-machine + in-pod dispatcher driver for a RunPod GPU pod.
 
     Common lifecycle (claim/provision/probe/upload/attach, state file I/O,
-    env building) lives in ``CloudMachine``; this class wires in the
+    env building) lives in ``ManagedMachine``; this class wires in the
     RunPod-specific bits: ``RunPodClient`` calls, pod-id property, GraphQL-
     safe ``docker_args`` bootstrap wrapping."""
     config: RunPodMachineConfig

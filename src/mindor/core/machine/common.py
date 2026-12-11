@@ -6,16 +6,17 @@ from mindor.core.foundation.runtime.ipc_channel import IpcChannel
 class CommonMachine(ABC):
     """Lifecycle contract for a remote compute target used by components.
 
-    Implemented by both self-provided hosts (``GenericMachine``) and
-    cloud-managed pods (``CloudMachine`` and its subclasses —
-    ``RunPodMachine``, ``VastaiMachine``). ``MachineService`` holds
-    instances of this base and refcounts them across components; runtime
-    managers (``process``, ``virtualenv``) program against this contract
-    and don't know the machine-type specifics.
+    Implemented by both self-managed hosts reached over SSH
+    (``GenericMachine``) and provider-managed pods/instances
+    (``ManagedMachine`` and its subclasses — ``RunPodMachine``,
+    ``VastaiMachine``). ``MachineService`` holds instances of this base
+    and refcounts them across components; runtime managers (``process``,
+    ``virtualenv``) program against this contract and don't know the
+    machine-type specifics.
 
     ``open_channel`` returns an ``IpcChannel`` — either an
-    ``IpcWebSocketTransport`` (cloud) or an ``IpcSshChannel`` (SSH host);
-    ``ComponentMachineProxy`` consumes whichever variant it gets.
+    ``IpcWebSocketTransport`` (managed) or an ``IpcSshChannel`` (SSH
+    host); ``ComponentMachineProxy`` consumes whichever variant it gets.
     """
 
     machine_id: str
@@ -46,11 +47,12 @@ class CommonMachine(ABC):
     @abstractmethod
     async def stop(self) -> None:
         """Pause the machine without destroying provisioned state. For
-        cloud pods this stops billing; for SSH hosts (not owned by us)
-        this is typically a no-op aside from closing idle channels."""
+        managed pods/instances this stops billing; for SSH hosts (not
+        owned by us) this is typically a no-op aside from closing idle
+        channels."""
 
     @abstractmethod
     async def remove(self) -> None:
-        """Release the machine and drop any state we own. For cloud pods
-        this terminates and discards the state file; for SSH hosts this
-        closes the shared transport."""
+        """Release the machine and drop any state we own. For managed
+        pods/instances this terminates and discards the state file; for
+        SSH hosts this closes the shared transport."""

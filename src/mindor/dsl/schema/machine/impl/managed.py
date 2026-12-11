@@ -2,11 +2,16 @@ from typing import Union
 from pydantic import Field
 from .common import CommonMachineConfig
 
-class CloudMachineConfig(CommonMachineConfig):
-    """Shared base for cloud-managed machine configs (RunPod, Vast.ai).
+class ManagedMachineConfig(CommonMachineConfig):
+    """Shared base for configs whose machine lifecycle model-compose owns
+    end-to-end (create / resume / pause / terminate via provider API) —
+    currently RunPod and Vast.ai. A self-managed host reached over SSH is
+    ``GenericMachineConfig`` instead, even when it lives on AWS / GCP /
+    Azure: "managed" here means "model-compose provisions it", not "runs
+    in a cloud".
 
-    Carries the orchestrator-level knobs the base ``CloudMachine`` reads
-    directly — WebSocket IPC keepalive and cloud lifecycle timeouts.
+    Carries the orchestrator-level knobs the base ``ManagedMachine`` reads
+    directly — WebSocket IPC keepalive and provider lifecycle timeouts.
     Resource provisioning fields (API key, GPU catalog identifiers, image,
     storage) stay on the concrete subclasses so each provider owns its
     own DSL-level vocabulary.

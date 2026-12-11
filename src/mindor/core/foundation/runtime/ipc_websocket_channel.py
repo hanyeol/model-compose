@@ -100,7 +100,7 @@ class IpcWebSocketListener(IpcChannelListener):
         return hmac.compare_digest(auth_token, self.auth_token)
 
 class IpcWebSocketTransport(IpcChannel):
-    """Host-side WS client used by ``CloudMachine._attach`` to reach
+    """Host-side WS client used by ``ManagedMachine._attach`` to reach
     the in-machine dispatcher. Each successful ``connect()`` yields one
     channel that the dispatcher pairs with a fresh subprocess on the far
     side.

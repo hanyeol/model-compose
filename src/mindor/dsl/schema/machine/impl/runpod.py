@@ -1,9 +1,9 @@
 from typing import Literal, Optional
 from pydantic import Field
 from .common import MachineType
-from .cloud import CloudMachineConfig
+from .managed import ManagedMachineConfig
 
-class RunPodMachineConfig(CloudMachineConfig):
+class RunPodMachineConfig(ManagedMachineConfig):
     """A named RunPod pod that components can target by machine ID."""
     type: Literal[MachineType.RUNPOD]
 

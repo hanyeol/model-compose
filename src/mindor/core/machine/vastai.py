@@ -5,14 +5,14 @@ from mindor.dsl.schema.machine import VastaiMachineConfig
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.utils.transport.vastai_client import VastaiClient, VastaiClientParams, VastaiError
 from mindor.core.logger import logging
-from .cloud import CloudMachine
+from .managed import ManagedMachine
 
-class VastaiMachine(CloudMachine):
-    """Cloud-machine + in-instance dispatcher driver for a Vast.ai GPU
+class VastaiMachine(ManagedMachine):
+    """Managed-machine + in-instance dispatcher driver for a Vast.ai GPU
     instance.
 
     Common lifecycle (claim/provision/probe/upload/attach, state file I/O,
-    env building) lives in ``CloudMachine``; this class wires in the
+    env building) lives in ``ManagedMachine``; this class wires in the
     Vast.ai-specific bits: ``VastaiClient`` calls, instance-id property,
     multi-line ``onstart_cmd`` bootstrap."""
     config: VastaiMachineConfig

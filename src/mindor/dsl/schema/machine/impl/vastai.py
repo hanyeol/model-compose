@@ -1,9 +1,9 @@
 from typing import Literal, Optional
 from pydantic import Field
 from .common import MachineType
-from .cloud import CloudMachineConfig
+from .managed import ManagedMachineConfig
 
-class VastaiMachineConfig(CloudMachineConfig):
+class VastaiMachineConfig(ManagedMachineConfig):
     """A named Vast.ai instance that components can target by machine ID."""
     type: Literal[MachineType.VASTAI]
 

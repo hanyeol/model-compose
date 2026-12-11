@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from typing import Any, Dict, Mapping, Optional, Tuple
-from mindor.dsl.schema.machine import CloudMachineConfig
+from mindor.dsl.schema.machine import ManagedMachineConfig
 from mindor.core.foundation.package import mindor as mindor_package
 from mindor.core.foundation.project import get_machine_state_path
 from mindor.core.foundation.runtime.ipc_websocket_channel import IpcWebSocketTransport
@@ -12,9 +12,13 @@ from pathlib import Path
 from .common import CommonMachine
 import asyncio, json, secrets
 
-class CloudMachine(CommonMachine):
-    """Cloud-managed pod/instance base: owns one provider resource and the
-    in-machine dispatcher running inside it.
+class ManagedMachine(CommonMachine):
+    """Provider-managed pod/instance base: owns one provider resource and
+    the in-machine dispatcher running inside it. "Managed" means
+    model-compose creates / resumes / pauses / terminates the machine via
+    the provider's API — currently RunPod and Vast.ai. A self-managed host
+    reached over SSH is ``GenericMachine``, even when it lives on AWS /
+    GCP / Azure.
 
     Lifecycle is driven by ``MachineService`` via refcount —
     ``start`` on first acquire, ``remove`` on last release. Each
@@ -32,10 +36,10 @@ class CloudMachine(CommonMachine):
     _DEFAULT_WORKSPACE_DIR: str = "/root/.mindor"
     _ATTACH_PROBE_TIMEOUT: float = 10.0
 
-    def __init__(self, machine_id: str, config: CloudMachineConfig, worker_module: str, verbose: bool = False):
+    def __init__(self, machine_id: str, config: ManagedMachineConfig, worker_module: str, verbose: bool = False):
         super().__init__(machine_id)
 
-        self.config: CloudMachineConfig = config
+        self.config: ManagedMachineConfig = config
         self.verbose: bool = verbose
 
         self._worker_module: str = worker_module
@@ -51,7 +55,7 @@ class CloudMachine(CommonMachine):
 
     @property
     def resource_name(self) -> str:
-        """Cloud-side name tag used on create / claim. Prefixed with
+        """Provider-side name tag used on create / claim. Prefixed with
         ``mindor-`` so parallel compose projects on the same account don't
         collide with non-mindor pods or each other (the machine_id already
         carries the ``shared-`` vs worker_id disambiguation from the
@@ -236,7 +240,7 @@ class CloudMachine(CommonMachine):
     def _build_environment(self) -> Dict[str, str]:
         """Dispatcher + per-component venv environment. Shared keys land
         first; ``_build_environment_extensions`` adds subclass-specific
-        tunings (cloud volume knobs, etc.); the user's ``environment:``
+        tunings (network-volume knobs, etc.); the user's ``environment:``
         override wins over both; MINDOR_* keys are set last so they can't
         be overridden by user config."""
         workspace_dir = self._workspace_dir()
@@ -291,8 +295,8 @@ class CloudMachine(CommonMachine):
         return env
 
     def _build_environment_extensions(self) -> Dict[str, str]:
-        """Cloud-specific env additions. Network-volume knobs only kick in
-        when a volume is attached; otherwise this is empty and the base
+        """Managed-machine env additions. Network-volume knobs only kick
+        in when a volume is attached; otherwise this is empty and the base
         env carries everything."""
         env: Dict[str, str] = {}
 
@@ -495,8 +499,8 @@ class CloudMachine(CommonMachine):
     @abstractmethod
     async def _claim(self, resource_id: str) -> bool:
         """Adopt an existing pod/instance by provider id without touching
-        the cloud beyond a status check. Returns False when the resource
-        is no longer discoverable on the account."""
+        the provider beyond a status check. Returns False when the
+        resource is no longer discoverable on the account."""
 
     @abstractmethod
     async def _resume(self) -> None:

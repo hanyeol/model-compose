@@ -19,6 +19,26 @@ workflow:
     input: ${input}
     output: ${output as video/mp4}
 
+machine:
+  id: minimax-pod
+  type: runpod
+  api_key: ${env.RUNPOD_API_KEY}
+  # MiniMax-H3 weights are gated. Host env vars are NOT auto-forwarded into the pod, so `HF_TOKEN` is forwarded via `environment` below.
+  environment:
+    HF_TOKEN: ${env.HF_TOKEN}
+  # Exact GPU catalog name. See https://docs.runpod.io/references/gpu-types for the full list.
+  gpu_type: ${env.RUNPOD_GPU_TYPE | NVIDIA H100 80GB HBM3}
+  gpu_count: ${env.RUNPOD_GPU_COUNT as integer | 1}
+  # SECURE pins to Secure cloud; change to COMMUNITY (cheaper) or ALL (search both tiers for inventory).
+  cloud_type: ${env.RUNPOD_CLOUD_TYPE | SECURE}
+  # Pre-create a network volume in the RunPod dashboard, in a data center with H100 availability.
+  # A 100 GB volume is the practical minimum: checkpoint (~70 GB) + pip cache. Weights persist across stop/resume.
+  network_volume_id: ${env.RUNPOD_VOLUME_ID}
+  # First-time shard pull from Hugging Face is slow; later resumes take seconds.
+  start_timeout: 45m
+  # GPU billing pauses on stop; the next request resumes the same pod in seconds.
+  idle_timeout: 10m
+
 component:
   type: model
   task: text-to-video
@@ -28,25 +48,8 @@ component:
   # H100 SXM (80 GB) fits the full Omni-Transformer without CPU offload. On a 24 GB consumer GPU, set `cpu_offload: true` and lower `gpu_type` below.
   cpu_offload: false
   max_concurrent_count: 1
-  # MiniMax-H3 weights are gated. Host env vars are NOT auto-forwarded into the pod, so `HF_TOKEN` is forwarded via `runtime.environment` below.
   model: MiniMaxAI/MiniMax-H3
-  runtime:
-    type: runpod
-    api_key: ${env.RUNPOD_API_KEY}
-    environment:
-      HF_TOKEN: ${env.HF_TOKEN}
-    # Exact GPU catalog name. See https://docs.runpod.io/references/gpu-types for the full list.
-    gpu_type: ${env.RUNPOD_GPU_TYPE | NVIDIA H100 80GB HBM3}
-    gpu_count: ${env.RUNPOD_GPU_COUNT as integer | 1}
-    # SECURE pins to Secure cloud; change to COMMUNITY (cheaper) or ALL (search both tiers for inventory).
-    cloud_type: ${env.RUNPOD_CLOUD_TYPE | SECURE}
-    # Pre-create a network volume in the RunPod dashboard, in a data center with H100 availability.
-    # A 100 GB volume is the practical minimum: checkpoint (~70 GB) + pip cache. Weights persist across stop/resume.
-    network_volume_id: ${env.RUNPOD_VOLUME_ID}
-    # First-time shard pull from Hugging Face is slow; later resumes take seconds.
-    start_timeout: 45m
-    # GPU billing pauses on stop; the next request resumes the same pod in seconds.
-    idle_timeout: 10m
+  runtime: process@minimax-pod
   action:
     prompt: ${input.prompt}
     negative_prompt: ${input.negative_prompt}

@@ -33,7 +33,7 @@ component:
   step_count: 4
   dwd: true
   # Driver auto-picks the subfolder (`pi_h3_<step_count>step[_dwd]_adapter`) from the fields above.
-  distillation: Lakonik/pi-H3
+  # distillation: Lakonik/pi-H3
   # LakonLab FP8 weight quantization. Blackwell-class GPUs only (B200 / H200); keep unset otherwise.
   # quantization:
   #   type: fp8

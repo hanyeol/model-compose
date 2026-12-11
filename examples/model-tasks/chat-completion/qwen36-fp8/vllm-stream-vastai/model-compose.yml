@@ -19,6 +19,29 @@ workflow:
     input: ${input}
     output: ${output as stream/text}
 
+machine:
+  id: qwen36-fp8-instance
+  type: vastai
+  api_key: ${env.VASTAI_API_KEY}
+  # CUDA devel image (ships nvcc + headers) — `-runtime` has no nvcc,
+  # which blocks FlashInfer's sm120 CUTLASS MoE JIT on Blackwell.
+  image: pytorch/pytorch:2.13.0-cuda13.2-cudnn9-devel
+  # 20 GB default fills up: devel image ~10 GB + vLLM + FlashInfer
+  # cubin bundles + pip + inductor cache easily crosses 20 GB.
+  container_disk_gb: 60
+  # Names are whitespace-separated exactly as shown at
+  # https://cloud.vast.ai/create/.
+  gpu_type: ${env.VASTAI_GPU_TYPE | RTX PRO 6000 WS}
+  gpu_count: ${env.VASTAI_GPU_COUNT as integer | 1}
+  cloud_type: ${env.VASTAI_CLOUD_TYPE | VERIFIED}
+  # Pre-create a network volume in the Vast.ai dashboard. Weights are
+  # ~70 GB bf16 plus torch inductor cache — plan for 120 GB+.
+  network_volume_id: ${env.VASTAI_VOLUME_ID}
+  # First-time ~70 GB download plus engine warmup (CUDA graph capture,
+  # kernel autotune) — 45m is a safe ceiling.
+  start_timeout: 45m
+  idle_timeout: 10m
+
 component:
   type: model
   task: chat-completion
@@ -53,34 +76,7 @@ component:
       num_speculative_tokens: 3
   reasoning_parser:
     end_tag: "</think>"
-  runtime:
-    type: vastai
-    api_key: ${env.VASTAI_API_KEY}
-
-    # CUDA devel image (ships nvcc + headers) — `-runtime` has no nvcc,
-    # which blocks FlashInfer's sm120 CUTLASS MoE JIT on Blackwell.
-    image: pytorch/pytorch:2.13.0-cuda13.2-cudnn9-devel
-
-    # 20 GB default fills up: devel image ~10 GB + vLLM + FlashInfer
-    # cubin bundles + pip + inductor cache easily crosses 20 GB.
-    container_disk_gb: 60
-
-    # Names are whitespace-separated exactly as shown at
-    # https://cloud.vast.ai/create/.
-    gpu_type: ${env.VASTAI_GPU_TYPE | RTX PRO 6000 WS}
-    gpu_count: ${env.VASTAI_GPU_COUNT as integer | 1}
-
-    cloud_type: ${env.VASTAI_CLOUD_TYPE | VERIFIED}
-
-    # Pre-create a network volume in the Vast.ai dashboard. Weights are
-    # ~70 GB bf16 plus torch inductor cache — plan for 120 GB+.
-    network_volume_id: ${env.VASTAI_VOLUME_ID}
-
-    idle_timeout: 10m
-
-    # First-time ~70 GB download plus engine warmup (CUDA graph capture,
-    # kernel autotune) — 45m is a safe ceiling.
-    start_timeout: 45m
+  runtime: process@qwen36-fp8-instance
   action:
     messages:
       - role: system

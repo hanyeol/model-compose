@@ -31,15 +31,7 @@ component:
     #url: https://drive.usercontent.google.com/download?id=1XsySc2rDCzoqZ0-Ph1dFYQ49_APb5Eay&export=download&confirm=t
     #bundled: true
   max_concurrent_count: 1
-  runtime:
-    type: virtualenv
-    path: .venv/misc-filter
-    remote:
-      type: ssh
-      host: 192.168.0.235
-      user: astaria
-      key: ~/.ssh/brain-wave-key.pem
-      working_dir: ~/Projects/model-compose/examples
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     params:

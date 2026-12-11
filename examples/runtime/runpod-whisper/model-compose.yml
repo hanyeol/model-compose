@@ -22,6 +22,19 @@ workflow:
     output:
       transcription: ${output as json}
 
+machine:
+  id: whisper-pod
+  type: runpod
+  api_key: ${env.RUNPOD_API_KEY}
+  # Exact GPU catalog name; see https://docs.runpod.io/references/gpu-types.
+  gpu_type: ${env.RUNPOD_GPU_TYPE | NVIDIA GeForce RTX 4090}
+  gpu_count: ${env.RUNPOD_GPU_COUNT as integer | 1}
+  # ALL searches Community and Secure; pin to COMMUNITY or SECURE for a specific tier.
+  cloud_type: ${env.RUNPOD_CLOUD_TYPE | ALL}
+  # Pre-create a network volume in the RunPod dashboard; weights persist across stop/resume.
+  network_volume_id: ${env.RUNPOD_VOLUME_ID}
+  idle_timeout: 5m
+
 component:
   id: whisper
   type: model
@@ -31,21 +44,7 @@ component:
   model: openai/whisper-large-v3-turbo
   device: cuda
   max_concurrent_count: 1
-  runtime:
-    type: runpod
-    api_key: ${env.RUNPOD_API_KEY}
-
-    # Exact GPU catalog name; see https://docs.runpod.io/references/gpu-types.
-    gpu_type: ${env.RUNPOD_GPU_TYPE | NVIDIA GeForce RTX 4090}
-    gpu_count: ${env.RUNPOD_GPU_COUNT as integer | 1}
-
-    # ALL searches Community and Secure; pin to COMMUNITY or SECURE for a specific tier.
-    cloud_type: ${env.RUNPOD_CLOUD_TYPE | ALL}
-
-    # Pre-create a network volume in the RunPod dashboard; weights persist across stop/resume.
-    network_volume_id: ${env.RUNPOD_VOLUME_ID}
-
-    idle_timeout: 5m
+  runtime: process@whisper-pod
   action:
     audio: ${input.audio as audio}
     language: ${input.language}

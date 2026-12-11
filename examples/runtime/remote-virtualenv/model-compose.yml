@@ -34,10 +34,11 @@ component:
   runtime:
     type: virtualenv
     remote:
-      type: ssh
-      host: ${env.REMOTE_HOST}
-      user: ${env.REMOTE_USER}
-      key: ${env.REMOTE_SSH_KEY}
-      working_dir: ${env.REMOTE_WORKING_DIR}
+      machine:
+        type: generic
+        host: ${env.REMOTE_HOST}
+        user: ${env.REMOTE_USER}
+        key: ${env.REMOTE_SSH_KEY}
+        working_dir: ${env.REMOTE_WORKING_DIR}
   action:
     command: [ "sh", "-c", "echo \"hello from $(hostname): $(uname -a) via $(python -c 'import sys; print(sys.executable)')\"" ]

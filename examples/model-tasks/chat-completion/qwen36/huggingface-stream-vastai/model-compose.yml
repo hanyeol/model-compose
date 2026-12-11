@@ -19,6 +19,23 @@ workflow:
     input: ${input}
     output: ${output as stream/text}
 
+machine:
+  id: qwen36-instance
+  type: vastai
+  api_key: ${env.VASTAI_API_KEY}
+  # The 20 GB default container disk fills up during driver setup; 40 GB leaves room for the pip cache.
+  container_disk_gb: 40
+  # Names are whitespace-separated exactly as they appear at https://cloud.vast.ai/create/.
+  gpu_type: ${env.VASTAI_GPU_TYPE | RTX PRO 6000 WS}
+  gpu_count: ${env.VASTAI_GPU_COUNT as integer | 1}
+  # VERIFIED selects any Vast-vetted host; cheapest tier whose billing/network behavior matches what model-compose assumes.
+  cloud_type: ${env.VASTAI_CLOUD_TYPE | VERIFIED}
+  # Pre-create a network volume in the Vast.ai dashboard. Qwen3.6-35B-A3B weights are ~70 GB in bf16; a 120 GB volume leaves room for the pip cache.
+  network_volume_id: ${env.VASTAI_VOLUME_ID}
+  # First-time weight download over ~70 GB can take a while; bump this if your volume's region has slow egress.
+  start_timeout: 45m
+  idle_timeout: 10m
+
 component:
   type: model
   task: chat-completion
@@ -31,27 +48,7 @@ component:
   # Remove this block (or switch to `enable_thinking: false` via a custom chat_template) to see the raw reasoning stream.
   reasoning_parser:
     end_tag: "</think>"
-  runtime:
-    type: vastai
-    api_key: ${env.VASTAI_API_KEY}
-
-    # The 20 GB default container disk fills up during driver setup; 40 GB leaves room for the pip cache.
-    container_disk_gb: 40
-
-    # Names are whitespace-separated exactly as they appear at https://cloud.vast.ai/create/.
-    gpu_type: ${env.VASTAI_GPU_TYPE | RTX PRO 6000 WS}
-    gpu_count: ${env.VASTAI_GPU_COUNT as integer | 1}
-
-    # VERIFIED selects any Vast-vetted host; cheapest tier whose billing/network behavior matches what model-compose assumes.
-    cloud_type: ${env.VASTAI_CLOUD_TYPE | VERIFIED}
-
-    # Pre-create a network volume in the Vast.ai dashboard. Qwen3.6-35B-A3B weights are ~70 GB in bf16; a 120 GB volume leaves room for the pip cache.
-    network_volume_id: ${env.VASTAI_VOLUME_ID}
-
-    idle_timeout: 10m
-
-    # First-time weight download over ~70 GB can take a while; bump this if your volume's region has slow egress.
-    start_timeout: 45m
+  runtime: process@qwen36-instance
   action:
     messages:
       - role: system

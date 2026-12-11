@@ -78,7 +78,7 @@ components:
       driver: python
       path: .venv/yolo
       remote:
-        type: ssh
+        type: generic
         host: 192.168.0.235
         user: astaria
         key: ~/.ssh/brain-wave-key.pem
@@ -107,16 +107,7 @@ components:
     max_concurrent_count: 1
     # ryanrudes/gvhmr vendors pytorch3d + HMR2 ViT; isolate the model worker
     # so those don't collide with the controller's stack.
-    runtime:
-      type: virtualenv
-      driver: python
-      path: .venv/gvhmr
-      remote:
-        type: ssh
-        host: 192.168.0.235
-        user: astaria
-        key: ~/.ssh/brain-wave-key.pem
-        working_dir: ~/Projects/model-compose/examples
+    runtime: virtualenv
     action:
       frames: ${input.frames}
       tracks: ${input.tracks}

@@ -33,15 +33,7 @@ component:
   smpl_model: models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl
   max_concurrent_count: 1
   # 4D-Humans pins torch for Detectron2's CUDA extension build; isolate the worker.
-  runtime:
-    type: virtualenv
-    path: .venv/hmr2
-    remote:
-      type: ssh
-      host: 192.168.0.235
-      user: astaria
-      key: ~/.ssh/brain-wave-key.pem
-      working_dir: ~/Projects/model-compose/examples
+  runtime: virtualenv
   action:
     image: ${input.image as image}
     max_person_count: ${input.max_person_count as integer | 1}

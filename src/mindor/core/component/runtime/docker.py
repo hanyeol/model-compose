@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, BinaryIO, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.runtime import DockerRuntimeConfig
 from mindor.core.component.base import ComponentGlobalConfigs
@@ -12,19 +12,18 @@ from mindor.core.component.runtime.container import (
     ComponentContainerRuntimeManager,
     ComponentContainerSpec,
 )
-from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel
+from mindor.core.foundation.runtime.ipc_dispatcher import IpcStdioDispatcher
+from mindor.core.foundation.runtime.ipc_docker_attach_channel import IpcDockerAttachChannel
+from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel, IpcStdioListener
+from mindor.core.utils.streams.stdio_pipe import create_stdio_pipe_stream
 from mindor.core.component.runtime.base.ipc_stdio_channel import stdio_worker_factory
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.container import ContainerImageKind
 from mindor.core.foundation.containers.docker import DockerContainerOptions
 from mindor.core.runtime.docker import DockerRuntime, DockerRuntimeBackend
-from mindor.core.utils.channels.docker_attach import DockerAttachChannel
+from mindor.core.utils.streams.docker_attach import DockerAttachStream
 from pathlib import Path
-import asyncio, struct
-
-# IPC frame prefix shared with IpcMessage: header_len + binary_len (BE u32).
-_IPC_FRAME_PREFIX = struct.Struct(">II")
-_IPC_FRAME_PREFIX_SIZE = _IPC_FRAME_PREFIX.size
+import asyncio
 
 class ComponentDockerRuntimeBackend(DockerRuntimeBackend):
     """Image + container preparer for a component runtime."""
@@ -82,86 +81,26 @@ class ComponentDockerRuntimeBackend(DockerRuntimeBackend):
 class ComponentDockerRuntimeWorker(ComponentRuntimeWorker):
     """Component-side worker that runs inside the docker container.
 
-    Bridges IPC over a file-descriptor pair (typically the duplicated
-    stdin/stdout that main() carved off before redirecting fd 0/1 to
-    stderr).
-    """
-    def __init__(
-        self,
-        component_id: str,
-        component_config: ComponentConfig,
-        global_configs: ComponentGlobalConfigs,
-        ipc_in: BinaryIO,
-        ipc_out: BinaryIO,
-    ):
-        super().__init__(component_id, component_config, global_configs)
-
-        # `ipc_in` / `ipc_out` are open binary file objects from os.fdopen.
-        self._ipc_in: BinaryIO = ipc_in
-        self._ipc_out: BinaryIO = ipc_out
-
-    async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self._write_frame, message)
-
-    async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self._read_frame)
-
-    def _write_frame(self, message: bytes) -> None:
-        self._ipc_out.write(message)
-        self._ipc_out.flush()
-
-    def _read_frame(self) -> Optional[bytes]:
-        prefix = self._read_exactly(_IPC_FRAME_PREFIX_SIZE)
-
-        if prefix is None:
-            return None
-
-        header_length, binary_length = _IPC_FRAME_PREFIX.unpack(prefix)
-        body = self._read_exactly(header_length + binary_length)
-
-        if body is None:
-            return None
-
-        return prefix + body
-
-    def _read_exactly(self, length: int) -> Optional[bytes]:
-        buffer = bytearray()
-
-        while len(buffer) < length:
-            chunk = self._ipc_in.read(length - len(buffer))
-
-            if not chunk:
-                return None
-
-            buffer.extend(chunk)
-
-        return bytes(buffer)
-
-    def _close_transport(self) -> None:
-        for resource in (self._ipc_in, self._ipc_out):
-            try:
-                resource.close()
-            except Exception:
-                pass
+    Transport I/O is inherited from ``ComponentRuntimeWorker`` — the
+    channel passed in is the ``IpcStdioChannel`` carved off from the
+    attach-connected stdin/stdout before fd 0/1 were redirected to
+    stderr."""
 
 class ComponentDockerRuntimeProxy(ComponentRuntimeProxy):
-    """Docker attach-based IPC proxy.
-
-    Bridges the `DockerAttachChannel` (sync) into async `_send_message` /
-    `_recv_message` via `run_in_executor`.
-    """
-    channel: DockerAttachChannel
+    """Docker attach-based IPC proxy. The ``IpcDockerAttachChannel``
+    adapter owns the sync→async dispatch, so send/recv delegate directly."""
+    channel: IpcDockerAttachChannel
 
     async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self.channel.send, message)
+        await self.channel.send(message)
 
     async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self.channel.recv)
+        return await self.channel.recv()
 
 class ComponentDockerRuntimeManager(ComponentContainerRuntimeManager):
     """Component-side manager: composes a `ComponentDockerRuntimeBackend`
     (image + container lifecycle) with a `ComponentDockerRuntimeProxy` over a
-    `DockerAttachChannel` to the container's stdin/stdout.
+    `DockerAttachStream` to the container's stdin/stdout.
 
     No bind-mount, no host socket, no uid mapping — IPC travels over the
     docker daemon's attach stream, which works uniformly on Linux native
@@ -196,7 +135,7 @@ class ComponentDockerRuntimeManager(ComponentContainerRuntimeManager):
             verbose=verbose,
         )
 
-    def _create_proxy(self, channel: DockerAttachChannel) -> ComponentDockerRuntimeProxy:
+    def _create_proxy(self, channel: IpcDockerAttachChannel) -> ComponentDockerRuntimeProxy:
         proxy = ComponentDockerRuntimeProxy(
             self.worker_id,
             self.component_config,
@@ -209,21 +148,21 @@ class ComponentDockerRuntimeManager(ComponentContainerRuntimeManager):
 
         return proxy
 
-    async def _attach_channel(self) -> DockerAttachChannel:
+    async def _attach_channel(self) -> IpcDockerAttachChannel:
         loop = asyncio.get_event_loop()
 
-        channel = await loop.run_in_executor(None, self._open_attach_channel)
+        attach = await loop.run_in_executor(None, self._open_attach_channel)
         # Close the attach socket when the container exits so the proxy's
         # `recv` observes EOF — docker's attach stream otherwise can block
         # indefinitely after `docker kill`.
-        await self._runtime.start(detach=True, on_exit=channel.close)
+        await self._runtime.start(detach=True, on_exit=attach.close)
 
-        return channel
+        return IpcDockerAttachChannel(attach)
 
-    def _detach_channel(self, channel: DockerAttachChannel) -> None:
-        channel.close()
+    async def _detach_channel(self, channel: IpcDockerAttachChannel) -> None:
+        await channel.close()
 
-    def _open_attach_channel(self) -> DockerAttachChannel:
+    def _open_attach_channel(self) -> DockerAttachStream:
         """Open a bidirectional attach channel to the container's
         stdin/stdout/stderr stream via the daemon's attach socket."""
         container = self._runtime.get_container()
@@ -234,13 +173,20 @@ class ComponentDockerRuntimeManager(ComponentContainerRuntimeManager):
             "stream": 1,
         })
 
-        return DockerAttachChannel(sock)
+        return DockerAttachStream(sock)
 
 def main() -> None:
     """Entrypoint when launched as `python -m mindor.core.component.runtime.docker`."""
-    channel = IpcStdioChannel(stdio_worker_factory(ComponentDockerRuntimeWorker))
-    channel.setup()
-    channel.run()
+    listener = IpcStdioListener(IpcStdioChannel(create_stdio_pipe_stream()))
+    dispatcher = IpcStdioDispatcher(listener, stdio_worker_factory(ComponentDockerRuntimeWorker))
+
+    try:
+        asyncio.run(dispatcher.serve())
+    except KeyboardInterrupt:
+        # Parent forwards SIGINT to the process group on `model-compose down`
+        # / Ctrl+C; the dispatch loop already ran its shutdown in `finally`,
+        # so there's nothing left to report.
+        pass
 
 if __name__ == "__main__":
     main()

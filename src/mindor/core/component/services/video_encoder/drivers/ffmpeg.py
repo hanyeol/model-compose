@@ -13,7 +13,7 @@ from mindor.core.foundation.streaming.image import ImageStreamResource
 from mindor.core.foundation.streaming.resources import AsyncIterableStreamResource, save_stream_to_temporary_file
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.variable.array import ArrayValue
-from mindor.core.utils.channels.subprocess_stream import SubprocessStreamChannel
+from mindor.core.utils.streams.subprocess_feed import SubprocessFeedStream
 from mindor.core.utils.iterators import async_zip
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.ffmpeg.probe import probe_video
@@ -79,7 +79,7 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         # The first live stream takes stdin (`pipe:0`); any further one rides an
         # inherited descriptor (POSIX-only). File paths are resolved to themselves.
         stdin_owner: Optional[MediaSource] = None
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
 
         video_input, stdin_owner = self._resolve_input_source(video, video_path, stdin_owner, fd_channels)
         audio_input, stdin_owner = self._resolve_input_source(audio, audio_path, stdin_owner, fd_channels) if audio is not None else (None, stdin_owner)
@@ -165,14 +165,14 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
             audio_path = await save_stream_to_temporary_file(audio.stream, audio.format)
             audio_spooled = True
 
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
         audio_input: Optional[str] = None
 
         if audio is not None:
             if audio_path is not None:
                 audio_input = audio_path
             else:
-                channel = SubprocessStreamChannel(audio.stream)
+                channel = SubprocessFeedStream(audio.stream)
                 fd_channels.append(channel)
                 audio_input = f"pipe:{channel.read_fd}"
 
@@ -286,7 +286,7 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         self,
         command: List[str],
         source: Optional[AsyncIterable[bytes]],
-        fd_channels: List[SubprocessStreamChannel],
+        fd_channels: List[SubprocessFeedStream],
         format: str,
         cleanup: Callable[[], None],
         cancellation_token: Optional[CancellationToken] = None,
@@ -364,7 +364,7 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         self,
         command: List[str],
         source: Optional[AsyncIterable[bytes]],
-        fd_channels: List[SubprocessStreamChannel],
+        fd_channels: List[SubprocessFeedStream],
         format: str,
         cleanup: Callable[[], None],
         cancellation_token: Optional[CancellationToken] = None,
@@ -475,7 +475,7 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         media: MediaSource,
         media_path: Optional[str],
         stdin_owner: Optional[MediaSource],
-        fd_channels: List[SubprocessStreamChannel],
+        fd_channels: List[SubprocessFeedStream],
     ) -> Tuple[str, Optional[MediaSource]]:
         """Assign one input to a file path, `pipe:0`, or an inherited descriptor.
 
@@ -496,7 +496,7 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
                 "spool one input to a file before encoding."
             )
 
-        channel = SubprocessStreamChannel(media.stream)
+        channel = SubprocessFeedStream(media.stream)
         fd_channels.append(channel)
 
         return f"pipe:{channel.read_fd}", stdin_owner

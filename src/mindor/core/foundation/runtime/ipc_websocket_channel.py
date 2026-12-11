@@ -1,99 +1,93 @@
 from __future__ import annotations
 
-from typing import Any, Awaitable, Callable, Optional
-from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
-from mindor.core.foundation.runtime.ipc_worker import IpcRuntimeWorker
+from typing import Any, Optional
 from mindor.core.logger import logging
+from .ipc_channel import IpcChannel, IpcChannelHandler, IpcChannelListener
 import asyncio
 
-# Factory that builds the worker after the START handshake on a WS channel.
-# Receives the START message and the server-side WebSocket connection; returns
-# anything with an async `run()`.
-IpcWebsocketWorkerFactory = Callable[[IpcMessage, Any], IpcRuntimeWorker]
+class IpcWebSocketChannel(IpcChannel):
+    """An accepted ``websockets`` connection wrapped as an ``IpcChannel``.
 
-# Cloudflare's HTTP proxy drops idle connections at ~100s. Send WS pings well
-# below that window so the server-side proxy stays alive during model loads
-# and other long gaps between IPC traffic.
-_DEFAULT_PING_INTERVAL = 30.0
+    Produced by ``IpcWebSocketListener`` for each authorized upgrade and
+    handed to the dispatcher's per-channel handler. Text frames are
+    silently skipped — the IPC protocol is binary-only; one stray text
+    frame should not look like EOF to the handler. ``close()`` suppresses
+    errors so the handler's teardown path is never masked by a cleanup
+    failure.
+    """
+    def __init__(self, websocket: Any) -> None:
+        self._websocket = websocket
 
-# `websockets`' own default `ping_timeout` is 20s, which is too tight for cold
-# model loads (diffusers imports + weight fetch can sit on the loop for 25-35s
-# before the first `_run_in_executor` offload); bump the IPC default well above
-# that so a slow load doesn't trip the keepalive before the worker can respond.
-_DEFAULT_PING_TIMEOUT = 60.0
+    async def send(self, data: bytes) -> None:
+        await self._websocket.send(data)
 
-class IpcWebsocketChannel:
-    """Hosts a WebSocket server that drives an `IpcRuntimeWorker` over a single
-    long-lived connection.
+    async def recv(self) -> Optional[bytes]:
+        import websockets.exceptions
 
-    The server is single-connection: once a client has handshaked successfully
-    and started a session, further handshakes are rejected until the active
-    session ends. The worker's own `run()` loop pumps the WS binary frames.
+        while True:
+            try:
+                frame = await self._websocket.recv()
+            except websockets.exceptions.ConnectionClosed:
+                return None
+
+            if isinstance(frame, str):
+                continue
+
+            return frame
+
+    async def close(self) -> None:
+        try:
+            await self._websocket.close()
+        except Exception:
+            pass
+
+class IpcWebSocketListener(IpcChannelListener):
+    """WebSocket-backed ``IpcChannelListener``.
+
+    Used by the in-machine dispatcher entrypoint to accept N authorized
+    connections from the host and hand each to a per-connection handler
+    (``IpcDispatcher`` pairs it with subprocess bridging).
 
     Expected authorization:
-    - the client sends `Authorization: Bearer <token>` on the WS upgrade;
+    - the client sends ``Authorization: Bearer <token>`` on the WS upgrade;
     - the server rejects any upgrade whose token does not match
       ``auth_token`` (constant-time compare).
     """
     def __init__(
         self,
-        worker_factory: IpcWebsocketWorkerFactory,
         auth_token: str,
         host: str = "0.0.0.0",
         port: int = 8000,
-        ping_interval: Optional[float] = _DEFAULT_PING_INTERVAL,
-        ping_timeout: Optional[float] = _DEFAULT_PING_TIMEOUT,
+        ping_interval: Optional[float] = 30.0,
+        ping_timeout: Optional[float] = 60.0,
     ) -> None:
-        self.worker_factory: IpcWebsocketWorkerFactory = worker_factory
+        self.auth_token: str = auth_token
         self.host: str = host
         self.port: int = port
-        self.auth_token: str = auth_token
         self.ping_interval: Optional[float] = ping_interval
         self.ping_timeout: Optional[float] = ping_timeout
 
-        self._server = None
-        self._session_lock = asyncio.Lock()
+    async def serve(self, handler: IpcChannelHandler) -> None:
+        import websockets
 
-    async def serve(self) -> None:
-        """Run the WS server until the worker's dispatch loop exits.
-
-        Blocks the calling coroutine; typical use is as a Pod entrypoint's
-        ``asyncio.run(channel.serve())``.
-        """
-        import websockets  # local import so the module is importable without the dep installed
-
-        async def _handler(websocket) -> None:
+        async def _ws_handler(websocket) -> None:
             if not self._authorize(websocket):
                 await websocket.close(code=4401, reason="unauthorized")
                 return
 
-            # Reject concurrent sessions — the worker owns the component
-            # lifecycle and cannot be driven by two proxies at once.
-            if self._session_lock.locked():
-                await websocket.close(code=4409, reason="session already active")
-                return
+            await handler(IpcWebSocketChannel(websocket))
 
-            async with self._session_lock:
-                await self._run_session(websocket)
-
-        self._server = await websockets.serve(
-            _handler,
+        async with websockets.serve(
+            _ws_handler,
             self.host,
             self.port,
             ping_interval=self.ping_interval,
             ping_timeout=self.ping_timeout,
-            # Keep max_size unbounded — IPC binary trailers can carry large
-            # tensor chunks. Streaming codec splits them above the pipeline;
-            # the WS frame itself should not impose an extra limit.
             max_size=None,
-        )
+        ):
+            await asyncio.Future()
 
-        try:
-            await self._server.wait_closed()
-        finally:
-            self._server = None
-
-    def _authorize(self, websocket) -> bool:
+    def _authorize(self, websocket: Any) -> bool:
         import hmac
 
         header = websocket.request.headers.get("Authorization", "")
@@ -105,49 +99,19 @@ class IpcWebsocketChannel:
 
         return hmac.compare_digest(auth_token, self.auth_token)
 
-    async def _run_session(self, websocket) -> None:
-        start_message = await self._recv_start(websocket)
-
-        if start_message is None:
-            return
-
-        worker = self.worker_factory(start_message, websocket)
-        await worker.run()
-
-    @staticmethod
-    async def _recv_start(websocket) -> Optional[IpcMessage]:
-        import websockets.exceptions
-
-        try:
-            frame = await websocket.recv()
-        except websockets.exceptions.ConnectionClosed:
-            return None
-
-        if isinstance(frame, str):
-            logging.warning("ipc-websocket: discarding text frame; expected START binary frame")
-            return None
-
-        message = IpcMessage.deserialize(frame)
-
-        if message.type != IpcMessageType.START:
-            logging.warning("ipc-websocket: expected START as first frame, got %r", message.type)
-            return None
-
-        return message
-
-class IpcWebsocketTransport:
-    """Thin async wrapper over a `websockets` client connection.
-
-    Mixed into an `IpcRuntimeProxy` subclass as the transport layer: each WS
-    binary frame carries exactly one serialized `IpcMessage`.
+class IpcWebSocketTransport(IpcChannel):
+    """Host-side WS client used by ``CloudMachine._attach`` to reach
+    the in-machine dispatcher. Each successful ``connect()`` yields one
+    channel that the dispatcher pairs with a fresh subprocess on the far
+    side.
     """
     def __init__(
         self,
         url: str,
         auth_token: str,
         connect_timeout: float = 60.0,
-        ping_interval: Optional[float] = _DEFAULT_PING_INTERVAL,
-        ping_timeout: Optional[float] = _DEFAULT_PING_TIMEOUT,
+        ping_interval: Optional[float] = 30.0,
+        ping_timeout: Optional[float] = 60.0,
     ) -> None:
         self.url: str = url
         self.auth_token: str = auth_token

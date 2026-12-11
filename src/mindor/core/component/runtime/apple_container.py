@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, BinaryIO, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.dsl.schema.runtime import AppleContainerRuntimeConfig
 from mindor.core.component.base import ComponentGlobalConfigs
@@ -12,7 +12,10 @@ from mindor.core.component.runtime.container import (
     ComponentContainerRuntimeManager,
     ComponentContainerSpec,
 )
-from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel
+from mindor.core.foundation.runtime.ipc_apple_container_attach_channel import IpcAppleContainerAttachChannel
+from mindor.core.foundation.runtime.ipc_dispatcher import IpcStdioDispatcher
+from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel, IpcStdioListener
+from mindor.core.utils.streams.stdio_pipe import create_stdio_pipe_stream
 from mindor.core.component.runtime.base.ipc_stdio_channel import stdio_worker_factory
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.container import ContainerImageKind
@@ -21,13 +24,9 @@ from mindor.core.runtime.apple_container import (
     AppleContainerRuntime,
     AppleContainerRuntimeBackend,
 )
-from mindor.core.utils.channels.apple_container_attach import AppleContainerAttachChannel
+from mindor.core.utils.streams.apple_container_attach import AppleContainerAttachStream
 from pathlib import Path
-import asyncio, struct
-
-# IPC frame prefix shared with IpcMessage: header_len + binary_len (BE u32).
-_IPC_FRAME_PREFIX = struct.Struct(">II")
-_IPC_FRAME_PREFIX_SIZE = _IPC_FRAME_PREFIX.size
+import asyncio
 
 class ComponentAppleContainerRuntimeBackend(AppleContainerRuntimeBackend):
     """Image + container preparer for a component runtime on Apple Container."""
@@ -86,76 +85,16 @@ class ComponentAppleContainerRuntimeBackend(AppleContainerRuntimeBackend):
 class ComponentAppleContainerRuntimeWorker(ComponentRuntimeWorker):
     """Component-side worker that runs inside the Apple Container.
 
-    Bridges IPC over the container's stdin/stdout file descriptors. The
-    parent `container start -a -i <name>` subprocess connects its stdin/
-    stdout to the container's stdin/stdout, so the worker just talks to
-    its own fd 0/1 (after `main()` carves them off and redirects fd 0/1
-    to stderr).
-    """
-    def __init__(
-        self,
-        component_id: str,
-        component_config: ComponentConfig,
-        global_configs: ComponentGlobalConfigs,
-        ipc_in: BinaryIO,
-        ipc_out: BinaryIO,
-    ):
-        super().__init__(component_id, component_config, global_configs)
-
-        self._ipc_in: BinaryIO = ipc_in
-        self._ipc_out: BinaryIO = ipc_out
-
-    async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self._write_frame, message)
-
-    async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self._read_frame)
-
-    def _write_frame(self, message: bytes) -> None:
-        self._ipc_out.write(message)
-        self._ipc_out.flush()
-
-    def _read_frame(self) -> Optional[bytes]:
-        prefix = self._read_exactly(_IPC_FRAME_PREFIX_SIZE)
-
-        if prefix is None:
-            return None
-
-        header_length, binary_length = _IPC_FRAME_PREFIX.unpack(prefix)
-        body = self._read_exactly(header_length + binary_length)
-
-        if body is None:
-            return None
-
-        return prefix + body
-
-    def _read_exactly(self, length: int) -> Optional[bytes]:
-        buffer = bytearray()
-
-        while len(buffer) < length:
-            chunk = self._ipc_in.read(length - len(buffer))
-
-            if not chunk:
-                return None
-
-            buffer.extend(chunk)
-
-        return bytes(buffer)
-
-    def _close_transport(self) -> None:
-        for resource in (self._ipc_in, self._ipc_out):
-            try:
-                resource.close()
-            except Exception:
-                pass
+    Transport I/O is inherited from ``ComponentRuntimeWorker`` — the
+    channel passed in wraps the container's stdin/stdout. The parent
+    ``container start -a -i <name>`` subprocess connects its stdio to
+    the container's stdio, and the worker's ``main()`` carves fd 0/1
+    off into that channel before redirecting them to stderr."""
 
 class ComponentAppleContainerRuntimeProxy(ComponentRuntimeProxy):
-    """Apple Container attach-based IPC proxy.
-
-    The `AppleContainerAttachChannel` is async-native (async `send`/`recv`),
-    so `_send_message` / `_recv_message` await directly without executor.
-    """
-    channel: AppleContainerAttachChannel
+    """Apple Container attach-based IPC proxy. The adapter forwards
+    send/recv to the async-native underlying channel."""
+    channel: IpcAppleContainerAttachChannel
 
     async def _send_message(self, message: bytes) -> None:
         await self.channel.send(message)
@@ -166,7 +105,7 @@ class ComponentAppleContainerRuntimeProxy(ComponentRuntimeProxy):
 class ComponentAppleContainerRuntimeManager(ComponentContainerRuntimeManager):
     """Component-side manager: composes a `ComponentAppleContainerRuntimeBackend`
     with a `ComponentAppleContainerRuntimeProxy` over an
-    `AppleContainerAttachChannel` (subprocess stdin/stdout).
+    `AppleContainerAttachStream` (subprocess stdin/stdout).
     """
     def __init__(
         self,
@@ -194,7 +133,7 @@ class ComponentAppleContainerRuntimeManager(ComponentContainerRuntimeManager):
             verbose=verbose,
         )
 
-    def _create_proxy(self, channel: AppleContainerAttachChannel) -> ComponentAppleContainerRuntimeProxy:
+    def _create_proxy(self, channel: IpcAppleContainerAttachChannel) -> ComponentAppleContainerRuntimeProxy:
         proxy = ComponentAppleContainerRuntimeProxy(
             self.worker_id,
             self.component_config,
@@ -207,7 +146,7 @@ class ComponentAppleContainerRuntimeManager(ComponentContainerRuntimeManager):
 
         return proxy
 
-    async def _attach_channel(self) -> AppleContainerAttachChannel:
+    async def _attach_channel(self) -> IpcAppleContainerAttachChannel:
         """Spawn `container start -a -i <name>` and wrap its stdin/stdout as
         the IPC channel. The subprocess is what actually starts the container
         (no separate `runtime.start()` call needed). The subprocess inherits
@@ -219,16 +158,23 @@ class ComponentAppleContainerRuntimeManager(ComponentContainerRuntimeManager):
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        return AppleContainerAttachChannel(process)
+        return IpcAppleContainerAttachChannel(AppleContainerAttachStream(process))
 
-    def _detach_channel(self, channel: AppleContainerAttachChannel) -> None:
-        channel.close()
+    async def _detach_channel(self, channel: IpcAppleContainerAttachChannel) -> None:
+        await channel.close()
 
 def main() -> None:
     """Entrypoint when launched as `python -m mindor.core.component.runtime.apple_container`."""
-    channel = IpcStdioChannel(stdio_worker_factory(ComponentAppleContainerRuntimeWorker))
-    channel.setup()
-    channel.run()
+    listener = IpcStdioListener(IpcStdioChannel(create_stdio_pipe_stream()))
+    dispatcher = IpcStdioDispatcher(listener, stdio_worker_factory(ComponentAppleContainerRuntimeWorker))
+
+    try:
+        asyncio.run(dispatcher.serve())
+    except KeyboardInterrupt:
+        # Parent forwards SIGINT to the process group on `model-compose down`
+        # / Ctrl+C; the dispatch loop already ran its shutdown in `finally`,
+        # so there's nothing left to report.
+        pass
 
 if __name__ == "__main__":
     main()

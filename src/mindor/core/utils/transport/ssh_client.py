@@ -6,7 +6,7 @@ from collections.abc import AsyncIterable, AsyncIterator
 from enum import Enum
 from dataclasses import dataclass
 from mindor.core.logger import logging
-import asyncio, os, shlex, threading
+import asyncio, os, shlex, socket, threading
 
 if TYPE_CHECKING:
     from paramiko.channel import ChannelStdinFile
@@ -86,10 +86,10 @@ class SshClient:
         self.params: SshConnectionParams = params
         self.client: Optional[paramiko.SSHClient] = None
         self.transport: Optional[paramiko.Transport] = None
-        self.port_forwards: Dict[int, Tuple[str, int]] = {}  # remote_port -> (local_host, local_port)
 
         self._shutdown_event: Optional[threading.Event] = None
-        self._forward_threads: List[threading.Thread] = []
+        self._local_forwards: List[socket.socket] = []  # listening sockets, one per start_local_port_forwarding
+        self._remote_forwards: Dict[int, Tuple[str, int]] = {}  # bound remote_port -> (local_host, local_port)
 
     async def __aenter__(self):
         await self.connect()
@@ -271,11 +271,52 @@ class SshClient:
             except (asyncio.CancelledError, Exception):
                 pass
 
+    async def start_local_port_forwarding(
+        self,
+        remote_host: str,
+        remote_port: int,
+        local_host: str = "127.0.0.1"
+    ) -> int:
+        """Bind a local TCP listener that tunnels accepted connections to
+        ``remote_host:remote_port`` through this SSH transport (equivalent
+        to ``ssh -L local_port:remote_host:remote_port``). Returns the OS-
+        chosen local port the listener is bound to.
+
+        Each inbound local connection spawns a worker thread that proxies
+        bytes between the local socket and a paramiko ``direct-tcpip``
+        channel. Shutdown is driven by ``close()`` — it closes the
+        listening socket (which unblocks ``accept()``) and sets the shared
+        shutdown event so inflight proxy loops exit.
+        """
+        def _start_forwarding():
+            server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server_socket.bind((local_host, 0))
+            server_socket.listen(16)
+
+            bound_local_port = server_socket.getsockname()[1]
+            self._local_forwards.append(server_socket)
+
+            accept_thread = threading.Thread(
+                target=self._accept_local_forward_connections,
+                args=(server_socket, remote_host, remote_port),
+                daemon=True,
+            )
+            accept_thread.start()
+
+            logging.debug(
+                f"Local port forwarding: {local_host}:{bound_local_port} -> {self.params.host}:{remote_port}"
+            )
+
+            return bound_local_port
+
+        return await asyncio.to_thread(_start_forwarding)
+
     async def start_remote_port_forwarding(
         self,
         remote_port: int,
         local_port: int,
-        local_host: str = "localhost"
+        local_host: str = "127.0.0.1"
     ) -> int:
         """
         Start remote port forwarding
@@ -289,22 +330,17 @@ class SshClient:
             The remote port actually bound (may differ if remote_port was 0)
         """
         def _start_forwarding():
-            # Define handler for this specific port forward
-            def _port_forward_handler(channel, _, server_addr):
-                """Handler called when a connection is made to the forwarded port"""
-                server_port = server_addr[1]
-                if server_port in self.port_forwards:
-                    forward_local_host, forward_local_port = self.port_forwards[server_port]
-                    forward_thread = threading.Thread(
-                        target=self._handle_forward_channel,
-                        args=(channel, forward_local_host, forward_local_port),
-                        daemon=True
-                    )
-                    forward_thread.start()
-                    self._forward_threads.append(forward_thread)
-                else:
-                    logging.warning(f"Unknown remote port: {server_port}, closing channel")
-                    channel.close()
+            # Handler fires once per inbound connection on this forward's
+            # bound remote port. local_host/local_port are captured from the
+            # outer closure — paramiko registers the handler per-port, so
+            # it never receives traffic for a different forward.
+            def _port_forward_handler(channel, *_):
+                forward_thread = threading.Thread(
+                    target=self._handle_forward_channel,
+                    args=(channel, local_host, local_port),
+                    daemon=True
+                )
+                forward_thread.start()
 
             bound_remote_port = self.transport.request_port_forward(
                 address="0.0.0.0",  # Bind to all interfaces on remote
@@ -312,7 +348,7 @@ class SshClient:
                 handler=_port_forward_handler
             )
 
-            self.port_forwards[bound_remote_port] = (local_host, local_port)
+            self._remote_forwards[bound_remote_port] = (local_host, local_port)
 
             logging.debug(
                 f"Remote port forwarding: {self.params.host}:{bound_remote_port} -> {local_host}:{local_port}"
@@ -328,8 +364,16 @@ class SshClient:
             self._shutdown_event.set()
 
         def _close():
+            # Unblock any accept() loops before paramiko goes away so the
+            # worker threads can observe the shutdown event cleanly.
+            for server_socket in self._local_forwards:
+                try:
+                    server_socket.close()
+                except Exception:
+                    pass
+
             # Cancel all remote port forwards
-            for remote_port in self.port_forwards.keys():
+            for remote_port in self._remote_forwards.keys():
                 try:
                     self.transport.cancel_port_forward("0.0.0.0", remote_port)
                     logging.debug(f"Cancelled remote port forward on port {remote_port}")
@@ -345,9 +389,8 @@ class SshClient:
 
         self.client = None
         self.transport = None
-        self.port_forwards = {}
-
-        self._forward_threads = []
+        self._local_forwards = []
+        self._remote_forwards = {}
         self._shutdown_event = None
 
     def is_connected(self) -> bool:
@@ -392,6 +435,82 @@ class SshClient:
             except Exception:
                 pass
 
+    def _accept_local_forward_connections(
+        self,
+        server_socket: socket.socket,
+        remote_host: str,
+        remote_port: int,
+    ) -> None:
+        """Local-forward listener loop: accept local connections and hand
+        each to a worker thread that bridges the socket to a paramiko
+        direct-tcpip channel."""
+        server_socket.settimeout(1.0)
+
+        while self._shutdown_event is not None and not self._shutdown_event.is_set():
+            try:
+                client_socket, _ = server_socket.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                # server_socket closed by close()
+                break
+
+            worker_thread = threading.Thread(
+                target=self._bridge_local_forward,
+                args=(client_socket, remote_host, remote_port),
+                daemon=True,
+            )
+            worker_thread.start()
+
+    def _bridge_local_forward(
+        self,
+        local_socket: socket.socket,
+        remote_host: str,
+        remote_port: int,
+    ) -> None:
+        """Bridge one locally-accepted connection to a direct-tcpip SSH
+        channel targeting ``remote_host:remote_port``. Mirrors
+        ``_handle_forward_channel`` in the opposite direction (local ⇆
+        remote instead of remote ⇆ local)."""
+        import select
+
+        remote_channel = None
+        try:
+            remote_channel = self.transport.open_channel(
+                "direct-tcpip",
+                (remote_host, remote_port),
+                local_socket.getpeername(),
+            )
+
+            while True:
+                readable, _, _ = select.select([local_socket, remote_channel], [], [], 1.0)
+
+                if local_socket in readable:
+                    data = local_socket.recv(8192)
+                    if len(data) == 0:
+                        break
+                    remote_channel.sendall(data)
+
+                if remote_channel in readable:
+                    data = remote_channel.recv(8192)
+                    if len(data) == 0:
+                        break
+                    local_socket.sendall(data)
+        except socket.error as e:
+            logging.debug(f"Socket error in local forward: {e}")
+        except Exception as e:
+            logging.debug(f"Error handling local forward connection: {e}")
+        finally:
+            try:
+                local_socket.close()
+            except Exception:
+                pass
+            if remote_channel is not None:
+                try:
+                    remote_channel.close()
+                except Exception:
+                    pass
+
     def _handle_forward_channel(
         self,
         remote_channel: paramiko.Channel,
@@ -399,7 +518,6 @@ class SshClient:
         local_port: int
     ) -> None:
         """Handle a single forwarded connection using select for bidirectional forwarding"""
-        import socket
         import select
 
         local_socket = None

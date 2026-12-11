@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-from typing import Optional, Dict, Union
-from mindor.dsl.schema.runtime import RemoteTransportConfig
+from typing import TYPE_CHECKING, Any, Callable, Optional, Dict, Union
+
+if TYPE_CHECKING:
+    import paramiko
+from mindor.dsl.schema.machine import GenericMachineConfig
+from mindor.core.foundation.variable.time import parse_time
 from mindor.core.utils.transport.ssh_client import (
     SshClient,
     SshConnectionParams,
     SshKeyfileAuthParams,
     SshPasswordAuthParams,
 )
-from mindor.core.utils.channels.ssh_transport import SshTransportChannel
+from mindor.core.utils.streams.ssh_channel import SshChannelStream
 from mindor.core.runtime.shell import CommonShell, PosixShell, WindowsShell
 from .common import CommonRuntimeTransport
 import asyncio, re, socket, uuid
@@ -16,11 +20,8 @@ import asyncio, re, socket, uuid
 class SshRuntimeTransport(CommonRuntimeTransport):
     """Owns one SSH connection used by a remote-capable runtime manager.
 
-    ``config.machine`` carries the identity and auth of the target host;
-    the surrounding ``config`` carries the connection policy (keepalive,
-    timeouts). Both come from the DSL ``remote:`` block — the machine as
-    either a named reference resolved upstream or an inline ``machine:``
-    dict, the transport as the ``remote:`` object itself.
+    ``config`` is the ``GenericMachineConfig`` of the target host — host /
+    auth / keepalive all live on the machine config directly.
 
     Lifecycle:
         transport = SshRuntimeTransport(config)
@@ -29,15 +30,19 @@ class SshRuntimeTransport(CommonRuntimeTransport):
         ...
         await transport.close()
     """
-    def __init__(self, config: RemoteTransportConfig):
+    config: GenericMachineConfig
+
+    def __init__(self, config: GenericMachineConfig):
         super().__init__(config)
 
         self._client: Optional[SshClient] = SshClient(self._build_connection_params())
         self._working_dir: Optional[str] = None
+        self._python_executable: Optional[str] = None
+        self._connected: bool = False
 
     @property
     def host(self) -> str:
-        return self.config.machine.host
+        return self.config.host
 
     @property
     def working_dir(self) -> Optional[str]:
@@ -51,10 +56,18 @@ class SshRuntimeTransport(CommonRuntimeTransport):
         return self._client
 
     async def connect(self) -> None:
+        # Idempotent so the transport can be shared across components: a
+        # second caller finds it already connected and skips the TCP + auth
+        # + working_dir handshake.
+        if self._connected:
+            return
+
         await self.client.connect()
 
-        if self.config.machine.working_dir:
-            self._working_dir = await self._resolve_working_dir(self.config.machine.working_dir)
+        if self.config.working_dir:
+            self._working_dir = await self._resolve_working_dir(self.config.working_dir)
+
+        self._connected = True
 
     async def resolve_remote_path(self, path: str) -> str:
         """Expand a leading ``~`` and canonicalize ``path`` against the
@@ -92,14 +105,20 @@ class SshRuntimeTransport(CommonRuntimeTransport):
         self,
         command: str,
         env: Optional[Dict[str, str]] = None,
-    ) -> SshTransportChannel:
+        stderr_sink: Optional[Callable[[bytes], Any]] = None,
+    ) -> SshChannelStream:
         """Run ``command`` on a fresh exec channel over the shared transport.
 
         ``env`` goes through SSH's ``env`` request, which OpenSSH silently
         drops for anything not whitelisted in ``AcceptEnv`` — prefix
         ``VAR=value`` inline when the variables must actually land.
+
+        ``stderr_sink`` is handed through to ``SshChannelStream`` so the
+        caller can observe the remote's stderr. The stream always drains
+        stderr in the background to keep the remote from blocking on a
+        full buffer — a missing sink just discards the chunks.
         """
-        def _open() -> SshTransportChannel:
+        def _open() -> paramiko.Channel:
             channel = self.client.transport.open_session()
 
             if env:
@@ -111,9 +130,9 @@ class SshRuntimeTransport(CommonRuntimeTransport):
 
             channel.exec_command(command)
 
-            return SshTransportChannel(channel)
+            return channel
 
-        return await asyncio.to_thread(_open)
+        return SshChannelStream(await asyncio.to_thread(_open), stderr_sink=stderr_sink)
 
     async def run_command(
         self,
@@ -156,7 +175,52 @@ class SshRuntimeTransport(CommonRuntimeTransport):
         The script is base64-wrapped so arbitrary quoting and shell
         metacharacters inside ``expression`` reach python untouched by
         either the host or the remote shell.
+
+        When ``executable`` is the generic ``"python"`` / ``"python3"``
+        name, the actual binary is resolved once via
+        ``_resolve_python_executable`` and cached. Pass a full path to
+        skip the resolution probe.
         """
+        if executable in ("python", "python3"):
+            executable = await self._resolve_python_executable(working_dir, timeout)
+
+        return await self._run_python_expression(executable, expression, working_dir, timeout)
+
+    async def _resolve_python_executable(
+        self,
+        working_dir: Optional[str],
+        timeout: float,
+    ) -> str:
+        """Probe the remote for a working python binary and cache the first winner.
+
+        Tries ``python3`` first (modern POSIX default — Ubuntu without
+        ``python-is-python3`` has no ``python``) and falls back to
+        ``python`` (Windows installers, legacy systems).
+        """
+        if self._python_executable is None:
+            last_error: Optional[Exception] = None
+
+            for candidate in ("python3", "python"):
+                try:
+                    await self._run_python_expression(candidate, "1", working_dir, timeout)
+                except RuntimeError as e:
+                    last_error = e
+                    continue
+
+                self._python_executable = candidate
+                return candidate
+
+            raise RuntimeError(f"could not find a working python on remote: {last_error}")
+
+        return self._python_executable
+
+    async def _run_python_expression(
+        self,
+        executable: str,
+        expression: str,
+        working_dir: Optional[str],
+        timeout: float,
+    ) -> str:
         import base64
 
         sentinel = "MINDOR_" + uuid.uuid4().hex
@@ -178,6 +242,7 @@ class SshRuntimeTransport(CommonRuntimeTransport):
             await self._client.close()
         finally:
             self._client = None
+            self._connected = False
 
     async def _resolve_working_dir(self, working_dir: str) -> str:
         """Resolve ``working_dir`` to an absolute path via ``cd; pwd``.
@@ -187,6 +252,10 @@ class SshRuntimeTransport(CommonRuntimeTransport):
         directory the login shell happens to start in — so
         ``~/workdir/foo`` and ``workdir/foo`` resolve identically.
 
+        ``mkdir -p`` precedes ``cd`` so the dir can be a fresh workspace
+        (first run creates it); without it, ``cd`` prints its error to
+        stderr which the PTY merges into stdout and corrupts the result.
+
         Cannot go through ``resolve_remote_path`` because that helper
         invokes ``python``, and a remote using ``pyenv local`` scoped to
         the working_dir itself would have no ``python`` on PATH until we
@@ -195,12 +264,12 @@ class SshRuntimeTransport(CommonRuntimeTransport):
         if not working_dir.startswith(("/", "~")):
             working_dir = f"~/{working_dir}"
 
-        return (await self.run_command(f"cd {working_dir}; pwd")).strip()
+        return (await self.run_command(f"mkdir -p {working_dir} && cd {working_dir} && pwd")).strip()
 
     async def _capture_matched_output(
         self,
         command: str,
-        pattern: "re.Pattern[str]",
+        pattern: re.Pattern[str],
         working_dir: Optional[str],
         timeout: float,
         label: str,
@@ -252,27 +321,28 @@ class SshRuntimeTransport(CommonRuntimeTransport):
 
     def _build_connection_params(self) -> SshConnectionParams:
         return SshConnectionParams(
-            host=self.config.machine.host,
-            port=self.config.machine.port,
+            host=self.config.host,
+            port=self.config.port,
             auth=self._build_auth_params(),
-            keepalive_interval=int(self.config.keepalive_interval),
+            keepalive_interval=int(parse_time(self.config.keepalive_interval)),
         )
 
     def _build_auth_params(self) -> Union[SshKeyfileAuthParams, SshPasswordAuthParams]:
-        if self.config.machine.key:
+        if self.config.key:
             return SshKeyfileAuthParams(
-                username=self.config.machine.user or "",
-                keyfile=self.config.machine.key,
-                passphrase=self.config.machine.key_passphrase,
+                username=self.config.user or "",
+                keyfile=self.config.key,
+                passphrase=self.config.key_passphrase,
             )
 
-        if self.config.machine.password is not None:
+        if self.config.password is not None:
             return SshPasswordAuthParams(
-                username=self.config.machine.user or "",
-                password=self.config.machine.password,
+                username=self.config.user or "",
+                password=self.config.password,
             )
 
         raise ValueError(
             "SSH remote transport requires either `key` or `password`; "
             "SSH agent / default-key fallback is not supported yet."
         )
+

@@ -37,6 +37,7 @@ class VastaiClientParams:
     volume_mount_path: str
     worker_port: int
     start_timeout: float
+    stop_timeout: float
 
 class VastaiClient:
     """Async client over the (synchronous) `vastai` SDK.
@@ -176,6 +177,32 @@ class VastaiClient:
 
                 raise VastaiError(
                     f"instance {instance_id} did not reach running within start_timeout ({self.params.start_timeout}s)"
+                )
+
+            await asyncio.sleep(poll_interval)
+
+    async def wait_until_stopped(self, instance_id: str) -> Dict[str, Any]:
+        """Poll ``get_instance`` until the instance leaves ``running``.
+        Calling ``start_instance`` while Vast is still tearing down the
+        container races the backend into a half-state (dashboard shows
+        ``inactive``, API never reports ``running`` again), so callers that
+        plan to resume must wait here first."""
+        loop = asyncio.get_event_loop()
+        deadline = loop.time() + self.params.stop_timeout
+        poll_interval = 5.0
+
+        while True:
+            try:
+                instance = await self.get_instance(instance_id)
+            except VastaiError:
+                instance = None
+
+            if instance is not None and instance.get("actual_status") != "running":
+                return instance
+
+            if loop.time() > deadline:
+                raise VastaiError(
+                    f"instance {instance_id} did not leave running within stop_timeout ({self.params.stop_timeout}s)"
                 )
 
             await asyncio.sleep(poll_interval)

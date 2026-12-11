@@ -1,8 +1,9 @@
-from typing import Union, Literal, Optional, Dict
+from typing import Literal, Optional
 from pydantic import Field
-from .common import MachineType, CommonMachineConfig
+from .common import MachineType
+from .cloud import CloudMachineConfig
 
-class VastaiMachineConfig(CommonMachineConfig):
+class VastaiMachineConfig(CloudMachineConfig):
     """A named Vast.ai instance that components can target by machine ID."""
     type: Literal[MachineType.VASTAI]
 
@@ -21,16 +22,3 @@ class VastaiMachineConfig(CommonMachineConfig):
     network_volume_id: Optional[int] = Field(default=None, description="Vast.ai network volume ID linked into the instance for persistent model weights.")
     volume_mount_path: str = Field(default="/workspace", description="Mount path inside the instance where the network volume is attached.")
     container_disk_gb: int = Field(default=20, description="Size of the instance's ephemeral container disk, in gigabytes.")
-
-    # Networking
-    worker_port: int = Field(default=8000, description="Port the component IPC worker binds inside the instance and exposes via the Vast.ai host port mapping.")
-    ping_interval: Union[str, int, float] = Field(default="30s", description="Interval between IPC WebSocket keepalive pings; '0s' disables pings.")
-    ping_timeout: Union[str, int, float] = Field(default="60s", description="Maximum seconds to wait for a ping response before closing the IPC connection; '0s' disables the timeout.")
-
-    # Env / command overrides
-    environment: Optional[Dict[str, str]] = Field(default=None, description="Additional environment variables set inside the instance container.")
-
-    # Lifecycle timeouts
-    start_timeout: Union[str, int, float] = Field(default="30m", description="Maximum time to wait for the instance to reach RUNNING and the worker to report ready.")
-    stop_timeout: Union[str, int, float] = Field(default="2m", description="Maximum time to wait for the instance to stop gracefully.")
-    idle_timeout: Union[str, int, float] = Field(default="15m", description="Idle duration after which the instance is stopped to pause GPU billing; next request resumes it.")

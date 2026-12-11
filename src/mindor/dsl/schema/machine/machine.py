@@ -4,7 +4,7 @@ from .impl import *
 
 MachineConfig = Annotated[
     Union[
-        SshMachineConfig,
+        GenericMachineConfig,
         RunPodMachineConfig,
         VastaiMachineConfig,
     ],

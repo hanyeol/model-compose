@@ -8,6 +8,12 @@ def get_component_state_path(component_id: str) -> Path:
     Returned without being created — callers mkdir when they first write."""
     return Path(app_data_dir("projects", get_project_namespace(), "components", component_id))
 
+def get_machine_state_path(machine_id: str) -> Path:
+    """Absolute path to a shared machine's per-project persistent state
+    directory under ``<xdg_data_home>/mindor/projects/<ns>/machines/<machine_id>/``.
+    Returned without being created — callers mkdir when they first write."""
+    return Path(app_data_dir("projects", get_project_namespace(), "machines", machine_id))
+
 def get_project_namespace() -> str:
     """Short stable hash of the current compose project's working directory.
     Namespaces persistent per-project state (pod auth tokens, caches, ...)

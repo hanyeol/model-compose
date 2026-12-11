@@ -29,7 +29,11 @@ class ControllerConfig(BaseModel):
     def inflate_runtime(cls, values: Dict[str, Any]):
         runtime = values.get("runtime")
         if runtime is None or isinstance(runtime, str):
-            values["runtime"] = { "type": runtime or RuntimeType.NATIVE }
+            if runtime and "@" in runtime:
+                type, _, remote = runtime.partition("@")
+                values["runtime"] = { "type": type, **({ "remote": remote } if remote else {}) }
+            else:
+                values["runtime"] = { "type": runtime or RuntimeType.NATIVE }
         return values
 
     @model_validator(mode="before")

@@ -83,17 +83,15 @@ class ComposeValidator:
             if remote is None:
                 continue
 
-            machine = remote.machine
-
-            if isinstance(machine, str):
-                if machine not in machine_ids:
+            if isinstance(remote, str):
+                if remote not in machine_ids:
                     self.errors.append(
-                        f"component '{component.id}'.runtime.remote.machine: "
-                        f"References non-existent machine '{machine}'"
+                        f"component '{component.id}'.runtime.remote: "
+                        f"References non-existent machine '{remote}'"
                     )
-            elif machine.id is not None:
+            elif remote.id is not None:
                 self.errors.append(
-                    f"component '{component.id}'.runtime.remote.machine.id: "
+                    f"component '{component.id}'.runtime.remote.id: "
                     f"Inline machine cannot have `id`; declare it under `machines:` and reference by ID"
                 )
 

@@ -1,46 +1,28 @@
 from __future__ import annotations
 
 from typing import Optional
-from mindor.dsl.schema.component import ComponentConfig
-from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeProxy, ComponentRuntimeWorker
 from mindor.core.component.runtime.base.ipc_message import IpcStartPayload
+from mindor.core.foundation.runtime.ipc_frame import IpcFrame
 from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
-from mindor.core.utils.channels.subprocess_pipe import SubprocessPipeChannel
+from mindor.core.foundation.runtime.ipc_pipe_channel import IpcPipeChannel
+from mindor.core.utils.streams.subprocess_pipe import SubprocessPipeStream
 import asyncio, os, sys
 
 class ComponentLocalVirtualEnvRuntimeWorker(ComponentRuntimeWorker):
     """Local venv worker: runs in the venv's python and bridges IPC over
-    a ``SubprocessPipeChannel`` whose fds were inherited from the parent."""
-    def __init__(
-        self,
-        component_id: str,
-        component_config: ComponentConfig,
-        global_configs: ComponentGlobalConfigs,
-        channel: SubprocessPipeChannel,
-    ):
-        super().__init__(component_id, component_config, global_configs)
-
-        self.channel: SubprocessPipeChannel = channel
-
-    async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self.channel.send, message)
-
-    async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self.channel.recv)
-
-    def _close_transport(self) -> None:
-        self.channel.close()
+    a pipe-backed channel whose fds were inherited from the parent."""
 
 class ComponentLocalVirtualEnvRuntimeProxy(ComponentRuntimeProxy):
-    """SubprocessPipeChannel-based IPC proxy for venv-spawned workers."""
-    channel: SubprocessPipeChannel
+    """Pipe-channel IPC proxy for venv-spawned workers. The ``IpcPipeChannel``
+    adapter owns the sync→async dispatch, so send/recv delegate directly."""
+    channel: IpcPipeChannel
 
     async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self.channel.send, message)
+        await self.channel.send(message)
 
     async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self.channel.recv)
+        return await self.channel.recv()
 
 def main() -> None:
     """Local entrypoint for the venv subprocess spawned by
@@ -78,17 +60,25 @@ def main() -> None:
             f"This module must be launched by ComponentVirtualEnvRuntimeManager."
         ) from e
 
-    channel = SubprocessPipeChannel(
+    stream = SubprocessPipeStream(
         request_fd=request_fd,
         response_fd=response_fd,
     )
 
-    init_data = channel.recv()
+    # Pre-asyncio frame read for the START handshake — mirrors
+    # ``IpcStdioChannel.recv_sync`` but inline since the venv worker
+    # lifecycle doesn't warrant adding a dedicated API.
+    prefix = stream.read(IpcFrame.prefix_size())
 
-    if init_data is None:
+    if prefix is None:
         raise RuntimeError("Expected first IPC message of type 'start', got EOF")
 
-    init = IpcMessage.deserialize(init_data)
+    body = stream.read(IpcFrame.body_length(prefix))
+
+    if body is None:
+        raise RuntimeError("Expected first IPC message of type 'start', got EOF")
+
+    init = IpcMessage.deserialize(prefix + body)
 
     if init.type != IpcMessageType.START:
         raise RuntimeError(
@@ -101,7 +91,7 @@ def main() -> None:
         payload.component_id,
         payload.component_config,
         payload.global_configs,
-        channel,
+        IpcPipeChannel(stream),
     )
 
     try:

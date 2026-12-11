@@ -20,6 +20,7 @@ from mindor.core.controller.adapters import create_controller_adapter
 from mindor.core.component import ComponentService, ComponentGlobalConfigs, create_component
 from mindor.core.listener import ListenerService, create_listener
 from mindor.core.gateway import GatewayService, create_gateway
+from mindor.core.machine.service import MachineService
 from mindor.core.system import SystemService, create_system
 from mindor.core.workflow import Workflow, WorkflowResolver, create_workflow
 from mindor.core.workflow.interrupt import InterruptHandler, InterruptPoint
@@ -188,6 +189,7 @@ class ControllerService(AsyncService):
         self.cancellation_tokens: Dict[str, CancellationToken] = {}
         self.task_events: Dict[str, asyncio.Event] = {}
 
+        self._machine_service: MachineService = MachineService()
         self._queue: Optional[ControllerQueueService] = None
         self._inflight_tasks: Dict[str, asyncio.Task] = {}
         self._shutdown_pending: bool = False
@@ -216,6 +218,7 @@ class ControllerService(AsyncService):
                 await self._start_loggers(verbose)
                 await ControllerNativeRuntimeManager().launch_detached()
                 await self._stop_loggers()
+
                 return
 
             await self._setup_loggers(verbose)
@@ -238,7 +241,20 @@ class ControllerService(AsyncService):
                 pass
             finally:
                 await self._stop()
+
+                if self.config.webui:
+                    await self._teardown_webui()
+
+                await self._teardown_tracers()
+                await self._teardown_adapters()
+                await self._teardown_components()
+                await self._teardown_gateways()
+                await self._teardown_listeners()
+                await self._teardown_systems()
+                await self._machine_service.terminate()
+
                 await self._stop_loggers()
+                await self._teardown_loggers()
 
             if self._shutdown_signal is not None:
                 # Restore the default disposition and re-send to self so the
@@ -269,16 +285,6 @@ class ControllerService(AsyncService):
         if self.config.runtime.type == RuntimeType.NATIVE:
             await self._start_loggers(verbose)
             await ControllerNativeRuntimeManager().stop()
-
-            if self.config.webui:
-                await self._teardown_webui()
-
-            await self._teardown_tracers()
-            await self._teardown_adapters()
-            await self._teardown_components()
-            await self._teardown_gateways()
-            await self._teardown_listeners()
-            await self._teardown_systems()
             await self._stop_loggers()
             await self._teardown_loggers()
 
@@ -856,7 +862,16 @@ class ControllerService(AsyncService):
 
     def _create_components(self) -> List[ComponentService]:
         global_configs = self._get_component_global_configs()
-        return [ create_component(component.id or "__default__", component, global_configs, self.daemon) for component in self.components ]
+        return [
+            create_component(
+                component.id or "__default__",
+                component,
+                global_configs,
+                self.daemon,
+                machine_service=self._machine_service,
+            )
+            for component in self.components
+        ]
 
     def _create_workflow(self, workflow_id: Optional[str]) -> Workflow:
         global_configs = self._get_component_global_configs()

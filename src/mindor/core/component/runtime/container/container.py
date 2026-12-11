@@ -80,7 +80,7 @@ class ComponentContainerRuntimeManager(ComponentRuntimeManager):
 
     async def _shutdown(self, channel: Any) -> None:
         try:
-            self._detach_channel(channel)
+            await self._detach_channel(channel)
         except Exception:
             pass
 
@@ -104,5 +104,5 @@ class ComponentContainerRuntimeManager(ComponentRuntimeManager):
         """Attach the IPC channel and ensure the container is running."""
 
     @abstractmethod
-    def _detach_channel(self, channel: Any) -> None:
+    async def _detach_channel(self, channel: Any) -> None:
         """Close the backend-specific IPC channel."""

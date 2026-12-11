@@ -32,6 +32,7 @@ class RunPodClientParams:
     volume_mount_path: str
     worker_port: int
     start_timeout: float
+    stop_timeout: float
 
 class RunPodClient:
     """Async client over the (synchronous) `runpod` SDK.
@@ -178,6 +179,34 @@ class RunPodClient:
 
                 raise RunPodError(
                     f"pod {pod_id} did not reach RUNNING within start_timeout ({self.params.start_timeout}s)"
+                )
+
+            await asyncio.sleep(poll_interval)
+
+    async def wait_until_stopped(self, pod_id: str) -> Dict[str, Any]:
+        """Poll ``get_pod`` until the pod leaves RUNNING. Calling
+        ``resume_pod`` while RunPod is still tearing down the container
+        races the backend into a half-state, so callers that plan to
+        resume must wait here first."""
+        loop = asyncio.get_event_loop()
+        deadline = loop.time() + self.params.stop_timeout
+        poll_interval = 5.0
+
+        while True:
+            try:
+                pod = await self.get_pod(pod_id)
+            except RunPodError:
+                pod = None
+
+            if pod is not None:
+                status = pod.get("desiredStatus") or pod.get("status")
+
+                if status != "RUNNING":
+                    return pod
+
+            if loop.time() > deadline:
+                raise RunPodError(
+                    f"pod {pod_id} did not leave RUNNING within stop_timeout ({self.params.stop_timeout}s)"
                 )
 
             await asyncio.sleep(poll_interval)

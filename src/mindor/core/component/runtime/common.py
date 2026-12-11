@@ -10,6 +10,7 @@ from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.component import ComponentInstances, create_component
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.runtime.manager import RuntimeManager
+from mindor.core.foundation.runtime.ipc_channel import IpcChannel
 from mindor.core.foundation.runtime.ipc_proxy import IpcRuntimeProxy
 from mindor.core.foundation.runtime.ipc_worker import IpcRuntimeWorker
 from mindor.core.logger import logging, create_logger, LoggerInstances
@@ -18,19 +19,28 @@ import asyncio, time
 class ComponentRuntimeWorker(IpcRuntimeWorker):
     """Component-side IPC worker base.
 
-    Hosts an embedded-runtime component instance. Subclasses plug in the
-    transport-specific `_send_message` / `_recv_message` / `_close_transport`.
+    Hosts an embedded-runtime component instance over an ``IpcChannel``.
+    The channel's concrete transport is pluggable — stdio for container
+    workers and in-machine dispatcher subprocess, pipe for venv-local
+    workers, queue for spawn-process workers, WebSocket for cloud —
+    but the worker contract (START handshake, task dispatch, lifecycle)
+    is identical. Transport I/O is implemented here by forwarding to
+    ``channel.send`` / ``channel.recv`` / ``channel.close``; subclasses
+    usually just inherit the plumbing and stay as marker classes for
+    docstring + traceback clarity.
     """
     def __init__(
         self,
         component_id: str,
         component_config: ComponentConfig,
         global_configs: ComponentGlobalConfigs,
+        channel: IpcChannel,
     ):
         super().__init__(component_id)
 
         self.component_config: ComponentConfig = component_config
         self.global_configs: ComponentGlobalConfigs = global_configs
+        self.channel: IpcChannel = channel
         self.component = None
         self.logger = None
 
@@ -84,17 +94,20 @@ class ComponentRuntimeWorker(IpcRuntimeWorker):
             on_event=on_event,
         )
 
-    @abstractmethod
     async def _send_message(self, message: bytes) -> None:
-        """Send a framed message over the backend-specific transport."""
+        await self.channel.send(message)
 
-    @abstractmethod
     async def _recv_message(self) -> Optional[bytes]:
-        """Receive the next framed message, or `None` when the transport is closed."""
+        return await self.channel.recv()
 
-    @abstractmethod
     def _close_transport(self) -> None:
-        """Close the backend-specific transport. Counterpart to the transport open in `_start`."""
+        if self._loop is None:
+            return
+
+        try:
+            self._loop.create_task(self.channel.close())
+        except Exception:
+            pass
 
 class ComponentRuntimeProxy(IpcRuntimeProxy):
     """Component-side IPC proxy base — remote worker's local representative.

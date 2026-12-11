@@ -30,6 +30,7 @@ def create_component(
     global_configs: ComponentGlobalConfigs,
     daemon: bool,
     cache: bool = True,
+    machine_service: Any = None,
 ) -> ComponentService:
     try:
         component = ComponentInstances[id] if cache and id in ComponentInstances else None
@@ -42,6 +43,9 @@ def create_component(
 
             if cache:
                 ComponentInstances[id] = component
+
+        if machine_service is not None:
+            component.machine_service = machine_service
 
         return component
     except KeyError:

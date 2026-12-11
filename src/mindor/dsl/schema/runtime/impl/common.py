@@ -1,8 +1,7 @@
-from typing import Any, Union
+from typing import Union
 from enum import Enum
 from pydantic import BaseModel, Field
-from pydantic import field_validator, model_validator
-from mindor.dsl.schema.machine import MachineConfig
+from pydantic import field_validator
 from .types import RuntimeType
 
 class RuntimeRestartPolicy(str, Enum):
@@ -27,25 +26,6 @@ class RuntimeRestartConfig(BaseModel):
         if value < 0:
             raise ValueError("'max_attempt_count' must be at least 0")
         return value
-
-class RemoteTransportConfig(BaseModel):
-    """Transport-level settings for reaching a machine over the wire.
-
-    The ``machine`` field carries the location (either a named reference
-    into the top-level ``machines:`` block, or an inline anonymous machine
-    configuration). The remaining fields describe how to use the connection
-    once it is up — timeouts and keepalive cadence.
-    """
-    machine: Union[str, MachineConfig] = Field(..., description="Named machine reference or inline machine configuration.")
-    connect_timeout: float = Field(default=10.0, description="Seconds to wait for the transport handshake before failing.")
-    keepalive_interval: float = Field(default=30.0, description="Seconds between transport keepalive probes; 0 disables.")
-
-    @model_validator(mode="before")
-    @classmethod
-    def inflate_machine(cls, values: Any) -> Any:
-        if isinstance(values, str):
-            return { "machine": values }
-        return values
 
 class CommonRuntimeConfig(BaseModel):
     type: RuntimeType = Field(..., description="Type of runtime.")

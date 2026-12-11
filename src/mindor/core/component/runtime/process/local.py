@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Optional
 from mindor.dsl.schema.component import ComponentConfig
 from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.common import ComponentRuntimeProxy, ComponentRuntimeWorker
+from mindor.core.foundation.runtime.ipc_queue_channel import IpcQueueChannel
 from mindor.core.logger import logging
 import asyncio, multiprocessing
 
@@ -12,50 +13,23 @@ import asyncio, multiprocessing
 Queue = multiprocessing.get_context("spawn").Queue
 
 class ComponentLocalProcessRuntimeWorker(ComponentRuntimeWorker):
-    """Local worker: runs inside a spawn-context subprocess and bridges IPC
-    over a `multiprocessing.Queue` pair."""
-    def __init__(
-        self,
-        component_id: str,
-        component_config: ComponentConfig,
-        global_configs: ComponentGlobalConfigs,
-        request_queue: Queue,
-        response_queue: Queue,
-    ):
-        super().__init__(component_id, component_config, global_configs)
-
-        self.request_queue = request_queue
-        self.response_queue = response_queue
-
+    """Local worker: runs inside a spawn-context subprocess and bridges
+    IPC over a ``multiprocessing.Queue`` pair (wrapped as an
+    ``IpcQueueChannel``)."""
     async def _start(self) -> None:
         await super()._start()
 
         logging.info("process: component '%s' started in subprocess", self.worker_id)
 
-    async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self.response_queue.put, message)
-
-    async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self.request_queue.get)
-
-    def _close_transport(self) -> None:
-        # Queue objects do not need explicit close from the worker side; the
-        # parent owns the queue lifecycle.
-        pass
-
 class ComponentLocalProcessRuntimeProxy(ComponentRuntimeProxy):
-    """multiprocessing.Queue-based IPC proxy.
-
-    The channel is a `(request_queue, response_queue)` tuple. Parent writes
-    RUN into request_queue and reads RESULT from response_queue.
-    """
-    channel: Tuple[Queue, Queue]
+    """``IpcQueueChannel``-based IPC proxy for a spawn-context subprocess."""
+    channel: IpcQueueChannel
 
     async def _stop(self) -> None:
-        # Unblock the executor thread parked in _recv_message (Queue.get is blocking),
-        # which is also what lets the response task super()._stop() waits on finish.
-        _, response_queue = self.channel
-        response_queue.put(None)
+        # Wake the executor thread parked in `_recv_message` so the response
+        # task super()._stop() waits on can drain. ``IpcQueueChannel.close``
+        # pushes a ``None`` sentinel into our in-queue (= response_queue).
+        await self.channel.close()
 
         await super()._stop()
 
@@ -65,12 +39,10 @@ class ComponentLocalProcessRuntimeProxy(ComponentRuntimeProxy):
         pass
 
     async def _send_message(self, message: bytes) -> None:
-        request_queue, _ = self.channel
-        await self._loop.run_in_executor(None, request_queue.put, message)
+        await self.channel.send(message)
 
     async def _recv_message(self) -> Optional[bytes]:
-        _, response_queue = self.channel
-        return await self._loop.run_in_executor(None, response_queue.get)
+        return await self.channel.recv()
 
 def run_local_worker(
     worker_id: str,
@@ -84,8 +56,7 @@ def run_local_worker(
         worker_id,
         component_config,
         global_configs,
-        request_queue,
-        response_queue,
+        IpcQueueChannel(in_queue=request_queue, out_queue=response_queue),
     )
 
     loop = asyncio.new_event_loop()

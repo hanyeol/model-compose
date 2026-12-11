@@ -4,22 +4,22 @@ from typing import Optional
 from collections.abc import AsyncIterable
 import asyncio, os
 
-class SubprocessStreamChannel:
-    """Unidirectional async byte stream channel to a subprocess over an inherited fd.
+class SubprocessFeedStream:
+    """Unidirectional async byte feeder to a subprocess over an inherited fd.
 
-    Unlike `SubprocessPipeChannel` (bidirectional length-prefixed IPC), this
-    channel is a raw one-way byte feeder: the child inherits `read_fd` via
-    `pass_fds` and reads it as its own input (e.g., ffmpeg's `pipe:<fd>`),
-    while the parent pumps bytes from an `AsyncIterable[bytes]` source into
-    the write end in the background.
+    Unlike ``SubprocessPipeStream`` (bidirectional length-prefixed IPC),
+    this stream is a raw one-way feeder: the child inherits ``read_fd`` via
+    ``pass_fds`` and reads it as its own input (e.g., ffmpeg's
+    ``pipe:<fd>``), while the parent pumps bytes from an
+    ``AsyncIterable[bytes]`` source into the write end in the background.
 
     Lifecycle, in order:
-      1. construct        — allocates the pipe; `read_fd` is for `pass_fds`
-      2. spawn the child  — pass `read_fd` through `pass_fds`
-      3. `start()`        — drops the parent's read end and begins pumping
-      4. `close()`        — cancels the pump and releases the write end
+      1. construct        — allocates the pipe; ``read_fd`` is for ``pass_fds``
+      2. spawn the child  — pass ``read_fd`` through ``pass_fds``
+      3. ``start()``      — drops the parent's read end and begins pumping
+      4. ``close()``      — cancels the pump and releases the write end
 
-    `start()` must run after the spawn: closing the read end early would
+    ``start()`` must run after the spawn: closing the read end early would
     hand the child a dead pipe, and writing before the child exists would
     fill the 64K kernel buffer with nobody draining it.
     """
@@ -36,7 +36,7 @@ class SubprocessStreamChannel:
 
     @property
     def read_fd(self) -> Optional[int]:
-        """The read end to hand to the child via `pass_fds`."""
+        """The read end to hand to the child via ``pass_fds``."""
         return self._read_fd
 
     async def start(self) -> None:

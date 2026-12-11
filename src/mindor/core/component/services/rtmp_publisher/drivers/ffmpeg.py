@@ -11,7 +11,7 @@ from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.resources import save_stream_to_temporary_file
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.audio import is_pcm_format
-from mindor.core.utils.channels.subprocess_stream import SubprocessStreamChannel
+from mindor.core.utils.streams.subprocess_feed import SubprocessFeedStream
 from mindor.core.utils.shell import run_subprocess
 from mindor.core.logger import logging
 from ....action.media import MediaInputPathResolver
@@ -55,7 +55,7 @@ class FFmpegRtmpPublisher:
         # The first MediaSource takes stdin (`pipe:0`); any further one
         # rides an inherited descriptor.
         stdin_owner: Optional[MediaSource] = None
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
 
         video_input, stdin_owner = self._resolve_input_source(video, stdin_owner, fd_channels) if video is not None else (None, stdin_owner)
         audio_input, stdin_owner = self._resolve_input_source(audio, stdin_owner, fd_channels) if audio is not None else (None, stdin_owner)
@@ -123,7 +123,7 @@ class FFmpegRtmpPublisher:
     def _resolve_input_source(
         source: Union[MediaSource, str],
         stdin_owner: Optional[MediaSource],
-        fd_channels: List[SubprocessStreamChannel],
+        fd_channels: List[SubprocessFeedStream],
     ) -> Tuple[str, Optional[MediaSource]]:
         """Assign one input to `pipe:0` or an inherited descriptor.
 
@@ -144,7 +144,7 @@ class FFmpegRtmpPublisher:
                 "spool one input to a file before publishing."
             )
 
-        channel = SubprocessStreamChannel(source.stream)
+        channel = SubprocessFeedStream(source.stream)
         fd_channels.append(channel)
 
         return f"pipe:{channel.read_fd}", stdin_owner

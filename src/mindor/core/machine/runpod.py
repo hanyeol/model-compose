@@ -3,41 +3,28 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 from mindor.dsl.schema.machine import RunPodMachineConfig
 from mindor.core.foundation.variable.time import parse_time
-from mindor.core.utils.transport.runpod_client import RunPodClient, RunPodClientParams
+from mindor.core.utils.transport.runpod_client import RunPodClient, RunPodClientParams, RunPodError
 from mindor.core.logger import logging
-from .common import CommonMachine
+from .cloud import CloudMachine
 
-class RunPodMachine(CommonMachine):
-    """Lifecycle wrapper around a single RunPod GPU pod.
+class RunPodMachine(CloudMachine):
+    """Cloud-machine + in-pod dispatcher driver for a RunPod GPU pod.
 
-    Owns one pod and exposes ``create`` / ``claim`` / ``start`` / ``stop`` /
-    ``remove`` for its lifecycle. Knows nothing about IPC — callers that
-    talk to a worker inside the pod open their own transport (typically a
-    WebSocket to the RunPod proxy URL).
-    """
+    Common lifecycle (claim/provision/probe/upload/attach, state file I/O,
+    env building) lives in ``CloudMachine``; this class wires in the
+    RunPod-specific bits: ``RunPodClient`` calls, pod-id property, GraphQL-
+    safe ``docker_args`` bootstrap wrapping."""
     config: RunPodMachineConfig
 
-    def __init__(
-        self,
-        worker_id: str,
-        config: RunPodMachineConfig,
-        verbose: bool = False,
-    ):
-        super().__init__(config, verbose)
-
-        self.worker_id = worker_id
+    def __init__(self, machine_id: str, config: RunPodMachineConfig, worker_module: str, verbose: bool = False):
+        super().__init__(machine_id, config, worker_module, verbose)
 
         self._client: RunPodClient = RunPodClient(self._build_client_params(config))
         self._pod_id: Optional[str] = None
         self._pod: Optional[Dict[str, Any]] = None
 
     @property
-    def pod_name(self) -> str:
-        """RunPod ``name`` field used both to tag new pods and to claim existing ones."""
-        return f"mindor-{self.worker_id}"
-
-    @property
-    def pod_id(self) -> Optional[str]:
+    def resource_id(self) -> Optional[str]:
         return self._pod_id
 
     @property
@@ -60,51 +47,54 @@ class RunPodMachine(CommonMachine):
 
         return cost
 
-    async def create(
-        self,
-        image: str,
-        env: Dict[str, str],
-        docker_args: Optional[str] = None,
-    ) -> None:
-        """Create the pod and wait until RUNNING. Idempotent only across
-        a crash + ``cleanup_orphans``; callers must not call twice on the
-        same instance."""
+    @property
+    def _network_volume_path(self) -> Optional[str]:
+        return self.config.volume_mount_path if self.config.network_volume_id else None
+
+    @property
+    def _provider_label(self) -> str:
+        return "runpod"
+
+    @property
+    def _state_filename(self) -> str:
+        return "runpod.json"
+
+    @property
+    def _resume_error_class(self) -> type:
+        return RunPodError
+
+    async def _create(self, env: Dict[str, str], bootstrap_cmd: str) -> None:
         self._pod_id = await self._client.create_pod(
-            name=self.pod_name,
-            image=image,
+            name=self.resource_name,
+            image=self.config.image or "pytorch/pytorch:2.13.0-cuda13.2-cudnn9-runtime",
             env=env,
-            docker_args=docker_args,
+            docker_args=bootstrap_cmd,
         )
         self._pod = await self._client.wait_until_running(self._pod_id)
 
         logging.info("runpod: pod %s created (cost=%s/hr)", self._pod_id, self.cost_per_hr)
 
-    async def claim(self, pod_id: str) -> bool:
-        """Claim the pod identified by ``pod_id`` (set ``self._pod_id``
-        without touching the cloud) so a reconnect skips the create cost.
-        Returns False when the pod is no longer discoverable on the account —
-        the caller then falls back to ``create``."""
+    async def _claim(self, resource_id: str) -> bool:
         try:
-            pod = await self._client.get_pod(pod_id)
+            pod = await self._client.get_pod(resource_id)
         except Exception:
             return False
 
         if pod is None:
             return False
 
-        self._pod_id = pod_id
+        self._pod_id = resource_id
         self._pod = pod
 
         logging.info("runpod: pod %s claimed", self._pod_id)
 
         return True
 
-    async def start(self) -> None:
-        """Resume the pod from STOPPED → RUNNING. No-op when the pod is
-        already RUNNING. Re-queries the account before deciding so manual
-        state changes made via the RunPod console (stop/resume between
-        sessions) are picked up — `resume_pod` on an already running pod
-        can error on some RunPod backends."""
+    async def _resume(self) -> None:
+        # Re-query the account before deciding so manual state changes made
+        # via the RunPod console (stop/resume between sessions) are picked
+        # up — `resume_pod` on an already running pod can error on some
+        # RunPod backends.
         self._pod = await self._client.get_pod(self._pod_id)
 
         if self._is_running(self._pod):
@@ -115,21 +105,63 @@ class RunPodMachine(CommonMachine):
 
         logging.info("runpod: pod %s resumed (cost=%s/hr)", self._pod_id, self.cost_per_hr)
 
-    async def stop(self) -> None:
-        """Stop the pod (resumable later via ``start``)."""
+    async def _pause(self) -> None:
         await self._client.stop_pod(self._pod_id)
-        self._pod = await self._client.get_pod(self._pod_id)
+        self._pod = await self._client.wait_until_stopped(self._pod_id)
 
         logging.info("runpod: pod %s stopped", self._pod_id)
 
-    async def remove(self) -> None:
-        """Terminate (permanently delete) the pod."""
+    async def _remove(self) -> None:
         await self._client.terminate_pod(self._pod_id)
 
         logging.info("runpod: pod %s terminated", self._pod_id)
 
         self._pod_id = None
         self._pod = None
+
+    def _build_bootstrap(self, worker_port: int) -> str:
+        """Pod docker CMD. No embedded ``"``: RunPod's GraphQL layer wraps
+        ``dockerArgs`` in double quotes without escaping, so any ``"`` here
+        would terminate the GraphQL string. Encode the upload-server
+        script in base64 so it travels through the outer shell quoting and
+        the GraphQL layer intact."""
+        upload_server_script = self._mindor_upload_server_script(encode_base64=True)
+
+        workspace_dir  = self._workspace_dir()
+        pip_cache_dir  = f"{workspace_dir}/.pip-cache"
+        mindor_src_dir = f"{workspace_dir}/.mindor-src"
+        site_pkgs_dir  = f"{workspace_dir}/.site-packages"
+
+        return (
+            "bash -lc '"
+
+            # Ensure ffmpeg is on PATH (model components routinely need it).
+            "(command -v ffmpeg >/dev/null 2>&1) || "
+            "(apt-get update && apt-get install -y --no-install-recommends ffmpeg) && "
+
+            f"mkdir -p {pip_cache_dir} {mindor_src_dir} {site_pkgs_dir} && "
+            f"export PIP_CACHE_DIR={pip_cache_dir} && "
+
+            f"echo {upload_server_script} | base64 -d > /tmp/upload_server.py && "
+            f"python3 /tmp/upload_server.py --port {worker_port} --upload-path {mindor_src_dir}; "
+
+            # Branch on the server's exit code: new source → reinstall pip
+            # deps and only then stamp .version (so a mid-install crash
+            # does not look like a cache hit on the next launch); cache
+            # hit → skip reinstall; any other code → abort.
+            f"server_rc=$?; "
+            f"if [ $server_rc -eq 0 ]; then "
+            f"pip install --upgrade --target={site_pkgs_dir} "
+            f"websockets -r {mindor_src_dir}/mindor/core/runtime/bootstrap/requirements.txt && "
+            f"echo $MINDOR_SRC_VERSION > {mindor_src_dir}/.version; "
+            f"elif [ $server_rc -ne 10 ]; then exit $server_rc; "
+            f"fi && "
+
+            f"export PYTHONPATH={mindor_src_dir}:{site_pkgs_dir}:$PYTHONPATH && "
+            f"exec python -m {self._dispatcher_module()} --port {worker_port} "
+            f"--worker-module {self._worker_module}"
+            "'"
+        )
 
     @staticmethod
     def _build_client_params(config: RunPodMachineConfig) -> RunPodClientParams:
@@ -144,6 +176,7 @@ class RunPodMachine(CommonMachine):
             volume_mount_path=config.volume_mount_path,
             worker_port=config.worker_port,
             start_timeout=parse_time(config.start_timeout),
+            stop_timeout=parse_time(config.stop_timeout),
         )
 
     @staticmethod

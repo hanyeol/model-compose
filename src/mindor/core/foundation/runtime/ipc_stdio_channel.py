@@ -1,98 +1,74 @@
 from __future__ import annotations
 
 from typing import Any, BinaryIO, Callable, Optional
-from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
-import asyncio, os, struct, sys
+from mindor.core.foundation.runtime.ipc_channel import IpcChannelHandler, IpcChannelListener, IpcStreamChannel
+from mindor.core.foundation.runtime.ipc_frame import IpcFrame
+from mindor.core.foundation.runtime.ipc_message import IpcMessage
+from mindor.core.utils.streams.stdio_pipe import StdioPipeStream
+import asyncio
 
-# IPC frame prefix shared with IpcMessage: header_len + binary_len (BE u32).
-_IPC_FRAME_PREFIX = struct.Struct(">II")
-_IPC_FRAME_PREFIX_SIZE = _IPC_FRAME_PREFIX.size
+# Factory that builds the worker after the START handshake on a stdio
+# channel. Receives the START message and the channel wrapping the
+# worker's stdin/stdout IPC pair; returns anything with an async ``run()``.
+IpcStdioWorkerFactory = Callable[[IpcMessage, "IpcStdioChannel"], Any]
 
-# Factory that builds the worker after the START handshake on a stdio channel.
-# Receives the START message and the IPC file objects carved off stdin/stdout;
-# returns anything with an async `run()`.
-IpcStdioWorkerFactory = Callable[[IpcMessage, BinaryIO, BinaryIO], Any]
+class IpcStdioChannel(IpcStreamChannel):
+    """``IpcStreamChannel`` adapter over a blocking ``StdioPipeStream``.
 
-class IpcStdioChannel:
-    """Hijacks stdin/stdout as an IPC channel and runs a worker over it.
-
-    Used by worker entrypoints (e.g. container workers) where the parent
-    attaches to the child's stdio: fd 0/1 carry IPC framed messages and fd 2
-    is the log channel. `setup()` carves off fd 0/1 as the IPC pair and
-    redirects them to stderr so user-code `print(...)` does not corrupt the
-    IPC stream. `run()` performs the START handshake and drives the worker
-    built by `worker_factory`.
+    The sync bytestream lives in ``utils/channels/stdio_stream.py``;
+    this adapter bounces each read through the default executor so the
+    event loop stays responsive while frame assembly is handled by the
+    ``IpcStreamChannel`` base.
     """
-    def __init__(self, worker_factory: IpcStdioWorkerFactory) -> None:
-        self.worker_factory: IpcStdioWorkerFactory = worker_factory
-        self.ipc_in: Optional[BinaryIO] = None
-        self.ipc_out: Optional[BinaryIO] = None
+    def __init__(self, stream: StdioPipeStream) -> None:
+        self._stream: StdioPipeStream = stream
 
-    def setup(self) -> None:
-        """Carve off stdin/stdout for IPC, then redirect fd 0/1 to stderr."""
-        ipc_in_fd = os.dup(0)
-        ipc_out_fd = os.dup(1)
+    @property
+    def ipc_in(self) -> BinaryIO:
+        """Raw inbound handle. Exposed so the machine-worker's venv re-exec
+        path can ``dup2`` the IPC fds back onto 0/1 before ``os.execve``."""
+        return self._stream.pipe_in
 
-        os.dup2(2, 0)
-        os.dup2(2, 1)
+    @property
+    def ipc_out(self) -> BinaryIO:
+        return self._stream.pipe_out
 
-        try:
-            sys.stdin = os.fdopen(0, "r")
-            sys.stdout = os.fdopen(1, "w", buffering=1)
-        except Exception:
-            # If reopening fails the redirected fds still work for raw writes;
-            # only the buffered `print` path is degraded.
-            pass
+    async def send(self, data: bytes) -> None:
+        await asyncio.get_event_loop().run_in_executor(None, self._stream.send, data)
 
-        self.ipc_in  = os.fdopen(ipc_in_fd, "rb", buffering=0)
-        self.ipc_out = os.fdopen(ipc_out_fd, "wb", buffering=0)
-
-    def run(self) -> None:
-        """Perform START handshake, build the worker via `worker_factory`, and drive it."""
-        if self.ipc_in is None or self.ipc_out is None:
-            raise RuntimeError("IpcStdioChannel.setup() must be called before run()")
-
-        message = self._recv_message()
-
-        if message.type != IpcMessageType.START:
-            raise RuntimeError(
-                f"Expected first IPC message of type 'start', got: {message.type!r}"
-            )
-
-        worker = self.worker_factory(message, self.ipc_in, self.ipc_out)
-
-        try:
-            asyncio.run(worker.run())
-        except KeyboardInterrupt:
-            # Parent forwards SIGINT to the process group on `model-compose down`
-            # / Ctrl+C; the dispatch loop already ran its shutdown in `finally`,
-            # so there's nothing left to report.
-            pass
-
-    def _recv_message(self) -> IpcMessage:
-        """Read one length-prefixed IPC frame from the channel."""
-        prefix = self._read_exactly(_IPC_FRAME_PREFIX_SIZE)
+    def recv_sync(self) -> Optional[bytes]:
+        """Blocking frame read; used BEFORE the asyncio loop starts for
+        callers that need to inspect a frame before committing to the
+        worker lifecycle (e.g. the machine-worker's venv re-exec gate)."""
+        prefix = self._stream.read(IpcFrame.prefix_size())
 
         if prefix is None:
-            raise RuntimeError("Expected IPC message, got EOF")
+            return None
 
-        header_length, binary_length = _IPC_FRAME_PREFIX.unpack(prefix)
-        body = self._read_exactly(header_length + binary_length)
+        body = self._stream.read(IpcFrame.body_length(prefix))
 
         if body is None:
-            raise RuntimeError("Expected IPC message body, got EOF")
+            return None
 
-        return IpcMessage.deserialize(prefix + body)
+        return prefix + body
 
-    def _read_exactly(self, length: int) -> Optional[bytes]:
-        buffer = bytearray()
+    async def close(self) -> None:
+        await asyncio.get_event_loop().run_in_executor(None, self._stream.close)
 
-        while len(buffer) < length:
-            chunk = self.ipc_in.read(length - len(buffer))
+    async def _read_exactly(self, length: int) -> Optional[bytes]:
+        return await asyncio.get_event_loop().run_in_executor(None, self._stream.read, length)
 
-            if not chunk:
-                return None
+class IpcStdioListener(IpcChannelListener):
+    """One-shot listener that emits a pre-created stdio channel exactly
+    once. Worker-side counterpart to ``IpcWebSocketListener``'s
+    N-connection model — the worker's stdin/stdout is its only IPC
+    endpoint, so "accepting" means producing that single channel.
 
-            buffer.extend(chunk)
+    Pair with ``IpcStdioDispatcher`` for symmetry with the cloud-side
+    ``IpcWebSocketListener`` + ``IpcDispatcher`` composition.
+    """
+    def __init__(self, channel: IpcStdioChannel) -> None:
+        self._channel: IpcStdioChannel = channel
 
-        return bytes(buffer)
+    async def serve(self, handler: IpcChannelHandler) -> None:
+        await handler(self._channel)

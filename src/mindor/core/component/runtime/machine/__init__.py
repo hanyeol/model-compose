@@ -1,1 +1,1 @@
-from .common import CommonMachineBackend as CommonMachineBackend
+from .proxy import ComponentMachineProxy as ComponentMachineProxy

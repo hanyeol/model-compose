@@ -107,6 +107,9 @@ class ComponentService(AsyncService):
         self.global_configs: ComponentGlobalConfigs = global_configs
         self.work_queue: Optional[WorkQueue] = None
         self.driver: Optional[ComponentDriver] = None
+        # Set by `create_component` on the controller side; stays ``None``
+        # inside remote workers, where no further machines are acquired.
+        self.machine_service: Optional[Any] = None
 
         self._runtime_manager = None
         self._active_counter: ActiveCounter = ActiveCounter(on_change=self._on_count_changed)
@@ -324,11 +327,11 @@ class ComponentService(AsyncService):
 
         if runtime_type == RuntimeType.PROCESS:
             from .runtime.process import ComponentProcessRuntimeManager
-            return ComponentProcessRuntimeManager(self.id, component_config, self.global_configs)
+            return ComponentProcessRuntimeManager(self.id, component_config, self.global_configs, self.machine_service)
 
         if runtime_type == RuntimeType.VIRTUALENV:
             from .runtime.virtualenv import ComponentVirtualEnvRuntimeManager
-            return ComponentVirtualEnvRuntimeManager(self.id, component_config, self.global_configs)
+            return ComponentVirtualEnvRuntimeManager(self.id, component_config, self.global_configs, self.machine_service)
 
         if runtime_type == RuntimeType.DOCKER:
             from .runtime.docker import ComponentDockerRuntimeManager
@@ -342,24 +345,23 @@ class ComponentService(AsyncService):
 
     def _resolve_runtime_remote_machine(self) -> ComponentConfig:
         """Inline a named-machine reference so downstream managers always see
-        `runtime.remote.machine` as a resolved MachineConfig, never a bare id."""
+        `runtime.remote` as a resolved MachineConfig, never a bare id."""
         remote = getattr(self.config.runtime, "remote", None)
 
-        if remote is None or not isinstance(remote.machine, str):
+        if remote is None or not isinstance(remote, str):
             return self.config
 
         resolved = None
 
         for machine in self.global_configs.machines:
-            if machine.id == remote.machine:
+            if machine.id == remote:
                 resolved = machine
                 break
 
         if resolved is None:
-            raise LookupError(f"runtime.remote.machine references unknown machine '{remote.machine}'")
+            raise LookupError(f"runtime.remote references unknown machine '{remote}'")
 
-        projected_remote = remote.model_copy(update={"machine": resolved})
-        projected_runtime = self.config.runtime.model_copy(update={"remote": projected_remote})
+        projected_runtime = self.config.runtime.model_copy(update={"remote": resolved})
 
         return self.config.model_copy(update={"runtime": projected_runtime})
 

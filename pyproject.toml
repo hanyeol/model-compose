@@ -1,6 +1,6 @@
 [project]
 name = "model-compose"
-version = "0.4.128"
+version = "0.4.129"
 description = "model-compose: Declarative AI Workflow Orchestrator"
 authors = [
     { name = "Hanyeol Cho", email = "hanyeol.cho@gmail.com" }
@@ -39,7 +39,8 @@ include-package-data = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-"mindor.core.runtime.bootstrap" = ["requirements.txt", "scripts/*/*.py", "scripts/*/requirements.txt"]
+"mindor.core.runtime.bootstrap" = ["requirements.txt"]
+"mindor.core.machine.bootstrap.upload_server" = ["*.py"]
 "mindor.core.component.runtime.container.assets" = ["Dockerfile.*", "*.stub.txt", "*.stub.sh"]
 "mindor.core.controller.runtime.container.assets" = ["Dockerfile.*", "*.stub.txt", "*.stub.sh", "bootstrap.sh"]
 

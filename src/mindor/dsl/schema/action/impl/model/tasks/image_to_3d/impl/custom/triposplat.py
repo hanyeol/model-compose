@@ -1,5 +1,5 @@
-from enum import Enum
 from typing import Union
+from enum import Enum
 from pydantic import Field
 from ..common import CommonImageTo3DParamsConfig, CommonImageTo3DModelActionConfig
 

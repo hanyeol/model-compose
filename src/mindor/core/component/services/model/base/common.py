@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from typing import Type, Union, Literal, Optional, Dict, List, Set, Annotated, Mapping, Any
+from enum import Enum
 from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import (
     ModelComponentConfig,

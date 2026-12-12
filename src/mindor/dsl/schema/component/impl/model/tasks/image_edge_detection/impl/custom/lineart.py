@@ -1,5 +1,5 @@
-from enum import Enum
 from typing import Literal, Union, List, Dict
+from enum import Enum
 from pydantic import Field, model_validator
 from mindor.dsl.schema.action import LineartImageEdgeDetectionModelActionConfig
 from ..common import CommonImageEdgeDetectionModelComponentConfig

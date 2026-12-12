@@ -1,6 +1,6 @@
 from typing import Union
-from datetime import datetime, timezone
 from enum import Enum
+from datetime import datetime, timezone
 
 class TimezoneFormat(str, Enum):
     ZULU   = "z"

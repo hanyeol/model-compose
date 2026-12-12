@@ -1,6 +1,5 @@
 from typing import List, Optional, Tuple
 from abc import abstractmethod
-from pathlib import Path
 from mindor.dsl.schema.controller import ControllerConfig
 from mindor.dsl.schema.controller.adapter.impl.types import ControllerAdapterType
 from mindor.core.controller.runtime.common import ControllerRuntimeManager
@@ -9,6 +8,7 @@ from mindor.core.controller.runtime.base.workspace import generate_workspace_bun
 from mindor.core.runtime.container import ContainerImageKind, ContainerRuntimeBackend
 from mindor.core.logger import logging
 from mindor.version import __version__
+from pathlib import Path
 import re
 
 class ControllerContainerSpec:

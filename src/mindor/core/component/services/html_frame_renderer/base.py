@@ -3,13 +3,13 @@ from typing import TYPE_CHECKING
 
 from typing import Type, Dict, Any
 from abc import abstractmethod
-from pathlib import Path
 from mindor.dsl.schema.component import HtmlFrameRendererComponentConfig, HtmlFrameRendererDriverType
 from mindor.dsl.schema.action import HtmlFrameRendererActionConfig
 from mindor.core.component.base import ComponentDriver, ComponentService
 from mindor.core.utils.files import save_string_to_temporary_file
 from mindor.core.utils.url import UrlResource, is_http_url
 from ...context import ComponentActionContext
+from pathlib import Path
 
 if TYPE_CHECKING:
     from .drivers.common import HtmlFrameRendererSession

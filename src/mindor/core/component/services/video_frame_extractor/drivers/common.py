@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import Optional, Dict, List, Union, Any
-
 from collections.abc import AsyncIterable, AsyncIterator
 from abc import abstractmethod
 from mindor.dsl.schema.action import VideoFrameExtractorActionConfig

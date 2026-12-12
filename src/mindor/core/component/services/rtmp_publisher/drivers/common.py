@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import Optional, List, Any
-
 from abc import abstractmethod
 from mindor.dsl.schema.action import RtmpPublisherActionConfig
 from mindor.core.foundation.media.encoding import VideoAudioEncodingParams

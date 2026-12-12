@@ -1,5 +1,5 @@
-from enum import Enum
 from typing import Annotated, Union, Optional, Dict, List, Literal, TypeAlias, Any
+from enum import Enum
 from pydantic import BaseModel, Field
 from ...common import CommonModelActionConfig
 

@@ -1,5 +1,5 @@
-from enum import Enum
 from typing import Literal, Union, List, Annotated
+from enum import Enum
 from pydantic import Field
 from mindor.dsl.schema.action import WorldMirrorImageTo3DModelActionConfig
 from ..common import CommonImageTo3DModelComponentConfig

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from abc import abstractmethod
 from typing import Any, Dict, Mapping, Optional, Tuple
+from abc import abstractmethod
 from mindor.dsl.schema.machine import ManagedMachineConfig
 from mindor.core.foundation.package import mindor as mindor_package
 from mindor.core.foundation.project import get_machine_state_path

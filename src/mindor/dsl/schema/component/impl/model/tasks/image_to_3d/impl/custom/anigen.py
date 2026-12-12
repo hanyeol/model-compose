@@ -1,5 +1,5 @@
-from enum import Enum
 from typing import Literal, List
+from enum import Enum
 from pydantic import Field
 from mindor.dsl.schema.action import AniGenImageTo3DModelActionConfig
 from ..common import CommonImageTo3DModelComponentConfig

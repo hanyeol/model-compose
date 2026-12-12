@@ -91,6 +91,7 @@ def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
             if sys.platform == "win32" and not _preloaded_dlls:
                 if hasattr(ort, "preload_dlls"):
                     ort.preload_dlls()
+
                 _preloaded_dlls = True
 
         if device.index is not None and provider in _DEVICE_ID_CAPABLE_PROVIDERS:
@@ -104,6 +105,7 @@ def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
         if sys.platform == "win32" and not _preloaded_dlls:
             if hasattr(ort, "preload_dlls"):
                 ort.preload_dlls()
+
             _preloaded_dlls = True
 
     return providers + [ cpu_provider ]

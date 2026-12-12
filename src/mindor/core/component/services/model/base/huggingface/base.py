@@ -37,12 +37,8 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
             "accelerate",
         ]
 
-        # 0.50.0 is the first release with official MPS kernels — pin it so
-        # mac users don't silently pick up an older CUDA-only build. MPS also
-        # needs torch >= 2.9 (not enforced here to avoid clashing with other
-        # modules' torch pins).
-        if self.config.quantization is not None:
-            requirements.append("bitsandbytes>=0.50.0")
+        if self.config.quantization:
+            requirements.extend(self._get_bitsandbytes_requirements())
 
         if self.config.peft_adapter:
             requirements.extend(self._get_peft_requirements())
@@ -58,6 +54,9 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
     def _get_huggingface_hub_requirements(self) -> List[str]:
         return [ "huggingface_hub!=1.33.0,<3.0" ]
 
+    def _get_bitsandbytes_requirements(self) -> List[str]:
+        return [ "bitsandbytes>=0.50.0" ]
+
     def _get_peft_requirements(self) -> List[str]:
         return [ "peft" ]
 
@@ -67,7 +66,7 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
         dtype = self._get_model_dtype()
 
         model_class = self._get_model_class()
-        quantization_config = self._resolve_model_quantization_config(self.config, device, dtype)
+        quantization_config = self._resolve_quantization_config(self.config, device, dtype)
         is_prequantized = bool(get_quantization_methods(model_path))
 
         def _load() -> PreTrainedModel:
@@ -208,7 +207,7 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
 
         return options
 
-    def _resolve_model_quantization_config(
+    def _resolve_quantization_config(
         self,
         config: CommonModelComponentConfig,
         device: Optional[torch.device],

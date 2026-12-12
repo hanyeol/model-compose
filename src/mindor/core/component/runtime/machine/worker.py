@@ -135,6 +135,8 @@ def _launch_in_venv(message: IpcMessage, channel: IpcStdioChannel) -> None:
     env = os.environ.copy()
     env["MINDOR_START_MESSAGE_FILE"] = start_message_file
     env["MINDOR_WORKER_IN_VENV"] = "1"
+    env["PATH"] = str(venv_python.parent) + os.pathsep + env.get("PATH", "")
+    env["VIRTUAL_ENV"] = str(venv_python.parent.parent)
 
     os.execve(
         str(venv_python),

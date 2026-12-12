@@ -8,7 +8,7 @@ from mindor.dsl.schema.action import ModelActionConfig, ImageGenerationActionMet
 from mindor.dsl.schema.component.common import ComponentRunConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.streaming.iterators import StreamIterator
-from mindor.core.foundation.variable.image import collect_images
+from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from .....base import ComponentActionContext, ComponentService
 from ..base import HuggingfaceImageGenerationTaskAction, HuggingfaceImageGenerationBaseDriver
@@ -76,6 +76,7 @@ class QwenImageEditHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGene
             negative_prompts = None
 
         images = await collect_images(images)
+        images = [ convert_images(images_, "RGB") for images_ in images ]
 
         prompt_embeds: Optional[Dict[str, Any]] = None
 

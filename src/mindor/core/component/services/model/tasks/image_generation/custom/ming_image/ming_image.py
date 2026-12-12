@@ -183,7 +183,7 @@ class MingImageImageGenerationEditAction(MingImageImageGenerationTaskAction):
             # The upstream processor only accepts filesystem paths for `type: image`
             # entries, so reference images are materialized to a temp dir for the
             # duration of the call.
-            images_ = [ convert_images(entry, image_mode)[0] for entry in images ]
+            images_ = [ convert_images(images_, image_mode)[0] for images_ in images ]
 
             with tempfile.TemporaryDirectory() as temp_dir:
                 image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images_)) ]
@@ -289,7 +289,7 @@ class MingImageImageGenerationDecomposeAction(MingImageImageGenerationTaskAction
             default_prompt = f"Decompose this image into {params['num_layers']} layers."
             prompts_ = [ prompt or default_prompt for prompt in prompts ]
 
-            images_ = [ convert_images(entry, image_mode)[0] for entry in images ]
+            images_ = [ convert_images(images_, image_mode)[0] for images_ in images ]
 
             with tempfile.TemporaryDirectory() as temp_dir:
                 image_paths = [ os.path.join(temp_dir, f"reference_{index}.png") for index in range(len(images_)) ]

@@ -138,6 +138,7 @@ ECHO_WORKER_SRC = textwrap.dedent("""
     from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel
     from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
     from mindor.core.foundation.runtime.ipc_worker import IpcRuntimeWorker
+    from mindor.core.utils.streams.stdio_pipe import create_stdio_pipe_stream
     from mindor.core.foundation.streaming.bytes import BytesStreamResource
 
     # Mirror IpcMessage's wire prefix: header_len (BE u32) + binary_len (BE u32).
@@ -231,10 +232,9 @@ ECHO_WORKER_SRC = textwrap.dedent("""
 
 
     def main():
-        # The channel only needs setup() here; the worker loop below drives
-        # the handshake manually, so the worker_factory is unused.
-        channel = IpcStdioChannel(lambda *a, **k: None)
-        channel.setup()
+        # The channel only carves off fd 0/1 here; the worker loop below
+        # drives the handshake manually, so no run_stdio_worker.
+        channel = IpcStdioChannel(create_stdio_pipe_stream())
         ipc_in, ipc_out = channel.ipc_in, channel.ipc_out
         init_frame = _read_frame(ipc_in)
         if init_frame is None:
@@ -269,9 +269,10 @@ class _AttachEchoManager:
     """Test scaffold equivalent to ComponentDockerRuntimeManager but minimal."""
 
     def __init__(self, image: str, worker_src_dir: str):
+        from mindor.core.foundation.runtime.ipc_docker_attach_channel import IpcDockerAttachChannel
         from mindor.core.foundation.runtime.ipc_proxy import IpcRuntimeProxy
         from mindor.core.runtime.docker import DockerRuntime
-        from mindor.core.utils.channels.docker_attach import DockerAttachChannel
+        from mindor.core.utils.streams.docker_attach import DockerAttachStream
         from mindor.dsl.schema.runtime import DockerRuntimeConfig
         from mindor.dsl.schema.containers.docker import DockerContainerConfig, DockerVolumeConfig
         from mindor.dsl.schema.runtime.impl.common import RuntimeType
@@ -282,9 +283,9 @@ class _AttachEchoManager:
             async def _start(self_inner): ...
             async def _stop(self_inner): ...
             async def _send_message(self_inner, message):
-                await self_inner._loop.run_in_executor(None, self_inner._channel.send, message)
+                await self_inner._channel.send(message)
             async def _recv_message(self_inner):
-                return await self_inner._loop.run_in_executor(None, self_inner._channel.recv)
+                return await self_inner._channel.recv()
 
         worker_id = f"echo-{ulid.ulid()}"
 
@@ -306,7 +307,8 @@ class _AttachEchoManager:
         self.manager._start_timeout = 30.0
         self.manager._stop_timeout = 10.0
         self.manager._runtime = DockerRuntime(runtime_config, verbose=False)
-        self._DockerAttachChannel = DockerAttachChannel
+        self._DockerAttachStream = DockerAttachStream
+        self._IpcDockerAttachChannel = IpcDockerAttachChannel
 
     async def start(self):
         import asyncio
@@ -353,7 +355,7 @@ class _AttachEchoManager:
         sock = container.attach_socket(params={
             "stdin": 1, "stdout": 1, "stderr": 1, "stream": 1,
         })
-        return self._DockerAttachChannel(sock)
+        return self._IpcDockerAttachChannel(self._DockerAttachStream(sock))
 
     async def stop(self):
         import asyncio
@@ -373,7 +375,7 @@ class _AttachEchoManager:
             except (asyncio.TimeoutError, asyncio.CancelledError):
                 m._response_task.cancel()
         if getattr(m, "_channel", None) is not None:
-            m._channel.close()
+            await m._channel.close()
 
     async def execute(self, payload):
         return await self.manager.request(payload)

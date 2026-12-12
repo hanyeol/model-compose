@@ -78,7 +78,7 @@ class TestIpcMessage:
     def test_serialize_no_trailing_newline(self):
         message = IpcMessage(type=IpcMessageType.STOP)
         raw = message.serialize()
-        # Channels (e.g., SubprocessPipeChannel) add the framing newline;
+        # Channels (e.g., SubprocessPipeStream) add the framing newline;
         # IpcMessage.serialize() must not include one.
         assert not raw.endswith(b"\n")
 

@@ -20,6 +20,7 @@ import pytest
 from mindor.core.component.base import ComponentGlobalConfigs
 from mindor.core.component.runtime.process import ComponentProcessRuntimeManager
 from mindor.core.component.runtime.process.local import ComponentLocalProcessRuntimeWorker
+from mindor.core.foundation.runtime.ipc_queue_channel import IpcQueueChannel
 from mindor.dsl.schema.component.impl.shell import LocalShellComponentConfig
 from mindor.dsl.schema.runtime import ProcessRuntimeConfig, EmbeddedRuntimeConfig
 
@@ -140,14 +141,14 @@ class TestComponentLocalProcessRuntimeWorker:
         )
         request_queue = Queue()
         response_queue = Queue()
+        channel = IpcQueueChannel(in_queue=request_queue, out_queue=response_queue)
 
         worker = ComponentLocalProcessRuntimeWorker(
-            "w", config, global_configs, request_queue, response_queue,
+            "w", config, global_configs, channel,
         )
 
         assert worker.worker_id == "w"
         assert worker.component_config is config
         assert worker.global_configs is global_configs
-        assert worker.request_queue is request_queue
-        assert worker.response_queue is response_queue
+        assert worker.channel is channel
         assert worker.component is None

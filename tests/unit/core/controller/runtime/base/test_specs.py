@@ -36,6 +36,7 @@ def _make_specs(controller_payload=None, component_payloads=None, workflow_paylo
     ]
     return ControllerRuntimeSpecs(
         controller=controller,
+        machines=[],
         components=components,
         listeners=[],
         gateways=[],

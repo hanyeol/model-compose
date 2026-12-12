@@ -14,9 +14,9 @@ path requires constructing a real component instance, which is exercised
 elsewhere by the end-to-end venv runtime integration tests.
 
 We feed the channel via the same fd-pair construction the production
-code uses, so the actual `SubprocessPipeChannel` is exercised — only the
-`asyncio.run(worker.run())` tail is what we avoid by inducing an early
-RuntimeError.
+code uses, so the actual `SubprocessPipeStream` is exercised — only
+the `asyncio.run(worker.run())` tail is what we avoid by inducing an
+early RuntimeError.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import pytest
 
 from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
 from mindor.core.component.runtime.virtualenv.local import main as venv_main
-from mindor.core.utils.channels.subprocess_pipe import SubprocessPipeChannel
+from mindor.core.utils.streams.subprocess_pipe import SubprocessPipeStream
 
 
 def _make_fd_pair() -> Tuple[int, int, int, int]:
@@ -92,7 +92,7 @@ class TestVenvMainInit:
         must reject it with a clear message naming the actual type."""
         request_r, request_w, response_r, response_w = _make_fd_pair()
         # Parent's view of the channel: writes to request_w, reads response_r.
-        parent = SubprocessPipeChannel(request_fd=response_r, response_fd=request_w)
+        parent = SubprocessPipeStream(request_fd=response_r, response_fd=request_w)
         try:
             monkeypatch.setenv("MINDOR_VENV_REQUEST_FD", str(request_r))
             monkeypatch.setenv("MINDOR_VENV_RESPONSE_FD", str(response_w))

@@ -87,9 +87,9 @@ class TestSshClient:
         assert client.params == keyfile_connection_params
         assert client.client is None
         assert client.transport is None
-        assert client.port_forwards == {}
+        assert client._local_forwards == []
+        assert client._remote_forwards == {}
         assert client._shutdown_event is None
-        assert client._forward_threads == []
 
     @requires_ssh
     @pytest.mark.anyio
@@ -175,8 +175,7 @@ class TestSshClient:
             print(f"\nRemote port forwarding: {SSH_HOST}:{remote_port} -> localhost:{local_port}")
 
             # Verify port forward was tracked
-            assert (remote_port, local_port) in client.port_forwards
-            assert len(client._forward_threads) > 0
+            assert client._remote_forwards.get(remote_port) == ("127.0.0.1", local_port)
 
             # Keep connection alive briefly
             await asyncio.sleep(1)
@@ -213,11 +212,10 @@ class TestSshClient:
                     remote_port=remote_port,
                     local_port=local_port
                 )
-                print(f"\nForward {len(client.port_forwards)}: {SSH_HOST}:{remote_port} -> localhost:{local_port}")
+                print(f"\nForward {len(client._remote_forwards)}: {SSH_HOST}:{remote_port} -> localhost:{local_port}")
 
             # Verify all forwards
-            assert len(client.port_forwards) == num_forwards
-            assert len(client._forward_threads) == num_forwards
+            assert len(client._remote_forwards) == num_forwards
 
             await asyncio.sleep(1)
 
@@ -243,7 +241,7 @@ class TestSshClient:
             remote_port = find_free_port()
             await client.start_remote_port_forwarding(remote_port, local_port)
 
-            assert len(client.port_forwards) > 0
+            assert len(client._remote_forwards) > 0
             assert client._shutdown_event is not None
 
             # Close and verify cleanup
@@ -251,7 +249,7 @@ class TestSshClient:
 
             assert client.client is None
             assert client.transport is None
-            assert len(client.port_forwards) == 0
+            assert len(client._remote_forwards) == 0
             assert client._shutdown_event is None
 
         finally:
@@ -301,7 +299,7 @@ class TestSshClient:
 
             # Verify dynamic port was assigned
             assert remote_port > 0
-            assert (remote_port, local_port) in client.port_forwards
+            assert client._remote_forwards.get(remote_port) == ("127.0.0.1", local_port)
 
         finally:
             await client.close()

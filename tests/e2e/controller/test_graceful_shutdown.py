@@ -143,6 +143,7 @@ async def _make_controller(port: int, pending_period: str = "0s", sleep_seconds:
     controller = create_controller(
         compose.controller,
         compose.workflows,
+        compose.machines,
         compose.components,
         compose.systems,
         compose.listeners,

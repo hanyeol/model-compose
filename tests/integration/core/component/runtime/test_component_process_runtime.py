@@ -9,6 +9,7 @@ from mindor.core.component.component import create_component
 from mindor.core.component.runtime.process import ComponentProcessRuntimeManager
 from mindor.core.component.runtime.process.local import ComponentLocalProcessRuntimeWorker
 from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
+from mindor.core.foundation.runtime.ipc_queue_channel import IpcQueueChannel
 from mindor.dsl.schema.action import LocalShellActionConfig
 from mindor.dsl.schema.component.impl.shell import LocalShellComponentConfig
 from mindor.dsl.schema.runtime import ProcessRuntimeConfig
@@ -51,8 +52,7 @@ class TestComponentLocalProcessRuntimeWorker:
             "test-shell",
             config,
             global_configs,
-            request_queue,
-            response_queue
+            IpcQueueChannel(in_queue=request_queue, out_queue=response_queue),
         )
 
         assert worker.worker_id == "test-shell"

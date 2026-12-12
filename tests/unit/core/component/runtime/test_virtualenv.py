@@ -150,7 +150,7 @@ class TestComponentLocalVirtualEnvRuntimeWorker:
             command=["echo", "x"],
         )
 
-        # The worker's channel is a SubprocessPipeChannel in production, but here
+        # The worker's channel is an IpcPipeChannel in production, but here
         # we just verify the constructor wires arguments through.
         sentinel_channel = object()
         worker = ComponentLocalVirtualEnvRuntimeWorker(

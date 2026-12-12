@@ -101,6 +101,7 @@ async def _run_scenario(port: int) -> None:
     controller = create_controller(
         compose.controller,
         compose.workflows,
+        compose.machines,
         compose.components,
         compose.systems,
         compose.listeners,

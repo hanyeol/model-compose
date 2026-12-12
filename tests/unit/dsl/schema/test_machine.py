@@ -6,28 +6,33 @@ from pydantic import ValidationError
 from mindor.dsl.schema.compose import ComposeConfig
 from mindor.dsl.schema.machine import (
     MachineType,
-    SshMachineConfig,
+    GenericMachineConfig,
     RunPodMachineConfig,
     VastaiMachineConfig,
 )
-from mindor.dsl.schema.runtime import RemoteTransportConfig
 
 
 def _base() -> dict:
     return {"controller": {"adapter": {"type": "http-server", "port": 8080}}}
 
 
+def _generic(host: str = "10.0.0.5", **extra) -> dict:
+    """Build a GenericMachineConfig dict. Any extra kwargs land as top-level
+    fields on the machine (user/key/working_dir/...)."""
+    return {"type": "generic", "host": host, **extra}
+
+
 class TestMachineParsing:
-    def test_ssh_machine_parses(self):
+    def test_generic_machine_parses(self):
         cfg = ComposeConfig.model_validate({
             **_base(),
-            "machines": [{"id": "lab", "type": "ssh", "host": "10.0.0.5"}],
+            "machines": [{"id": "lab", **_generic()}],
         })
         assert len(cfg.machines) == 1
         machine = cfg.machines[0]
-        assert isinstance(machine, SshMachineConfig)
+        assert isinstance(machine, GenericMachineConfig)
         assert machine.id == "lab"
-        assert machine.type == MachineType.SSH
+        assert machine.type == MachineType.GENERIC
         assert machine.host == "10.0.0.5"
         assert machine.port == 22
 
@@ -66,6 +71,13 @@ class TestMachineParsing:
                 "machines": [{"id": "x", "type": "kubernetes"}],
             })
 
+    def test_generic_machine_requires_host(self):
+        with pytest.raises(ValidationError):
+            ComposeConfig.model_validate({
+                **_base(),
+                "machines": [{"id": "lab", "type": "generic"}],
+            })
+
     def test_machines_default_to_empty_list(self):
         cfg = ComposeConfig.model_validate(_base())
         assert cfg.machines == []
@@ -80,47 +92,30 @@ class TestRuntimeRemote:
             "actions": [{"id": "__action__", "command": ["echo"]}],
         }
 
-    def test_shortform_string_inflates_to_machine_ref(self):
+    def test_remote_as_machine_reference_string(self):
         cfg = ComposeConfig.model_validate({
             **_base(),
-            "machines": [{"id": "gpu", "type": "ssh", "host": "h"}],
+            "machines": [{"id": "gpu", **_generic("h")}],
             "components": [self._shell_component("gpu")],
         })
         remote = cfg.components[0].runtime.remote
-        assert isinstance(remote, RemoteTransportConfig)
-        assert remote.machine == "gpu"
+        assert remote == "gpu"
 
-    def test_longform_with_string_machine(self):
+    def test_remote_as_inline_machine(self):
         cfg = ComposeConfig.model_validate({
             **_base(),
-            "machines": [{"id": "gpu", "type": "ssh", "host": "h"}],
-            "components": [self._shell_component({
-                "machine": "gpu",
-                "connect_timeout": 5.0,
-            })],
+            "components": [self._shell_component(_generic(user="hanyeol"))],
         })
         remote = cfg.components[0].runtime.remote
-        assert remote.machine == "gpu"
-        assert remote.connect_timeout == 5.0
+        assert isinstance(remote, GenericMachineConfig)
+        assert remote.host == "10.0.0.5"
+        assert remote.user == "hanyeol"
+        assert remote.id is None
 
-    def test_longform_with_inline_machine(self):
+    def test_virtualenv_remote_reference(self):
         cfg = ComposeConfig.model_validate({
             **_base(),
-            "components": [self._shell_component({
-                "machine": {"type": "ssh", "host": "10.0.0.5", "user": "hanyeol"},
-            })],
-        })
-        remote = cfg.components[0].runtime.remote
-        machine = remote.machine
-        assert isinstance(machine, SshMachineConfig)
-        assert machine.host == "10.0.0.5"
-        assert machine.user == "hanyeol"
-        assert machine.id is None
-
-    def test_virtualenv_remote_shortform(self):
-        cfg = ComposeConfig.model_validate({
-            **_base(),
-            "machines": [{"id": "gpu", "type": "ssh", "host": "h"}],
+            "machines": [{"id": "gpu", **_generic("h")}],
             "components": [{
                 "id": "c1",
                 "type": "shell",
@@ -129,4 +124,4 @@ class TestRuntimeRemote:
             }],
         })
         remote = cfg.components[0].runtime.remote
-        assert remote.machine == "gpu"
+        assert remote == "gpu"

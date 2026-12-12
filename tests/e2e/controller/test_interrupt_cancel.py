@@ -71,6 +71,7 @@ class TestInterruptCancel:
         controller = create_controller(
             compose.controller,
             compose.workflows,
+            compose.machines,
             compose.components,
             compose.systems,
             compose.listeners,
@@ -119,6 +120,7 @@ class TestInterruptCancel:
         controller = create_controller(
             compose.controller,
             compose.workflows,
+            compose.machines,
             compose.components,
             compose.systems,
             compose.listeners,

@@ -1,16 +1,16 @@
 """Unit tests for the docker worker entrypoint.
 
 After moving IPC to docker attach (stdin/stdout), the entrypoint is driven
-by `IpcStdioChannel`:
+by ``IpcStdioChannel`` + ``run_stdio_worker``:
 
-- `IpcStdioChannel.setup()` — dup fd 0/1, redirect to fd 2 (stderr), so that
-  any `print(...)` from user code goes to `docker logs` rather than
-  corrupting the IPC stream. Hard to unit-test in-process without colliding
-  with pytest's stdio capture, so we cover it separately via subprocess
-  (see `test_setup_subprocess`).
-- `IpcStdioChannel.run(worker_class)` — INIT handshake + worker run loop,
-  parametrized by the worker class. Trivial to test in-process by injecting
-  `os.pipe()` ends as `ipc_in` / `ipc_out`.
+- ``IpcStdioChannel(create_stdio_pipe_stream())`` — dup fd 0/1, redirect to fd 2
+  (stderr), so that any ``print(...)`` from user code goes to
+  ``docker logs`` rather than corrupting the IPC stream. Hard to unit-test
+  in-process without colliding with pytest's stdio capture, so we cover
+  it separately via subprocess (see ``test_setup_subprocess``).
+- ``run_stdio_worker(channel, worker_factory)`` — START handshake + worker
+  run loop, parametrized by the worker class. Trivial to test in-process
+  by injecting ``os.pipe()`` ends as ``ipc_in`` / ``ipc_out``.
 """
 
 from __future__ import annotations
@@ -22,22 +22,28 @@ import textwrap
 
 import pytest
 
-from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel
+import asyncio
+from mindor.core.foundation.runtime.ipc_dispatcher import IpcStdioDispatcher
+from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel, IpcStdioListener
 from mindor.core.foundation.runtime.ipc_message import IpcMessage, IpcMessageType
+from mindor.core.utils.streams.stdio_pipe import StdioPipeStream
 from mindor.core.component.runtime.base.ipc_stdio_channel import stdio_worker_factory
 from mindor.core.component.runtime.docker import ComponentDockerRuntimeWorker
 
 
 # ---------------------------------------------------------------------------
-# IpcStdioChannel.run — INIT handshake error paths.
+# IpcStdioDispatcher — START handshake error paths.
 # ---------------------------------------------------------------------------
 
-class TestIpcStdioChannelHandshake:
-    def _make_channel(self, ipc_in, ipc_out) -> IpcStdioChannel:
-        channel = IpcStdioChannel(stdio_worker_factory(ComponentDockerRuntimeWorker))
-        channel.ipc_in = ipc_in
-        channel.ipc_out = ipc_out
-        return channel
+class TestIpcStdioDispatcherHandshake:
+    def _run(self, ipc_in, ipc_out) -> None:
+        channel = IpcStdioChannel(StdioPipeStream(ipc_in, ipc_out))
+        listener = IpcStdioListener(channel)
+        dispatcher = IpcStdioDispatcher(
+            listener,
+            stdio_worker_factory(ComponentDockerRuntimeWorker),
+        )
+        asyncio.run(dispatcher.serve())
 
     def test_eof_before_init_raises(self):
         r, w = os.pipe()
@@ -47,9 +53,8 @@ class TestIpcStdioChannelHandshake:
         out_r, out_w = os.pipe()
         ipc_out = os.fdopen(out_w, "wb", buffering=0)
         try:
-            channel = self._make_channel(ipc_in, ipc_out)
             with pytest.raises(RuntimeError, match="Expected IPC message, got EOF"):
-                channel.run()
+                self._run(ipc_in, ipc_out)
         finally:
             ipc_in.close(); ipc_out.close(); os.close(out_r)
 
@@ -62,21 +67,15 @@ class TestIpcStdioChannelHandshake:
         out_r, out_w = os.pipe()
         ipc_out = os.fdopen(out_w, "wb", buffering=0)
         try:
-            channel = self._make_channel(ipc_in, ipc_out)
             with pytest.raises(RuntimeError, match="Expected first IPC message of type 'start'"):
-                channel.run()
+                self._run(ipc_in, ipc_out)
         finally:
             ipc_in.close(); ipc_out.close(); os.close(out_r)
 
-    def test_run_without_setup_raises(self):
-        channel = IpcStdioChannel(stdio_worker_factory(ComponentDockerRuntimeWorker))
-        with pytest.raises(RuntimeError, match="setup"):
-            channel.run()
-
 
 # ---------------------------------------------------------------------------
-# IpcStdioChannel.setup — verified via subprocess so pytest's stdio capture
-# is out of the way.
+# create_stdio_pipe_stream — verified via subprocess so pytest's
+# stdio capture is out of the way.
 # ---------------------------------------------------------------------------
 
 _FD_PROBE_SCRIPT = textwrap.dedent("""
@@ -84,8 +83,8 @@ _FD_PROBE_SCRIPT = textwrap.dedent("""
     # Make this script importable from the source tree the parent uses.
     sys.path.insert(0, %(src)r)
     from mindor.core.foundation.runtime.ipc_stdio_channel import IpcStdioChannel
-    channel = IpcStdioChannel(lambda *a, **k: None)
-    channel.setup()
+    from mindor.core.utils.streams.stdio_pipe import create_stdio_pipe_stream
+    channel = IpcStdioChannel(create_stdio_pipe_stream())
     ipc_in, ipc_out = channel.ipc_in, channel.ipc_out
     # Write a known marker to the original stdout via the IPC handle.
     ipc_out.write(b"IPC_OK\\n")

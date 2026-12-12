@@ -20,7 +20,7 @@ from mindor.core.component.services.video_encoder.drivers.ffmpeg import FFmpegVi
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
-from mindor.core.utils.channels.subprocess_stream import SubprocessStreamChannel
+from mindor.core.utils.streams.subprocess_feed import SubprocessFeedStream
 
 
 def _bytes_media(data: bytes = b"", format: Optional[str] = None) -> MediaSource:
@@ -108,7 +108,7 @@ class TestResolveInputSource:
         # If `_resolve_input_path` already gave us a path, `stdin_owner` is
         # untouched and the input spec is just that path.
         media = _bytes_media()
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
         spec, stdin_owner = FFmpegVideoEncoderAction._resolve_input_source(
             media,
             media_path="/tmp/x.mp4",
@@ -121,7 +121,7 @@ class TestResolveInputSource:
 
     def test_first_live_stream_claims_stdin(self):
         media = _bytes_media(format="mpegts")
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
         spec, stdin_owner = FFmpegVideoEncoderAction._resolve_input_source(
             media,
             media_path=None,
@@ -138,7 +138,7 @@ class TestResolveInputSource:
 
         first = _bytes_media(format="mpegts")
         second = _bytes_media(format="mp3")
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
 
         try:
             _, stdin_owner = FFmpegVideoEncoderAction._resolve_input_source(
@@ -166,7 +166,7 @@ class TestResolveInputSource:
 
         first = _bytes_media(format="mpegts")
         second = _bytes_media(format="mp3")
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
 
         _, stdin_owner = FFmpegVideoEncoderAction._resolve_input_source(
             first, media_path=None, stdin_owner=None, fd_channels=fd_channels

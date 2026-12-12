@@ -45,7 +45,7 @@ class TestSingularInflators:
     def test_single_machine_inflated_to_list(self):
         cfg = ComposeConfig.model_validate({
             **_base(),
-            "machine": {"id": "lab", "type": "ssh", "host": "10.0.0.5"},
+            "machine": {"id": "lab", "type": "generic", "host": "10.0.0.5"},
         })
         assert len(cfg.machines) == 1
         assert cfg.machines[0].id == "lab"

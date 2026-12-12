@@ -1,18 +1,10 @@
 """Integration test: IpcRuntimeProxy + IpcRuntimeWorker over a real
-`SubprocessPipeChannel`.
+``IpcPipeChannel`` (adapter on top of ``SubprocessPipeStream``).
 
 The existing roundtrip suite (test_ipc_stream_roundtrip.py) talks over
-`multiprocessing.Queue`. The venv runtime instead talks over OS pipes via
-`SubprocessPipeChannel`, and that transport had no end-to-end stream test —
-this file fills that gap.
-
-We run the worker in a background thread (with its own asyncio loop) so the
-manager and worker can communicate through a real fd-pair channel inside a
-single test process. This exercises:
-
-- IPC framing through `SubprocessPipeChannel.send`/`recv` (line-framed bytes).
-- The full STREAM_PULL/CHUNK/END credit-1 protocol over that transport.
-- A bytes-stream output (worker → manager) and an inline RUN payload.
+``multiprocessing.Queue``. The venv runtime instead talks over OS pipes
+wrapped by ``SubprocessPipeStream`` + ``IpcPipeChannel``; this file
+covers that transport end-to-end.
 """
 
 from __future__ import annotations
@@ -24,11 +16,12 @@ from typing import Any, Dict, Optional
 
 import pytest
 
+from mindor.core.foundation.runtime.ipc_pipe_channel import IpcPipeChannel
 from mindor.core.foundation.runtime.ipc_proxy import IpcRuntimeProxy
 from mindor.core.foundation.runtime.ipc_worker import IpcRuntimeWorker
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.foundation.streaming.resources import StreamResource
-from mindor.core.utils.channels.subprocess_pipe import SubprocessPipeChannel
+from mindor.core.utils.streams.subprocess_pipe import SubprocessPipeStream
 
 
 @pytest.fixture
@@ -41,7 +34,7 @@ def anyio_backend():
 # ---------------------------------------------------------------------------
 
 class _ChannelManager(IpcRuntimeProxy):
-    def __init__(self, worker_id: str, channel: SubprocessPipeChannel):
+    def __init__(self, worker_id: str, channel: IpcPipeChannel):
         super().__init__(worker_id)
         self._start_timeout = 5.0
         self._stop_timeout = 5.0
@@ -59,17 +52,17 @@ class _ChannelManager(IpcRuntimeProxy):
                 await asyncio.wait_for(self._response_task, timeout=2.0)
             except (asyncio.TimeoutError, asyncio.CancelledError):
                 pass
-        self._channel.close()
+        await self._channel.close()
 
     async def _send_message(self, message: bytes) -> None:
-        await self._loop.run_in_executor(None, self._channel.send, message)
+        await self._channel.send(message)
 
     async def _recv_message(self) -> Optional[bytes]:
-        return await self._loop.run_in_executor(None, self._channel.recv)
+        return await self._channel.recv()
 
 
 class _ChannelWorker(IpcRuntimeWorker):
-    def __init__(self, worker_id: str, channel: SubprocessPipeChannel):
+    def __init__(self, worker_id: str, channel: IpcPipeChannel):
         super().__init__(worker_id)
         self._channel = channel
 
@@ -91,15 +84,17 @@ class _ChannelWorker(IpcRuntimeWorker):
         raise ValueError(f"unknown cmd: {cmd!r}")
 
     async def _send_message(self, message: bytes) -> None:
-        loop = asyncio.get_event_loop()
-        await loop.run_in_executor(None, self._channel.send, message)
+        await self._channel.send(message)
 
     async def _recv_message(self) -> Optional[bytes]:
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, self._channel.recv)
+        return await self._channel.recv()
 
     def _close_transport(self) -> None:
-        self._channel.close()
+        loop = asyncio.get_event_loop()
+        try:
+            loop.create_task(self._channel.close())
+        except Exception:
+            pass
 
 
 def _spawn_worker_thread(worker: _ChannelWorker) -> threading.Thread:
@@ -125,8 +120,8 @@ def _make_channels():
     """Return (parent_channel, worker_channel) over two OS pipe pairs."""
     a_r, a_w = os.pipe()
     b_r, b_w = os.pipe()
-    parent = SubprocessPipeChannel(request_fd=b_r, response_fd=a_w)
-    worker = SubprocessPipeChannel(request_fd=a_r, response_fd=b_w)
+    parent = IpcPipeChannel(SubprocessPipeStream(request_fd=b_r, response_fd=a_w))
+    worker = IpcPipeChannel(SubprocessPipeStream(request_fd=a_r, response_fd=b_w))
     return parent, worker
 
 
@@ -135,8 +130,8 @@ def _make_channels():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.anyio
-async def test_inline_run_over_subprocess_pipe_channel():
-    """Sanity: RUN/RESULT survive the line-framed pipe transport."""
+async def test_inline_run_over_subprocess_stream_channel():
+    """Sanity: RUN/RESULT survive the pipe + IpcStreamChannel framing."""
     parent_channel, worker_channel = _make_channels()
     worker = _ChannelWorker("echo", worker_channel)
     worker_thread = _spawn_worker_thread(worker)
@@ -157,7 +152,7 @@ async def test_inline_run_over_subprocess_pipe_channel():
 
 
 @pytest.mark.anyio
-async def test_stream_output_over_subprocess_pipe_channel():
+async def test_stream_output_over_subprocess_stream_channel():
     """The full STREAM_PULL/CHUNK/END handshake works over the real OS pipe
     transport used by the venv runtime."""
     parent_channel, worker_channel = _make_channels()

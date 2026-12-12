@@ -18,7 +18,7 @@ from mindor.core.component.services.rtmp_publisher.drivers.ffmpeg import FFmpegR
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
-from mindor.core.utils.channels.subprocess_stream import SubprocessStreamChannel
+from mindor.core.utils.streams.subprocess_feed import SubprocessFeedStream
 
 
 def _bytes_media(data: bytes = b"", format: Optional[str] = None) -> MediaSource:
@@ -33,7 +33,7 @@ class TestPublisherResolveInputSource:
     """`_resolve_input_source` picks between file path, `pipe:0`, and `pipe:<fd>`."""
 
     def test_file_path_passes_through(self):
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
         spec, stdin_owner = FFmpegRtmpPublisher._resolve_input_source(
             "/tmp/x.mp4", stdin_owner=None, fd_channels=fd_channels
         )
@@ -43,7 +43,7 @@ class TestPublisherResolveInputSource:
 
     def test_first_live_stream_claims_stdin(self):
         media = _bytes_media(format="mpegts")
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
         spec, stdin_owner = FFmpegRtmpPublisher._resolve_input_source(
             media, stdin_owner=None, fd_channels=fd_channels
         )
@@ -57,7 +57,7 @@ class TestPublisherResolveInputSource:
 
         first = _bytes_media(format="mpegts")
         second = _bytes_media(format="mp3")
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
 
         try:
             _, stdin_owner = FFmpegRtmpPublisher._resolve_input_source(
@@ -83,7 +83,7 @@ class TestPublisherResolveInputSource:
 
         first = _bytes_media(format="mpegts")
         second = _bytes_media(format="mp3")
-        fd_channels: List[SubprocessStreamChannel] = []
+        fd_channels: List[SubprocessFeedStream] = []
 
         _, stdin_owner = FFmpegRtmpPublisher._resolve_input_source(
             first, stdin_owner=None, fd_channels=fd_channels

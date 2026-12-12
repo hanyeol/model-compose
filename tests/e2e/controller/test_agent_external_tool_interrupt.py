@@ -125,6 +125,7 @@ class TestAgentExternalToolInterrupt:
         controller = create_controller(
             compose.controller,
             compose.workflows,
+            compose.machines,
             compose.components,
             compose.systems,
             compose.listeners,

@@ -335,8 +335,8 @@ class TestMachineIds:
             components=[_shell_component("c1")],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
             machines=[
-                {"id": "gpu", "type": "ssh", "host": "h1"},
-                {"id": "gpu", "type": "ssh", "host": "h2"},
+                {"id": "gpu", "type": "generic", "host": "h1"},
+                {"id": "gpu", "type": "generic", "host": "h2"},
             ],
         )
         errors = ComposeValidator(config).validate()
@@ -347,8 +347,8 @@ class TestMachineIds:
             components=[_shell_component("c1")],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
             machines=[
-                {"id": "gpu-1", "type": "ssh", "host": "h1"},
-                {"id": "gpu-2", "type": "ssh", "host": "h2"},
+                {"id": "gpu-1", "type": "generic", "host": "h1"},
+                {"id": "gpu-2", "type": "generic", "host": "h2"},
             ],
         )
         errors = ComposeValidator(config).validate()
@@ -368,16 +368,7 @@ class TestMachineReferences:
         config = _compose(
             components=[self._shell_component_remote("c1", "gpu")],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
-            machines=[{"id": "gpu", "type": "ssh", "host": "h"}],
-        )
-        errors = ComposeValidator(config).validate()
-        assert not any("non-existent machine" in e for e in errors)
-
-    def test_remote_longform_machine_string_resolves(self):
-        config = _compose(
-            components=[self._shell_component_remote("c1", {"machine": "gpu"})],
-            workflows=[{"id": "wf", "jobs": [_job("j1")]}],
-            machines=[{"id": "gpu", "type": "ssh", "host": "h"}],
+            machines=[{"id": "gpu", "type": "generic", "host": "h"}],
         )
         errors = ComposeValidator(config).validate()
         assert not any("non-existent machine" in e for e in errors)
@@ -395,9 +386,7 @@ class TestMachineReferences:
 
     def test_inline_machine_dict_is_not_treated_as_machine_reference(self):
         config = _compose(
-            components=[self._shell_component_remote("c1", {
-                "machine": {"type": "ssh", "host": "10.0.0.5"},
-            })],
+            components=[self._shell_component_remote("c1", {"type": "generic", "host": "10.0.0.5"})],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
         )
         errors = ComposeValidator(config).validate()
@@ -405,9 +394,7 @@ class TestMachineReferences:
 
     def test_inline_machine_with_id_rejected(self):
         config = _compose(
-            components=[self._shell_component_remote("c1", {
-                "machine": {"id": "x", "type": "ssh", "host": "10.0.0.5"},
-            })],
+            components=[self._shell_component_remote("c1", {"id": "x", "type": "generic", "host": "10.0.0.5"})],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
         )
         errors = ComposeValidator(config).validate()
@@ -417,7 +404,7 @@ class TestMachineReferences:
         config = _compose(
             components=[_shell_component("c1")],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
-            machines=[{"type": "ssh", "host": "h1"}],
+            machines=[{"type": "generic", "host": "h1"}],
         )
         errors = ComposeValidator(config).validate()
         assert any("must have an `id`" in e for e in errors)
@@ -429,7 +416,12 @@ class TestMachineReferences:
         config = _compose(
             components=[self._shell_component_remote("c1", "lab")],
             workflows=[{"id": "wf", "jobs": [_job("j1")]}],
-            machines=[{"id": "lab", "type": "ssh", "host": "10.0.0.5", "user": "hanyeol"}],
+            machines=[{
+                "id": "lab",
+                "type": "generic",
+                "host": "10.0.0.5",
+                "user": "hanyeol",
+            }],
         )
         global_configs = ComponentGlobalConfigs.create(
             machines=config.machines,
@@ -440,8 +432,8 @@ class TestMachineReferences:
         )
         component = create_component("c1", config.components[0], global_configs, daemon=False, cache=False)
         resolved = component._resolve_runtime_remote_machine()
-        assert resolved.runtime.remote.machine.host == "10.0.0.5"
-        assert resolved.runtime.remote.machine.user == "hanyeol"
+        assert resolved.runtime.remote.host == "10.0.0.5"
+        assert resolved.runtime.remote.user == "hanyeol"
 
 
 class TestWorkflowReferencesInListeners:

@@ -19,6 +19,7 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AppliedPeftAdapterConfig
 from mindor.core.logger import logging
 from .base import HuggingfaceModelTaskDriver
+from ...utils.huggingface import get_quantization_methods
 
 # ComfyUI/A1111 scheduler aliases mapped to a diffusers class and the kwargs
 # that distinguish the variant. Extra per-call `options` (e.g. `beta_schedule`,
@@ -80,6 +81,14 @@ class HuggingfaceDiffusionPipelineTaskDriver(HuggingfaceModelTaskDriver, Generic
 
     async def _load_pretrained_pipelines(self, methods: List[Optional[TMethod]]) -> Tuple[Dict[Optional[TMethod], DiffusionPipeline], torch.device]:
         model_path = await self._provision_model(self.config.model)
+        quantization_methods = get_quantization_methods(model_path)
+
+        # A pre-quantized checkpoint only reveals its backend in `config.json`
+        # after download, so install the matching package lazily — otherwise
+        # `DiffusionPipeline.from_pretrained` fails importing the quantizer.
+        if quantization_methods:
+            await self._install_packages(self._get_quantization_requirements(quantization_methods))
+
         device = self._resolve_device(self.config.device)
         dtype = self._get_pipeline_dtype(device)
 

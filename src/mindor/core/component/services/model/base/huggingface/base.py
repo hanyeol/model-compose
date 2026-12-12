@@ -45,6 +45,40 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
 
         return requirements
 
+    def _get_quantization_requirements(self, methods: List[str]) -> List[str]:
+        requirements: List[str] = []
+
+        for method in methods:
+            for spec in self._get_quantization_requirement(method):
+                if spec not in requirements:
+                    requirements.append(spec)
+
+        return requirements
+
+    def _get_quantization_requirement(self, method: str) -> List[str]:
+        if method == "bitsandbytes":
+            return self._get_bitsandbytes_requirements()
+
+        if method == "gptq":
+            return [ "gptqmodel>=2.0.0", "optimum>=1.24.0" ]
+
+        if method == "awq":
+            return [ "autoawq>=0.2.0" ]
+
+        if method == "hqq":
+            return [ "hqq>=0.2.0" ]
+
+        if method == "compressed-tensors":
+            return [ "compressed-tensors" ]
+
+        if method == "torchao":
+            return [ "torchao" ]
+
+        if method == "quanto":
+            return [ "optimum-quanto" ]
+
+        return []
+
     def _get_torch_requirements(self) -> List[str]:
         return torch_requirements("torch")
 
@@ -62,12 +96,20 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
 
     async def _load_pretrained_model(self) -> Tuple[PreTrainedModel, str]:
         model_path = await self._provision_model(self.config.model)
+        quantization_methods = get_quantization_methods(model_path)
+
+        # A pre-quantized checkpoint only reveals its backend in `config.json`
+        # after download, so install the matching package lazily — otherwise
+        # `from_pretrained` fails importing the quantizer.
+        if quantization_methods:
+            await self._install_packages(self._get_quantization_requirements(quantization_methods))
+
         device = self._resolve_device(self.config.device) if self.config.device_mode == DeviceMode.SINGLE else None
         dtype = self._get_model_dtype()
 
         model_class = self._get_model_class()
         quantization_config = self._resolve_quantization_config(self.config, device, dtype)
-        is_prequantized = bool(get_quantization_methods(model_path))
+        is_prequantized = bool(quantization_methods)
 
         def _load() -> PreTrainedModel:
             params: Dict[str, Any] = {

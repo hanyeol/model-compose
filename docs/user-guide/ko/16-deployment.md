@@ -1131,21 +1131,17 @@ model-compose run chat --session-id my-session -i '{"prompt": "hello"}'
 
 ---
 
-## 16.6 Vast.ai 런타임
+## 16.6 Vast.ai 머신
 
-원격 [Vast.ai](https://vast.ai/) GPU 인스턴스에서 컴포넌트를 실행합니다.
-컨트롤러는 로컬 호스트에 그대로 두고, 무거운 연산(모델 가중치, 추론, GPU
-메모리)만 인스턴스에서 돌아갑니다. 요청 사이의 과금은 `idle_timeout`을
-통해 자동으로 일시정지됩니다. Vast.ai 마켓플레이스는 동일한 GPU 기준으로
-RunPod보다 통상 ~30–50% 저렴하고, RunPod이 취급하지 않는 소비자 등급
-카드(4090/5090)까지 커버합니다.
+[Vast.ai](https://vast.ai/) GPU 인스턴스를 **머신**으로 선언해 여러 컴포넌트가 공유할 수 있게 실행합니다. Vast 인스턴스는 최상위 `machines:` 블록에 등록되고, 컴포넌트는 `runtime.remote: <machine-id>`로 그 머신을 참조합니다. 컨트롤러는 로컬 호스트에 그대로 두고, 무거운 연산(모델 가중치, 추론, GPU 메모리)만 인스턴스에서 돌아갑니다. 요청 사이의 과금은 `idle_timeout`을 통해 자동으로 일시정지됩니다. Vast.ai 마켓플레이스는 동일한 GPU 기준으로 RunPod보다 통상 ~30–50% 저렴하고, RunPod이 취급하지 않는 소비자 등급 카드(4090/5090)까지 커버합니다.
 
 ### 16.6.1 동작 방식
 
-`runtime.type: vastai` 컴포넌트가 `model-compose up`에서 기동되면
-model-compose는 다음을 수행합니다:
+Vast.ai 인스턴스는 최상위 `machines:` 블록에 **머신**으로 선언되고, 컴포넌트는 `runtime.remote: <machine-id>`로 그 머신을 참조합니다. 하나의 인스턴스를 여러 컴포넌트가 공유할 수 있으며, 머신은 첫 `up`에서 프로비저닝되어 컴포넌트 사이에 refcount 됩니다.
 
-1. 이전 세션의 `mindor-<component_id>` 라벨 고아 인스턴스가 있다면
+`model-compose up`에서 `runtime.remote`가 Vast.ai 머신을 가리키는 컴포넌트가 처음 올라올 때 model-compose는 다음을 수행합니다:
+
+1. 이전 세션의 `mindor-<machine_id>` 라벨 고아 인스턴스가 있다면
    삭제해 회수합니다. 네트워크 볼륨은 유지되므로 모델 가중치는 보존됩니다.
 2. 공식 `vastai` SDK로 Vast.ai 마켓플레이스에서 설정된 GPU, 호스트 티어,
    가격 상한에 맞는 가장 저렴한 오퍼를 찾습니다. `network_volume_id`가
@@ -1153,13 +1149,9 @@ model-compose는 다음을 수행합니다:
    Vast 볼륨은 머신에 종속되기 때문입니다.
 3. 선택된 오퍼를 설정된 이미지로 임대하고, 네트워크 볼륨이 있으면
    `volume_mount_path`에 링크합니다.
-4. 인스턴스가 CUDA 베이스 이미지로 부팅되어 `ffmpeg`를 apt로 설치하고,
-   GitHub에서 현재 `model-compose`를 볼륨의 pip 캐시로 설치한 뒤, 설정된
-   포트에 WebSocket IPC 서버를 띄웁니다. Vast가 호스트 포트 매핑으로
-   이를 외부에 노출합니다.
-5. model-compose가 세션별 bearer 토큰으로 `ws://<public_ip>:<mapped_port>`에
-   연결합니다. 이제 컴포넌트가 사용 가능한 상태이며, 요청은 IPC 프록시를
-   통해 임베디드 워커로 흐릅니다.
+4. 인스턴스가 CUDA 베이스 이미지로 부팅되어 호스트에서 mindor 소스를 HTTP로 `/workspace/.mindor-src/`에 업로드받고, bootstrap requirements를 설치한 뒤, 설정된 포트에서 **in-machine dispatcher** 를 띄웁니다. Vast가 호스트 포트 매핑으로 이를 외부에 노출합니다.
+5. 각 컴포넌트가 채널을 열 때마다 호스트가 세션별 bearer 토큰으로 `ws://<public_ip>:<mapped_port>`에 연결하고, dispatcher가 그 연결마다 워커 서브프로세스를 하나씩 spawn합니다.
+6. 컴포넌트 runtime이 `virtualenv`라면 워커가 `/workspace/.venvs/{venv_label}/`에 per-component venv를 provision 하고 그 Python으로 re-exec 합니다.
 
 마지막 요청이 끝나고 `idle_timeout`이 경과하면 model-compose가
 `stop_instance`를 호출해 GPU 과금이 멈춥니다. 다음 요청은 같은 인스턴스를
@@ -1168,23 +1160,28 @@ model-compose는 다음을 수행합니다:
 
 ### 16.6.2 기본 설정
 
-**최소 구성의 Vast.ai 컴포넌트:**
+**최소 구성의 Vast.ai 설정:**
 
 ```yaml
-component:
-  type: model
-  task: speech-to-text
-  driver: huggingface
-  architecture: whisper
-  model: openai/whisper-large-v3-turbo
-  runtime:
+machines:
+  - id: gpu-4090
     type: vastai
     api_key: ${env.VASTAI_API_KEY}
     gpu_type: RTX 4090              # Vast.ai GPU 이름; 공백 허용
     network_volume_id: 58912451     # `vastai create volume`으로 사전 생성
+
+components:
+  - type: model
+    task: speech-to-text
+    driver: huggingface
+    architecture: whisper
+    model: openai/whisper-large-v3-turbo
+    runtime:
+      type: process
+      remote: gpu-4090
 ```
 
-필수 필드:
+머신 필수 필드:
 
 - `api_key` — Vast.ai API 키. 일반적으로 환경 변수에서 가져옵니다.
 - `gpu_type` — Vast GPU 카탈로그 이름 (예: `RTX 4090`, `H100 SXM`,
@@ -1201,13 +1198,8 @@ component:
 ### 16.6.3 전체 설정
 
 ```yaml
-component:
-  type: model
-  task: text-to-video
-  driver: custom
-  family: minimax-h3
-  model: MiniMaxAI/MiniMax-H3
-  runtime:
+machines:
+  - id: gpu-h100
     type: vastai
     api_key: ${env.VASTAI_API_KEY}
 
@@ -1324,11 +1316,12 @@ vastai show volumes
 ```
 
 ```yaml
-runtime:
-  type: vastai
-  # ...
-  network_volume_id: 58912451
-  volume_mount_path: /workspace
+machines:
+  - id: gpu-4090
+    type: vastai
+    # ...
+    network_volume_id: 58912451
+    volume_mount_path: /workspace
 ```
 
 주의:

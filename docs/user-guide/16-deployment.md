@@ -1129,32 +1129,44 @@ Traces with the same `session_id` are grouped together in Langfuse UI.
 
 ---
 
-## 16.6 RunPod Runtime
+## 16.6 RunPod Machines
 
-Runs a component on a remote [RunPod](https://www.runpod.io/) GPU pod. The
-component's inputs/outputs still flow through model-compose on your local
+Runs one or more components on a shared [RunPod](https://www.runpod.io/) GPU pod.
+A RunPod pod is declared as a **machine** under the top-level `machines:`
+block and referenced from a component via `runtime.remote: <machine-id>`.
+The component's inputs/outputs still flow through model-compose on your local
 host; only the heavy compute (model weights, inference, GPU memory) lives
 in the pod. Billing is paused automatically between requests via
 `idle_timeout`.
 
 ### 16.6.1 How It Works
 
-When a component with `runtime.type: runpod` is started by `model-compose up`,
-model-compose:
+A RunPod pod is declared once as a **machine** under the top-level
+`machines:` block, then any `process` or `virtualenv` runtime can target
+it by setting `remote: <machine-id>`. Multiple components can share one
+pod; the pod is provisioned on first `up` and refcounted across components.
 
-1. Reclaims any orphan pod named `mindor-<component_id>` from a previous
-   session (crash or restart) by terminating it. The network volume
-   survives, so model weights are preserved.
+When `model-compose up` first touches a component whose `runtime.remote`
+points at a RunPod machine, model-compose:
+
+1. Reclaims any orphan pod named `mindor-<machine_id>` from a previous
+   session (crash or restart). The network volume survives, so model
+   weights are preserved.
 2. Calls RunPod's API (via `runpod-python` SDK) to create a new pod
    with the configured GPU, image, and mounted network volume.
-3. The pod boots the CUDA base image, apt-installs the Python toolchain
-   and `ffmpeg`, `pip install`s the current `model-compose` from GitHub
-   into a cached venv on the network volume, and starts a WebSocket IPC
-   server on the configured port.
-4. Model-compose connects to `wss://<pod_id>-<port>.proxy.runpod.net` via
-   RunPod's HTTPS proxy, authenticated with a per-session bearer token.
-5. The component is now ready; requests flow through the IPC proxy to the
-   pod's embedded worker.
+3. The pod boots the CUDA base image, receives the host-side mindor
+   source via HTTP upload into `/workspace/.mindor-src/`, installs
+   bootstrap requirements, and starts an **in-machine dispatcher**
+   (`python -m mindor.core.machine.dispatcher`) that listens on
+   `worker_port` for WebSocket IPC.
+4. For each component that opens a channel, the host connects to
+   `wss://<pod_id>-<port>.proxy.runpod.net`, authenticated with a
+   per-session bearer token. The dispatcher spawns one worker subprocess
+   per connection running `mindor.core.component.runtime.machine.worker`.
+5. If the component's runtime is `virtualenv`, the worker provisions a
+   per-component venv under `/workspace/.venvs/{venv_label}/` and
+   re-execs into its Python. `process` runtimes run under the pod's
+   system Python directly.
 
 After the last in-flight request completes and `idle_timeout` elapses,
 model-compose issues `stop_pod` so GPU billing pauses. The next request
@@ -1163,24 +1175,29 @@ attached — model weights do not re-download.
 
 ### 16.6.2 Basic Configuration
 
-**Minimum viable RunPod component:**
+**Minimum viable RunPod setup:**
 
 ```yaml
-component:
-  type: model
-  task: text-to-video
-  driver: custom
-  family: minimax-h3
-  model: MiniMaxAI/MiniMax-H3
-  runtime:
+machines:
+  - id: gpu-h100
     type: runpod
     api_key: ${env.RUNPOD_API_KEY}
     gpu_type: NVIDIA H100 PCIe        # exact catalog name from RunPod
     gpu_count: 4
     network_volume_id: vol_abc123     # pre-created in RunPod dashboard
+
+components:
+  - type: model
+    task: text-to-video
+    driver: custom
+    family: minimax-h3
+    model: MiniMaxAI/MiniMax-H3
+    runtime:
+      type: process
+      remote: gpu-h100
 ```
 
-Required fields:
+Required machine fields:
 
 - `api_key` — RunPod API key; usually sourced from env.
 - `gpu_type` — exact string from RunPod's GPU catalog
@@ -1195,13 +1212,8 @@ Optional but recommended:
 ### 16.6.3 Full Configuration
 
 ```yaml
-component:
-  type: model
-  task: text-to-video
-  driver: custom
-  family: minimax-h3
-  model: MiniMaxAI/MiniMax-H3
-  runtime:
+machines:
+  - id: gpu-h100
     type: runpod
     api_key: ${env.RUNPOD_API_KEY}
 
@@ -1228,8 +1240,18 @@ component:
 
     # Lifecycle
     idle_timeout: 15m                 # stop_pod this long after last request
-    start_timeout: 10m                # time budget for pod to reach RUNNING + WS up
+    start_timeout: 30m                # time budget for pod to reach RUNNING + WS up
     stop_timeout: 2m                  # grace period for stop_pod
+
+components:
+  - type: model
+    task: text-to-video
+    driver: custom
+    family: minimax-h3
+    model: MiniMaxAI/MiniMax-H3
+    runtime:
+      type: process                   # or: virtualenv (per-component venv on the pod)
+      remote: gpu-h100
 ```
 
 ### 16.6.4 Field Reference
@@ -1306,11 +1328,12 @@ Network volumes carry two benefits over the pod's ephemeral disk:
 Create a volume in the RunPod dashboard, note the ID, and reference it:
 
 ```yaml
-runtime:
-  type: runpod
-  # ...
-  network_volume_id: vol_abc123
-  volume_mount_path: /workspace    # where it mounts in the pod
+machines:
+  - id: gpu-h100
+    type: runpod
+    # ...
+    network_volume_id: vol_abc123
+    volume_mount_path: /workspace    # where it mounts in the pod
 ```
 
 The network volume lives in one data center; any pod using it is pinned
@@ -1330,21 +1353,24 @@ the ~30–120s cold-start cost. Prefer other runtimes when:
 
 ---
 
-## 16.7 Vast.ai Runtime
+## 16.7 Vast.ai Machines
 
-Runs a component on a remote [Vast.ai](https://vast.ai/) GPU instance.
-Same wire shape as RunPod — the controller lives on your local host and
-only the heavy compute runs remotely — but on Vast's peer/datacenter
-marketplace, which is typically ~30–50% cheaper for the same GPU and
-reaches down to consumer cards (4090/5090) that RunPod does not list.
-Billing is paused automatically between requests via `idle_timeout`.
+Runs one or more components on a shared [Vast.ai](https://vast.ai/) GPU
+instance. Same declarative shape as RunPod — the Vast instance is a
+**machine** under the top-level `machines:` block and components target
+it via `runtime.remote: <machine-id>`. The controller lives on your
+local host and only the heavy compute runs remotely, but on Vast's
+peer/datacenter marketplace, which is typically ~30–50% cheaper for the
+same GPU and reaches down to consumer cards (4090/5090) that RunPod does
+not list. Billing is paused automatically between requests via
+`idle_timeout`.
 
 ### 16.7.1 How It Works
 
-When a component with `runtime.type: vastai` is started by
-`model-compose up`, model-compose:
+When `model-compose up` first touches a component whose `runtime.remote`
+points at a Vast.ai machine, model-compose:
 
-1. Reclaims any orphan instance labeled `mindor-<component_id>` from a
+1. Reclaims any orphan instance labeled `mindor-<machine_id>` from a
    previous session (crash or restart) by destroying it. The network
    volume survives, so model weights are preserved.
 2. Searches the Vast.ai marketplace via the official `vastai` SDK for
@@ -1353,13 +1379,17 @@ When a component with `runtime.type: vastai` is started by
    to the volume's host — Vast volumes are machine-local.
 3. Rents the chosen offer with the configured image and links the
    network volume (when provided) at `volume_mount_path`.
-4. The instance boots the CUDA base image, apt-installs `ffmpeg`,
-   `pip install`s the current `model-compose` from GitHub into a cached
-   venv on the volume, and starts a WebSocket IPC server on the
-   configured port, which Vast exposes via a host port mapping.
-5. Model-compose connects to `ws://<public_ip>:<mapped_port>`
-   authenticated with a per-session bearer token. The component is now
-   ready; requests flow through the IPC proxy to the embedded worker.
+4. The instance boots the CUDA base image, receives the host-side mindor
+   source via HTTP upload into `/workspace/.mindor-src/`, installs
+   bootstrap requirements, and starts the **in-machine dispatcher**
+   on the configured port, which Vast exposes via a host port mapping.
+5. For each component that opens a channel, the host connects to
+   `ws://<public_ip>:<mapped_port>`, authenticated with a per-session
+   bearer token. The dispatcher spawns one worker subprocess per
+   connection.
+6. If the component's runtime is `virtualenv`, the worker provisions a
+   per-component venv under `/workspace/.venvs/{venv_label}/` and
+   re-execs into its Python.
 
 After the last in-flight request completes and `idle_timeout` elapses,
 model-compose issues `stop_instance` so GPU billing pauses. The next
@@ -1368,20 +1398,25 @@ network volume still linked — model weights do not re-download.
 
 ### 16.7.2 Basic Configuration
 
-**Minimum viable Vast.ai component:**
+**Minimum viable Vast.ai setup:**
 
 ```yaml
-component:
-  type: model
-  task: speech-to-text
-  driver: huggingface
-  architecture: whisper
-  model: openai/whisper-large-v3-turbo
-  runtime:
+machines:
+  - id: gpu-4090
     type: vastai
     api_key: ${env.VASTAI_API_KEY}
     gpu_type: RTX 4090              # Vast.ai GPU name; spaces allowed
     network_volume_id: 58912451     # pre-created via `vastai create volume`
+
+components:
+  - type: model
+    task: speech-to-text
+    driver: huggingface
+    architecture: whisper
+    model: openai/whisper-large-v3-turbo
+    runtime:
+      type: process
+      remote: gpu-4090
 ```
 
 Required fields:
@@ -1402,13 +1437,8 @@ Optional but recommended:
 ### 16.7.3 Full Configuration
 
 ```yaml
-component:
-  type: model
-  task: text-to-video
-  driver: custom
-  family: minimax-h3
-  model: MiniMaxAI/MiniMax-H3
-  runtime:
+machines:
+  - id: gpu-h100
     type: vastai
     api_key: ${env.VASTAI_API_KEY}
 
@@ -1437,6 +1467,16 @@ component:
     idle_timeout: 15m                 # stop_instance this long after last request
     start_timeout: 30m                # time budget for instance to reach running + WS up
     stop_timeout: 2m                  # grace period for stop_instance
+
+components:
+  - type: model
+    task: text-to-video
+    driver: custom
+    family: minimax-h3
+    model: MiniMaxAI/MiniMax-H3
+    runtime:
+      type: process                   # or: virtualenv (per-component venv on the instance)
+      remote: gpu-h100
 ```
 
 ### 16.7.4 Field Reference
@@ -1531,11 +1571,12 @@ vastai show volumes
 ```
 
 ```yaml
-runtime:
-  type: vastai
-  # ...
-  network_volume_id: 58912451
-  volume_mount_path: /workspace
+machines:
+  - id: gpu-4090
+    type: vastai
+    # ...
+    network_volume_id: 58912451
+    volume_mount_path: /workspace
 ```
 
 Note:
@@ -1567,12 +1608,16 @@ local runtime when:
 
 ---
 
-## 16.8 Remote Runtimes (SSH)
+## 16.8 Generic Machines (SSH)
 
-Both the `process` and `virtualenv` runtimes accept a `remote` block that
-moves the worker onto an SSH-reachable host. The controller stays on your
-local machine; the worker — and, for `virtualenv`, its venv on disk —
-lives on the remote host, with IPC flowing through an SSH exec channel.
+A user-provided host reached over SSH is modeled as a **generic machine**
+under the top-level `machines:` block — a peer to `runpod` / `vastai` —
+and components target it via `runtime.remote: <machine-id>`. The
+controller stays on your local machine; the worker — and, for
+`virtualenv`, its venv on disk — lives on the remote host, with IPC
+flowing through an SSH exec channel. Multiple components can share one
+generic machine; the SSH connection is opened once and refcounted across
+components.
 
 This is lighter than RunPod (no pod provisioning, no HTTPS proxy) and
 heavier than `embedded` (SSH connect + remote Python cold start). Use it
@@ -1581,60 +1626,70 @@ reachable over SSH.
 
 ### 16.8.1 How It Works
 
-When `model-compose up` brings up a component with `runtime.remote` set,
-model-compose:
+When `model-compose up` first touches a component whose `runtime.remote`
+points at a generic machine, model-compose:
 
-1. Opens an SSH connection via `paramiko` to `remote.host` as
-   `remote.user`, authenticating with the configured `key` or `password`.
-2. Opens an **interactive** shell on the remote (via `invoke_shell`) and
-   evaluates `sys.executable` under it so pyenv / conda / activated venv
-   setup in `.bashrc` is honored. The absolute path of the interpreter
-   is captured for later non-interactive exec calls.
-3. (`virtualenv` only.) Runs `python -m venv` on the remote at
-   `{working_dir}/.runtime/components/<id>/venv` if the directory does
-   not already exist, writes a `mindor.pth` into its site-packages
-   pointing at the remote-installed `mindor` package, and runs `uv pip
-   install` (or venv `pip`) for mindor's own runtime requirements.
-4. Opens an SSH exec channel that runs `python -m
-   mindor.core.component.runtime.<kind>.remote` under the resolved
-   interpreter. The exec channel's stdin/stdout carry the IPC stream
-   (framed messages); stderr carries log output.
-5. Sends the component config over IPC as a START message. The remote
-   worker brings up the component in-process and reports ready.
+1. Opens an SSH connection via `paramiko` to the machine's `host` as
+   `user`, authenticating with the configured `key` or `password`.
+2. Probes the remote shell (`platform.system()`) and resolves the
+   system Python's `sys.executable` under an interactive login so
+   pyenv / conda / activated venv setup in `.bashrc` is honored.
+3. If the remote cache is stale (version sentinel at
+   `{working_dir}/.mindor-src/.version` missing or mismatched):
+   uploads the host-side mindor source to `{working_dir}/.mindor-src/`
+   via tar-over-exec, then installs bootstrap requirements into
+   `{working_dir}/.site-packages/` with `uv pip` (fallback: venv `pip`).
+   The cache is shared across all workers on the host.
+4. For each component that opens a channel, runs an SSH exec session
+   with `python -m mindor.core.component.runtime.machine.worker` under
+   the resolved interpreter, carrying `MINDOR_SRC_DIR`,
+   `MINDOR_VENV_DIR`, and `PYTHONPATH` in the env. The exec channel's
+   stdin/stdout carry the framed IPC stream; stderr is forwarded to the
+   host's stderr prefixed with the worker id.
+5. If the component's runtime is `virtualenv`, the remote worker peeks
+   at the START message, provisions a per-component venv at
+   `{working_dir}/.venvs/{venv_label}/`, and re-execs into that venv's
+   Python. `process` runtimes run under the resolved system Python
+   directly.
 
 Subsequent requests flow through the same SSH exec channel. On
-`model-compose down` the channel is closed and the remote worker exits
-with it; any provisioned venv on disk survives for the next `up`.
+`model-compose down` each component's channel is closed and the shared
+transport eventually closes when refcount reaches zero; the on-disk
+`.mindor-src/`, `.site-packages/`, and `.venvs/` survive for the next `up`.
 
 ### 16.8.2 Process Runtime (Remote)
 
 ```yaml
-component:
-  type: shell
-  runtime:
-    type: process
-    remote:
-      type: ssh
-      host: ${env.REMOTE_HOST}
-      user: ${env.REMOTE_USER}
-      key: ${env.REMOTE_SSH_KEY}
-      working_dir: ${env.REMOTE_WORKING_DIR}
-  action:
-    command: [ "uname", "-a" ]
+machines:
+  - id: lab-box
+    type: generic
+    host: ${env.REMOTE_HOST}
+    user: ${env.REMOTE_USER}
+    key: ${env.REMOTE_SSH_KEY}
+    working_dir: ${env.REMOTE_WORKING_DIR}
+
+components:
+  - type: shell
+    runtime:
+      type: process
+      remote: lab-box
+    action:
+      command: [ "uname", "-a" ]
 ```
 
 Prerequisites on the remote host:
 
-- SSH access via key authentication.
-- A Python interpreter visible under the user's interactive shell that
-  can `import mindor` (install this project on the remote side; the
-  runtime resolves it via `sys.executable`).
+- SSH access via key or password authentication.
+- A Python interpreter reachable from the user's interactive shell —
+  the host uploads the mindor source and bootstrap requirements, so
+  the remote does not need `mindor` pre-installed. `sys.executable`
+  is resolved on connect (pyenv / conda / activated venv all work).
 - A supported login shell — **bash / zsh** (POSIX) or **PowerShell** on
-  Windows. The remote shell is probed in `start()` via
-  `platform.system()`, and the command dialect is chosen automatically.
-  On Windows targets the remote OpenSSH service's default shell must
-  be set to `powershell.exe` or `pwsh.exe`; `cmd.exe` is not
-  supported (see 16.8.3 for the registry setting).
+  Windows. The remote shell is probed via `platform.system()`, and the
+  command dialect is chosen automatically. On Windows targets the remote
+  OpenSSH service's default shell must be set to `powershell.exe` or
+  `pwsh.exe`; `cmd.exe` is not supported (see below for the registry
+  setting).
 
 No daemons, no containers, no volume mounts. See the
 [`remote-process/`](../../examples/runtime/remote-process) example for a
@@ -1643,34 +1698,38 @@ runnable end-to-end wiring.
 ### 16.8.3 VirtualEnv Runtime (Remote)
 
 ```yaml
-component:
-  type: shell
-  runtime:
-    type: virtualenv
-    remote:
-      type: ssh
-      host: ${env.REMOTE_HOST}
-      user: ${env.REMOTE_USER}
-      key: ${env.REMOTE_SSH_KEY}
-      working_dir: ${env.REMOTE_WORKING_DIR}
-  action:
-    command: [ "sh", "-c", "python -c 'import sys; print(sys.executable)'" ]
+machines:
+  - id: lab-box
+    type: generic
+    host: ${env.REMOTE_HOST}
+    user: ${env.REMOTE_USER}
+    key: ${env.REMOTE_SSH_KEY}
+    working_dir: ${env.REMOTE_WORKING_DIR}
+
+components:
+  - type: shell
+    runtime:
+      type: virtualenv
+      remote: lab-box
+    action:
+      command: [ "sh", "-c", "python -c 'import sys; print(sys.executable)'" ]
 ```
 
 In addition to the Process prerequisites:
 
 - `python -m venv` must work on the remote user's resolved interpreter
   (standard library — no extra install).
-- Optional: `uv` on `$PATH` makes requirement installation faster and
-  shares wheel bytes across venvs on the same filesystem. The runtime
-  falls back to the venv's `pip` when `uv` is not found.
+- Optional: `uv` on `$PATH` makes venv provisioning faster and shares
+  wheel bytes across venvs on the same filesystem. The runtime falls
+  back to the venv's `pip` when `uv` is not found.
 
-The venv provisioning is lazy — the first `up` creates it and installs
-mindor's own runtime requirements; subsequent runs reuse the same venv
-in seconds. The venv's `mindor.pth` points at the remote-installed
-mindor source, so there is no byte transfer from host to remote during
-setup. See [`remote-virtualenv/`](../../examples/runtime/remote-virtualenv)
-for the full example.
+The per-component venv is provisioned lazily inside the worker — the
+first `up` for each distinct `venv_label` creates the venv and installs
+its requirements; subsequent runs with the same label reuse it in
+seconds. The venv's `mindor.pth` points at `{working_dir}/.mindor-src/`,
+so the uploaded source is shared across every venv on the host. See
+[`remote-virtualenv/`](../../examples/runtime/remote-virtualenv) for the
+full example.
 
 **Supported remote shells:**
 
@@ -1684,46 +1743,47 @@ for the full example.
     -Value "C:\Program Files\PowerShell\7\pwsh.exe" -PropertyType String -Force
   ```
   The runtime probes `platform.system()` on the remote python during
-  `establish()` and picks the right command dialect automatically.
+  machine start and picks the right command dialect automatically.
 - **pyenv driver** — uses `pyenv` on POSIX and `pyenv-win` on Windows;
   both expose the same `pyenv versions --bare` / `pyenv root` CLI, so
   the Windows binary layout (`{root}\versions\{v}\python.exe`) is
   handled by the runtime.
 
-### 16.8.4 Transport Configuration
+### 16.8.4 Machine Field Reference
 
-The `remote` block is a tagged union; `type` selects the transport:
+The `generic` machine config fields:
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `type` | yes | `ssh` (currently the only supported transport) |
+| `id` | yes (top-level) | Machine identifier referenced by `runtime.remote: <id>`. |
+| `type` | yes | Must be `generic`. |
 | `host` | yes | Remote host name or IP |
 | `user` | optional | Login user; falls back to SSH client defaults |
 | `port` | optional | SSH port (default `22`) |
-| `key` | — | Path to the private key; take precedence over `password` |
+| `key` | — | Path to the private key; takes precedence over `password` |
 | `key_passphrase` | optional | Passphrase if the key is encrypted |
 | `password` | — | Password-based auth; use only when key auth is impractical |
 | `strict_host_key` | optional | Verify host key against `known_hosts` (default `true`) |
 | `known_hosts` | optional | Path to `known_hosts`; defaults to `~/.ssh/known_hosts` |
-| `connect_timeout` | optional | SSH handshake timeout, seconds (default `10`) |
-| `keepalive_interval` | optional | SSH keepalive, seconds (default `30`; `0` disables) |
-| `working_dir` | optional | Remote `cwd` before launching the worker |
+| `working_dir` | optional | Base directory on the remote host used for `.mindor-src/`, `.site-packages/`, and `.venvs/` caches |
+| `keepalive_interval` | optional | SSH-level TCP keepalive (default `30s`; `0s` disables) |
+| `start_timeout` | optional | Maximum time to wait for the SSH connect + source upload + bootstrap install (default `10m`) |
+| `environment` | optional | Extra env vars set on every worker subprocess spawned over SSH exec |
+| `worker_port` | optional | Unused for generic (SSH has no listening dispatcher); kept for cross-machine consistency |
 
-**Transport types:**
+Exactly one of `key` or `password` is required; SSH agent / default-key
+fallback is not supported yet.
 
-- `type: ssh` — plain SSH. Exactly one of `key` or `password` is
-  required; SSH agent / default-key fallback is not supported yet.
+### 16.8.5 When Generic Machines Don't Fit
 
-### 16.8.5 When Remote Runtimes Don't Fit
+Prefer other machine types or runtimes when:
 
-Prefer other runtimes when:
-
-- The remote host is a cloud GPU you provision per request — use
-  `runpod`, which handles the pod lifecycle.
+- The remote host is a cloud GPU you provision per request — use a
+  `runpod` or `vastai` machine, which handles the pod lifecycle.
 - The workload needs a specific container image — use `docker` /
-  `apple-container`.
-- You cannot install `mindor` on the remote host — remote runtimes rely
-  on `import mindor` succeeding under the remote user's shell.
+  `apple-container` (local only for now).
+- The host doesn't give you SSH or disk write access under `working_dir`
+  — the source upload + bootstrap install path requires both.
 - The round-trip latency across SSH is unacceptable for the component's
   response-time budget — SSH connect + remote Python cold start adds
   seconds to the first request.

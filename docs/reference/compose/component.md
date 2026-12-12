@@ -10,7 +10,7 @@ Components are reusable service definitions that perform specific tasks within w
 component:
   type: agent | http-client | http-server | websocket-client | websocket-server | mcp-server | mcp-client | model | agent-memory | model-tokenizer | model-trainer | datasets | vector-processor | vector-store | graph-store | search-engine | key-value-store | file-store | workflow | shell | text-splitter | text-parser | text-renderer | document-loader | image-processor | image-drawing | image-compressor | image-analyzer | video-scene-detector | video-converter | video-encoder | video-frame-extractor | html-frame-renderer | video-clipper | video-mixer | video-analyzer | audio-extractor | audio-converter | audio-feature-extractor | audio-analyzer | music-segment-detector | music-analyzer | music-synthesizer | music-pitch-corrector | music-score-loader | music-score-renderer | audio-silence-detector | audio-synchronizer | audio-clipper | audio-mixer | model-3d-loader | model-3d-converter | camera-pose-estimator | media-inspector | media-downloader | subtitle-loader | web-scraper | web-browser | screen-capture | rtmp-publisher
   id: component-id
-  runtime: native | embedded | process | virtualenv | docker | apple-container | runpod | vastai  # default: native
+  runtime: native | embedded | process | virtualenv | docker | apple-container  # default: native
   max_concurrent_count: 0
   default: false
   # ... type-specific configuration
@@ -110,7 +110,7 @@ All components inherit these common properties from `CommonComponentConfig`:
 |-------|------|---------|-------------|
 | `id` | string | `__component__` | Unique identifier for the component |
 | `type` | string | **required** | Component type (see table above) |
-| `runtime` | string | `native` | Runtime environment: `native`, `embedded`, `process`, `virtualenv`, `docker`, `apple-container`, `runpod`, or `vastai` |
+| `runtime` | string | `native` | Runtime environment: `native`, `embedded`, `process`, `virtualenv`, `docker`, or `apple-container` |
 | `max_concurrent_count` | integer | `0` | Maximum concurrent actions this component can handle (`0` = unlimited) |
 | `default` | boolean | `false` | Whether to use this component when none is explicitly specified |
 
@@ -324,16 +324,27 @@ component:
 - Components with specific dependency requirements
 - Multi-tenant scenarios requiring security
 
-### RunPod Runtime
+### RunPod Machine
 
 Runs the component on a remote [RunPod](https://www.runpod.io/) GPU pod and
-tunnels IPC through the pod's HTTPS proxy. The pod is provisioned at
-`model-compose up` and stopped after `idle_timeout` so GPU billing is paused
-between request bursts; the next request transparently resumes it. See
+tunnels IPC through the pod's HTTPS proxy. Declare the pod once under the
+top-level `machines:` block and reference it from the component's
+`runtime.remote` field. The pod is provisioned at `model-compose up` and
+stopped after `idle_timeout` so GPU billing is paused between request bursts;
+the next request transparently resumes it. See
 [User Guide 16.6](../../user-guide/16-deployment.md#166-runpod-runtime) for the
 full configuration reference.
 
 ```yaml
+machine:
+  id: minimax-pod
+  type: runpod
+  api_key: ${env.RUNPOD_API_KEY}
+  gpu_type: NVIDIA H100 PCIe
+  gpu_count: 4
+  network_volume_id: vol_abc123
+  idle_timeout: 15m
+
 component:
   type: model
   task: text-to-video
@@ -341,12 +352,8 @@ component:
   family: minimax-h3
   model: MiniMaxAI/MiniMax-H3
   runtime:
-    type: runpod
-    api_key: ${env.RUNPOD_API_KEY}
-    gpu_type: NVIDIA H100 PCIe
-    gpu_count: 4
-    network_volume_id: vol_abc123
-    idle_timeout: 15m
+    type: process
+    remote: minimax-pod
 ```
 
 **Characteristics:**
@@ -361,17 +368,27 @@ component:
 - Occasional heavy inference that doesn't justify a dedicated GPU host
 - Development against production-class GPUs (H100, H200)
 
-### Vast.ai Runtime
+### Vast.ai Machine
 
 Runs the component on a remote [Vast.ai](https://vast.ai/) GPU instance and
-tunnels IPC through the instance's Vast-mapped host port. Same lifecycle
-shape as `runpod`, but on Vast's peer/datacenter marketplace — typically
-cheaper for the same GPU and reaches down to consumer cards (4090/5090)
-that RunPod does not list. See
+tunnels IPC through the instance's Vast-mapped host port. Declare the
+instance once under the top-level `machines:` block and reference it from the
+component's `runtime.remote` field. Same lifecycle shape as `runpod`, but on
+Vast's peer/datacenter marketplace — typically cheaper for the same GPU and
+reaches down to consumer cards (4090/5090) that RunPod does not list. See
 [User Guide 16.7](../../user-guide/16-deployment.md#167-vastai-runtime) for
 the full configuration reference.
 
 ```yaml
+machine:
+  id: whisper-instance
+  type: vastai
+  api_key: ${env.VASTAI_API_KEY}
+  gpu_type: RTX 4090
+  cloud_type: VERIFIED
+  network_volume_id: 58912451
+  idle_timeout: 15m
+
 component:
   type: model
   task: speech-to-text
@@ -379,12 +396,8 @@ component:
   architecture: whisper
   model: openai/whisper-large-v3-turbo
   runtime:
-    type: vastai
-    api_key: ${env.VASTAI_API_KEY}
-    gpu_type: RTX 4090
-    cloud_type: VERIFIED
-    network_volume_id: 58912451
-    idle_timeout: 15m
+    type: process
+    remote: whisper-instance
 ```
 
 **Characteristics:**
@@ -416,31 +429,34 @@ component:
   runtime:
     type: virtualenv            # or `process`
     remote:
-      type: ssh
+      type: generic
       host: gpu-box.example.com
       user: hanyeol
       key: ~/.ssh/id_ed25519
       working_dir: /home/hanyeol/Projects/model-compose
 ```
 
+The `remote` field is either a string referring to a machine declared under
+the top-level `machines:` block, or an inline `MachineConfig` as shown above.
+Transport-level settings such as `keepalive_interval` and `start_timeout` live
+on the machine config itself; this component-side field is just the pointer.
+
 **Characteristics:**
 - The controller connects via `paramiko`; `strict_host_key` and
   `known_hosts` behave like OpenSSH.
-- `working_dir` is both the remote `cwd` for the worker and (for
-  `virtualenv`) the anchor for the venv path
-  (`{working_dir}/.runtime/components/<id>/venv`).
-- `process + remote` assumes the remote host already has a Python with
-  `import mindor` on its interactive shell (`sys.executable` is resolved
-  for you — pyenv / conda / activated venv all work).
-- `virtualenv + remote` goes further: it creates the venv on the remote
-  filesystem, writes a `mindor.pth` pointing at the remote-installed
-  `mindor`, and installs mindor's runtime requirements via `uv` (falls
-  back to `pip` when unavailable). No bytes are shipped from host to
-  remote.
-
-**Transport types:**
-- `type: ssh` — plain SSH. Requires `key` or `password`; SSH agent
-  fallback is not supported yet.
+- `working_dir` is both the remote `cwd` for the worker and the anchor
+  for machine-side caches (`.mindor-src/`, `.site-packages/`, `.venvs/`).
+- The host-side mindor source is uploaded to `{working_dir}/.mindor-src/`
+  on first `up`; bootstrap requirements install into
+  `{working_dir}/.site-packages/` and are shared across all workers on
+  the host.
+- `process + remote` runs the worker under the remote system Python,
+  resolved on connect (pyenv / conda / activated venv all work).
+- `virtualenv + remote` goes further: when the worker boots on the
+  remote, it creates a per-component venv under
+  `{working_dir}/.venvs/{venv_label}/`, writes a `mindor.pth` pointing at
+  `{working_dir}/.mindor-src/`, and re-execs into the venv's Python.
+  Two components with the same `venv_label` share the same venv.
 
 **Use Cases:**
 - Burst to a shared GPU workstation without baking a Docker image
@@ -455,18 +471,24 @@ examples for end-to-end wiring.
 
 ### Choosing a Runtime
 
+Runtime is the **isolation** axis (how the worker runs); the optional
+`remote` field pins it to a **machine** (where it runs). Any `process` or
+`virtualenv` runtime can target a local machine (no `remote`), an SSH-reachable
+host (`remote: <generic-machine>`), or a cloud GPU (`remote: <runpod-machine>`
+or `<vastai-machine>`).
+
 | Runtime | Startup Speed | Isolation | Overhead | Best For |
 |---------|--------------|-----------|----------|----------|
 | **embedded** | Fast | None | Minimal | Default choice, lightweight tasks |
 | **process** | Medium | Process | Medium | Heavy models, GPU isolation, crash isolation |
 | **virtualenv** | Medium (slow first run) | Process + dependencies | Medium | Per-component Python versions or conflicting packages |
 | **docker** | Slow | High | High | Production, security-critical workloads |
-| **runpod** | Slow (first), Fast (resume) | Full (remote host) | High | Remote GPU bursts, models too large for the local host |
-| **vastai** | Slow (first), Fast (resume) | Full (remote host) | High | Cost-sensitive remote GPU bursts, consumer-GPU workloads |
 
-Both `process` and `virtualenv` can also run on a remote SSH host via
-their `remote` block — see [Remote Execution (SSH)](#remote-execution-ssh)
-above.
+Combined with a remote machine, `process`/`virtualenv` give you remote
+execution without baking an image:
+- `remote: <generic-machine>` — SSH-reachable workstation or lab host.
+- `remote: <runpod-machine>` — on-demand RunPod GPU pod.
+- `remote: <vastai-machine>` — on-demand Vast.ai GPU instance.
 
 ## Concurrency Control
 

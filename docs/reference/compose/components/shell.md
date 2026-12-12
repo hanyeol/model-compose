@@ -54,6 +54,8 @@ Shell actions support the following options:
 | `working_dir` | string | `null` | Working directory for the command |
 | `env` | object | `{}` | Environment variables for the command |
 | `timeout` | float | `null` | Maximum execution time in seconds |
+| `success_when` | array of int | `null` | Exit codes treated as success; all others raise. Defaults to `[0]` when unset. |
+| `fail_when` | array of int | `null` | Exit codes treated as failure; all others succeed. Mutually exclusive with `success_when`. |
 
 ## Usage Examples
 
@@ -387,9 +389,11 @@ component:
 
 ## Error Handling
 
-### Exit Code Checking
+A shell action fails when the command exits with a non-zero code. The job's `retry` policy fires first; once retries are exhausted, `on_error` runs. This matches `http-client` and other command-executing components.
 
-Handle command failures appropriately:
+### Routing to a Cleanup Job
+
+Route to a recovery job when the command fails:
 
 ```yaml
 workflow:
@@ -400,13 +404,18 @@ workflow:
       input:
         database_name: ${input.db_name}
       output:
-        backup_file: ${output.backup_path}
+        backup_file: ${result.stdout}
+      retry:
+        max_attempt_count: 3
+        delay: 5s
       on_error:
-        - id: cleanup-partial-backup
-          component: shell-executor
-          action: cleanup-files
-          input:
-            files_to_remove: ${backup-database.output.backup_path}
+        to: cleanup-partial-backup
+
+    - id: cleanup-partial-backup
+      component: shell-executor
+      action: cleanup-files
+      input:
+        files_to_remove: /tmp/backup_${now}.sql
 
 components:
   - id: shell-executor
@@ -415,13 +424,51 @@ components:
       - id: backup-db
         command: [ mysqldump, ${input.database_name} ]
         timeout: 1800.0
-        output:
-          backup_path: /tmp/backup_${now}.sql
-          success: ${result.exit_code == 0}
-          
+
       - id: cleanup-files
         command: [ rm, -f, ${input.files_to_remove} ]
 ```
+
+### Fallback Output
+
+Return a fallback value instead of routing:
+
+```yaml
+jobs:
+  - id: optional-check
+    component: shell-executor
+    action: run-check
+    on_error:
+      output:
+        status: failed
+        error: ${error.message}
+```
+
+### Accepting Informational Exit Codes
+
+Some commands use non-zero exit codes as information rather than failure (for example, `grep` returns `1` when no lines match, `diff` returns `1` when files differ). Use `success_when` to list the exit codes that count as success:
+
+```yaml
+component:
+  type: shell
+  action:
+    command: [ grep, pattern, file.txt ]
+    success_when: [ 0, 1 ]   # 0 = matched, 1 = no match; both are fine
+    output:
+      matched: ${result.exit_code == 0}
+```
+
+Alternatively, `fail_when` lists the codes that count as failure:
+
+```yaml
+component:
+  type: shell
+  action:
+    command: [ my-tool, --check ]
+    fail_when: [ 2, 3 ]      # anything else (including 1) is a success
+```
+
+`success_when` and `fail_when` are mutually exclusive; set only one.
 
 ## Integration Patterns
 

@@ -87,8 +87,8 @@ Each callback endpoint in the `callbacks` array can be configured with the follo
 | `item` | string | `null` | Variable expression that extracts individual items from a bulk payload |
 | `identify_by` | string | `null` | Variable expression that matches a callback payload to a pending request |
 | `status` | string | `null` | Variable expression that resolves the completion status from the payload |
-| `success_when` | array | `null` | Status values that indicate successful completion |
-| `fail_when` | array | `null` | Status values that indicate failed completion |
+| `success_when` | string/array | `null` | Status values that indicate successful completion. Accepts a scalar, a list, or a `${...}` template that resolves to either. |
+| `fail_when` | string/array | `null` | Status values that indicate failed completion. Accepts a scalar, a list, or a `${...}` template that resolves to either. |
 | `result` | any | `null` | Variable expression that extracts the final result from the payload |
 
 ## Configuration Examples

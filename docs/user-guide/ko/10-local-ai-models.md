@@ -192,6 +192,14 @@ pip install huggingface-hub
 huggingface-cli download meta-llama/Llama-2-7b-chat-hf
 ```
 
+### 모델 캐시 위치
+
+model-compose가 HuggingFace Hub 외의 경로로 내려받는 모델 파일은 `~/.cache/mindor/models/<family>/` 아래에 모입니다 (예: `sonic/`, `musetalk/`, `wav2lip/` 등). 업스트림 패키지가 원래 `site-packages`나 현재 디렉토리에 받던 보조 가중치도 여기에 포함됩니다.
+
+HuggingFace Hub 모델은 표준 HuggingFace 캐시(`~/.cache/huggingface/`, 또는 `HF_HOME` / `HF_HUB_CACHE`가 가리키는 위치)에 그대로 저장되어 다른 HuggingFace 도구와 공유됩니다.
+
+트리를 옮기려면 `MINDOR_CACHE_HOME`을 지정하세요 (모델은 `$MINDOR_CACHE_HOME/models/`에 저장됩니다).
+
 ### 프라이빗 모델 접근
 
 ```yaml

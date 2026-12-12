@@ -7,22 +7,22 @@
 ```yaml
 action:
   response_format:
-    type: text | json_object | json_schema | grammar
+    type: text | json-object | json-schema | grammar
     # ...variant fields
 ```
 
 | `type` | Required fields | Meaning |
 |--------|-----------------|---------|
 | `text` | — | No constraint. Default when `response_format` is omitted. |
-| `json_object` | — | Any valid JSON value. |
-| `json_schema` | `schema` | Output must conform to the given JSON Schema. |
+| `json-object` | — | Any valid JSON value. |
+| `json-schema` | `schema` | Output must conform to the given JSON Schema. |
 | `grammar` | `grammar` | Output must conform to a backend-native grammar string. |
 
-### `json_schema`
+### `json-schema`
 
 ```yaml
 response_format:
-  type: json_schema
+  type: json-schema
   schema:
     type: object
     properties:
@@ -47,8 +47,8 @@ The `grammar` string is **backend-native and not portable across drivers**. See 
 | Type | Portable across drivers? | Notes |
 |------|--------------------------|-------|
 | `text` | ✓ | No-op everywhere. |
-| `json_object` | ✓ | All four engines accept it. |
-| `json_schema` | ✓ | Standard JSON Schema; identical semantics across drivers. |
+| `json-object` | ✓ | All four engines accept it. |
+| `json-schema` | ✓ | Standard JSON Schema; identical semantics across drivers. |
 | `grammar` | ✗ | Dialect depends on the driver — see table below. |
 
 ### Grammar dialects
@@ -60,11 +60,11 @@ The `grammar` string is **backend-native and not portable across drivers**. See 
 | `llamacpp` | GBNF | `llama_cpp.LlamaGrammar.from_string`. |
 | `sglang` | EBNF (near-GBNF but not identical) | Engine-side constraint. |
 
-A `grammar` string written for `llamacpp` is **not guaranteed** to work on `sglang` (character-class shorthand differs) or on `huggingface`/`vllm` (xgrammar has its own GBNF variant). Prefer `json_schema` when portability matters.
+A `grammar` string written for `llamacpp` is **not guaranteed** to work on `sglang` (character-class shorthand differs) or on `huggingface`/`vllm` (xgrammar has its own GBNF variant). Prefer `json-schema` when portability matters.
 
 ## Driver Support Matrix
 
-| Driver | `text` | `json_object` | `json_schema` | `grammar` |
+| Driver | `text` | `json-object` | `json-schema` | `grammar` |
 |--------|:------:|:-------------:|:-------------:|:---------:|
 | `huggingface` | ✓ | ✓ | ✓ | ✓ |
 | `vllm` | ✓ | ✓ | ✓ | ✓ |
@@ -95,7 +95,7 @@ action:
     - role: user
       content: What is 2 + 2?
   response_format:
-    type: json_schema
+    type: json-schema
     schema:
       type: object
       properties:
@@ -117,7 +117,7 @@ component:
 
 action:
   response_format:
-    type: json_schema
+    type: json-schema
     schema: { type: object, properties: { answer: { type: string } } }
   messages: [...]
 ```
@@ -141,7 +141,7 @@ component:
       enable_in_reasoning: true
 
 action:
-  response_format: { type: json_schema, schema: {...} }
+  response_format: { type: json-schema, schema: {...} }
   messages: [...]
 ```
 
@@ -161,7 +161,7 @@ component:
     reasoning_parser: deepseek-r1
 
 action:
-  response_format: { type: json_schema, schema: {...} }
+  response_format: { type: json-schema, schema: {...} }
   messages: [...]
 ```
 
@@ -171,7 +171,7 @@ action:
 
 ## Limitations
 
-- **`grammar` is not portable.** Rewrite the grammar when switching drivers, or use `json_schema` instead.
+- **`grammar` is not portable.** Rewrite the grammar when switching drivers, or use `json-schema` instead.
 - **`huggingface` streaming cost.** xgrammar compilation runs on the first request per schema; subsequent requests reuse the compiled grammar.
 - **`vllm` + Qwen3 routing.** With `enable_in_reasoning: true`, Qwen3-family parsers may misroute the structured output into `reasoning_content`. Prefer a DeepSeek-R1 parser for verification until vLLM ships the fix.
 - **SGLang EBNF ≠ GBNF.** A grammar string written for `llamacpp` may require small edits (e.g., character-class shorthand) to work with `sglang`.

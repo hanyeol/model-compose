@@ -347,7 +347,7 @@ listener:
   method: POST
   workflow: deployment-workflow
   input:
-    repo: ${body.repository.name}
+    repository: ${body.repository.name}
     branch: ${body.ref}
     commit: ${body.head_commit.id}
 ```
@@ -563,7 +563,7 @@ workflow:
     - id: checkout
       component: git-clone
       input:
-        repo: ${input.repository}
+        repository: ${input.repository}
         branch: ${input.branch}
 
     - id: test

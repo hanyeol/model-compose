@@ -190,8 +190,8 @@ component:
 | `body` | object | `{}` | Body data for polling requests |
 | `params` | object | `{}` | Query parameters for polling requests |
 | `status` | string | `null` | Field path to check for completion status |
-| `success_when` | array | `null` | Status values indicating success |
-| `fail_when` | array | `null` | Status values indicating failure |
+| `success_when` | int/string/array | `null` | Status codes or values indicating success. Accepts a scalar, a list, or a `${...}` template that resolves to either. |
+| `fail_when` | int/string/array | `null` | Status codes or values indicating failure. Accepts a scalar, a list, or a `${...}` template that resolves to either. |
 | `interval` | string | `null` | Time interval between polls (e.g., `5s`, `30s`) |
 | `timeout` | string | `null` | Maximum time to wait (e.g., `300s`, `5m`) |
 

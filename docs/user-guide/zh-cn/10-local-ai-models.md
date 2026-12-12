@@ -192,6 +192,14 @@ pip install huggingface-hub
 huggingface-cli download meta-llama/Llama-2-7b-chat-hf
 ```
 
+### 模型缓存位置
+
+model-compose 从 HuggingFace Hub 以外的来源下载的模型文件都集中在 `~/.cache/mindor/models/<family>/` 下（例如 `sonic/`、`musetalk/`、`wav2lip/` 等）。上游包原本会下载到 `site-packages` 或当前目录的辅助权重也包含在内。
+
+HuggingFace Hub 模型仍保存在标准 HuggingFace 缓存中（`~/.cache/huggingface/`，或 `HF_HOME` / `HF_HUB_CACHE` 指向的位置），与其他 HuggingFace 工具共享。
+
+使用 `MINDOR_CACHE_HOME` 可迁移该目录（模型位于 `$MINDOR_CACHE_HOME/models/`）。
+
 ### 访问私有模型
 
 ```yaml

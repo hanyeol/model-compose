@@ -1129,30 +1129,23 @@ model-compose run chat --session-id my-session -i '{"prompt": "hello"}'
 
 ---
 
-## 16.6 Vast.ai 运行时
+## 16.6 Vast.ai 机器
 
-在远程 [Vast.ai](https://vast.ai/) GPU 实例上运行组件。控制器仍在本地
-主机上，只有繁重的计算（模型权重、推理、GPU 显存）在实例上运行。请求之间
-的计费通过 `idle_timeout` 自动暂停。Vast.ai 市场在相同 GPU 条件下通常比
-RunPod 便宜约 30–50%，并覆盖 RunPod 不提供的消费级显卡（4090/5090）。
+将 [Vast.ai](https://vast.ai/) GPU 实例声明为 **机器**，供多个组件共享。Vast 实例在顶级 `machines:` 块下声明，组件通过 `runtime.remote: <machine-id>` 引用该机器。控制器仍在本地主机上，只有繁重的计算（模型权重、推理、GPU 显存）在实例上运行。请求之间的计费通过 `idle_timeout` 自动暂停。Vast.ai 市场在相同 GPU 条件下通常比 RunPod 便宜约 30–50%，并覆盖 RunPod 不提供的消费级显卡（4090/5090）。
 
 ### 16.6.1 工作原理
 
-当带有 `runtime.type: vastai` 的组件被 `model-compose up` 启动时，
-model-compose 会：
+当 `model-compose up` 首次触发一个 `runtime.remote` 指向 Vast.ai 机器的组件时，model-compose 会：
 
-1. 销毁来自之前会话的、标签为 `mindor-<component_id>` 的孤立实例以回收
+1. 销毁来自之前会话的、标签为 `mindor-<machine_id>` 的孤立实例以回收
    资源。网络卷会保留，所以模型权重得以保存。
 2. 通过官方 `vastai` SDK 在 Vast.ai 市场中搜索与所配置的 GPU、主机层级
    和价格上限匹配的最便宜报价。当设置了 `network_volume_id` 时，搜索
    会被固定到该卷所在的主机 —— Vast 卷是机器本地的。
 3. 使用配置的镜像租用所选报价，并在 `volume_mount_path` 链接网络卷（如有）。
-4. 实例启动 CUDA 基础镜像，apt 安装 `ffmpeg`，将当前 `model-compose`
-   从 GitHub 安装到卷上的缓存 venv 中，并在配置的端口上启动一个
-   WebSocket IPC 服务器。Vast 通过主机端口映射向外暴露。
-5. model-compose 使用按会话生成的 bearer token 连接到
-   `ws://<public_ip>:<mapped_port>`。此时组件即可使用，请求通过 IPC
-   代理流向嵌入式 worker。
+4. 实例启动 CUDA 基础镜像，通过 HTTP 从主机接收 mindor 源到 `/workspace/.mindor-src/`，安装 bootstrap 依赖，并在配置的端口上启动 **in-machine dispatcher**。Vast 通过主机端口映射向外暴露。
+5. 每当有组件打开通道，主机就用按会话生成的 bearer token 连接到 `ws://<public_ip>:<mapped_port>`，dispatcher 为每个连接 spawn 一个 worker 子进程。
+6. 若组件的 runtime 为 `virtualenv`，worker 会在 `/workspace/.venvs/{venv_label}/` 下 provision 一个 per-component venv 并用其 Python 重新 exec。
 
 最后一个在途请求完成且 `idle_timeout` 过去后，model-compose 会调用
 `stop_instance` 以暂停 GPU 计费。下一个请求会在数秒内恢复同一个实例，
@@ -1160,23 +1153,28 @@ model-compose 会：
 
 ### 16.6.2 基本配置
 
-**Vast.ai 组件的最小可用配置：**
+**Vast.ai 的最小可用配置：**
 
 ```yaml
-component:
-  type: model
-  task: speech-to-text
-  driver: huggingface
-  architecture: whisper
-  model: openai/whisper-large-v3-turbo
-  runtime:
+machines:
+  - id: gpu-4090
     type: vastai
     api_key: ${env.VASTAI_API_KEY}
     gpu_type: RTX 4090              # Vast.ai GPU 名称；允许空格
     network_volume_id: 58912451     # 通过 `vastai create volume` 预先创建
+
+components:
+  - type: model
+    task: speech-to-text
+    driver: huggingface
+    architecture: whisper
+    model: openai/whisper-large-v3-turbo
+    runtime:
+      type: process
+      remote: gpu-4090
 ```
 
-必填字段：
+机器必填字段：
 
 - `api_key` —— Vast.ai API 密钥，通常从环境变量读取。
 - `gpu_type` —— Vast GPU 目录名称（如 `RTX 4090`、`H100 SXM`、
@@ -1191,13 +1189,8 @@ component:
 ### 16.6.3 完整配置
 
 ```yaml
-component:
-  type: model
-  task: text-to-video
-  driver: custom
-  family: minimax-h3
-  model: MiniMaxAI/MiniMax-H3
-  runtime:
+machines:
+  - id: gpu-h100
     type: vastai
     api_key: ${env.VASTAI_API_KEY}
 
@@ -1226,6 +1219,16 @@ component:
     idle_timeout: 15m                 # 最后一次请求后 stop_instance 的延迟
     start_timeout: 30m                # 实例启动 + WS 接入的最大时间
     stop_timeout: 2m                  # stop_instance 的宽限时间
+
+components:
+  - type: model
+    task: text-to-video
+    driver: custom
+    family: minimax-h3
+    model: MiniMaxAI/MiniMax-H3
+    runtime:
+      type: process                   # 或：virtualenv（在实例中 per-component venv）
+      remote: gpu-h100
 ```
 
 ### 16.6.4 字段参考
@@ -1304,11 +1307,12 @@ vastai show volumes
 ```
 
 ```yaml
-runtime:
-  type: vastai
-  # ...
-  network_volume_id: 58912451
-  volume_mount_path: /workspace
+machines:
+  - id: gpu-4090
+    type: vastai
+    # ...
+    network_volume_id: 58912451
+    volume_mount_path: /workspace
 ```
 
 注意：

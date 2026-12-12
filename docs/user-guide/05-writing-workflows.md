@@ -1550,13 +1550,18 @@ curl -X POST http://localhost:8080/api/workflows/runs \
 
 ## 5.8 Error Handling
 
-model-compose does not currently provide a declarative `retry`, `on_error`, or per-job `condition` field. Errors from a component action propagate up and abort the workflow run unless you handle them at a lower layer (for example, an HTTP action's [`polling` completion](#) `success_when`/`fail_when` rules, an `http-client` action's own retry logic, or an `agent` component's ReAct loop).
+Errors from a component action propagate up and abort the workflow run unless the job handles them. model-compose provides two declarative mechanisms per job (see [Retry](#retry) and [On-Error](#on-error) above):
 
-If you need retry or fallback semantics today, wire them explicitly in the workflow graph:
+- `retry` — rerun the job up to `max_attempt_count` times with configurable backoff
+- `on_error` — after retries are exhausted, either route to another job (`to:`) or return a fallback output
 
-- Put the risky call in one job, and use an [If Job](#if-job) to inspect its output and route to either the "success" branch or a "fallback" branch based on a status/error signal that the component itself surfaces.
-- For HTTP polling, use `success_when` / `fail_when` inside the action's `completion:` block so the transport layer decides when a response is terminal.
-- For long-running agent behavior (retry-until-goal), use the `agent` component with `max_iteration_count`.
+Components that treat non-exception outcomes as success/failure also offer their own policy fields:
+
+- HTTP polling (`http-client` / `http-server`): `success_when` / `fail_when` on the `completion` block decide when a polled response is terminal
+- Shell: `success_when` / `fail_when` on the shell action decide which exit codes count as success (defaults to `[0]`)
+- Agent: `max_iteration_count` caps a retry-until-goal ReAct loop
+
+For routing based on output *content* (not an exception), use an [If Job](#if-job) to inspect the result and branch to a fallback — the example below demonstrates provider-fallback.
 
 ### Example: Explicit Fallback Between Two Providers
 

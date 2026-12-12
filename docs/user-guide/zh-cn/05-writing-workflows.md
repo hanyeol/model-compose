@@ -1464,130 +1464,81 @@ curl -X POST http://localhost:8080/api/workflows/runs \
 
 ## 5.8 错误处理
 
-处理工作流执行期间可能发生的错误。
+组件动作中发生的错误会向上传播并中断工作流运行，除非作业显式处理。model-compose 为每个作业提供两种声明式机制（参见上方的 [重试](#重试) 和 [错误处理](#错误处理)）：
 
-### 重试配置
+- `retry` — 以可配置的退避策略最多重跑作业 `max_attempt_count` 次
+- `on_error` — 重试耗尽后，路由到另一个作业（`to:`）或返回回退输出
 
-```yaml
-workflows:
-  - id: resilient-workflow
-    jobs:
-      - id: api-call
-        component: external-api
-        retry:
-          max_retry_count: 3
-          delay: 1000  # 毫秒
-          backoff: exponential
-        input: ${input}
-```
+对于以非异常结果（exit code、HTTP status 等）划分成功/失败的组件，各自提供相应的策略字段：
 
-### 回退处理
+- HTTP 轮询（`http-client` / `http-server`）：`completion` 块的 `success_when` / `fail_when` 决定轮询响应的终止条件
+- Shell：shell 动作的 `success_when` / `fail_when` 指定视为成功的 exit code（默认 `[0]`）
+- Agent：`max_iteration_count` 限制 retry-until-goal ReAct 循环的上限
 
-```yaml
-workflows:
-  - id: fallback-workflow
-    jobs:
-      - id: primary
-        component: primary-service
-        input: ${input}
-        on_error: continue
+如需基于输出 *内容*（而非异常）进行路由，请使用 [If 作业](#if-job) 检查结果并分支到回退 —— 下面的示例展示了 provider 回退。
 
-      - id: fallback
-        component: fallback-service
-        condition: ${jobs.primary.error}
-        input: ${input}
-```
-
-### 示例：多模型回退
+### 示例：两个服务商之间的显式回退
 
 ```yaml
 components:
   - id: gpt4o
     type: http-client
+    base_url: https://api.openai.com
     action:
-      endpoint: https://api.openai.com/v1/chat/completions
+      path: /v1/chat/completions
+      method: POST
       headers:
         Authorization: Bearer ${env.OPENAI_API_KEY}
         Content-Type: application/json
       body:
         model: gpt-4o
         messages: ${input.messages}
-      output:
-        text: ${response.choices[0].message.content}
 
   - id: claude
     type: http-client
+    base_url: https://api.anthropic.com
     action:
-      endpoint: https://api.anthropic.com/v1/messages
+      path: /v1/messages
+      method: POST
       headers:
         x-api-key: ${env.ANTHROPIC_API_KEY}
         anthropic-version: "2023-06-01"
         Content-Type: application/json
       body:
         model: claude-3-5-sonnet-20241022
-        messages: ${input.messages}
         max_tokens: 1024
-      output:
-        text: ${response.content[0].text}
+        messages: ${input.messages}
 
 workflows:
   - id: robust-chat
     jobs:
       - id: try-gpt4o
         component: gpt4o
-        retry:
-          max_retry_count: 2
-          delay: 500
         input:
           messages: ${input.messages}
-        output:
-          result: ${output.text}
-        on_error: continue
+
+      - id: pick
+        type: if
+        input: ${jobs.try-gpt4o.output.choices[0].message.content}
+        operator: neq
+        value: null
+        if_true: use-gpt4o
+        if_false: fallback-claude
+
+      - id: use-gpt4o
+        type: filter
+        output: ${jobs.try-gpt4o.output.choices[0].message.content}
 
       - id: fallback-claude
         component: claude
-        condition: ${jobs.try-gpt4o.error}
         input:
           messages: ${input.messages}
-        output:
-          result: ${output.text}
-        depends_on: [ try-gpt4o ]
+
+    output:
+      answer: ${jobs.use-gpt4o.output || jobs.fallback-claude.output.content[0].text}
 ```
 
-结构图：
-```mermaid
-graph TB
-    try["作业: try-gpt4o<br/>(重试: 2)"]
-    fallback["作业: fallback-claude"]
-
-    try -->|成功| output[输出]
-    try -->|错误| fallback
-    fallback --> output
-
-    try -.-> comp1[[组件:<br/>gpt4o]]
-    fallback -.-> comp2[[组件:<br/>claude]]
-```
-
-### 访问错误信息
-
-```yaml
-workflows:
-  - id: error-logging
-    jobs:
-      - id: risky-operation
-        component: risky-api
-        input: ${input}
-        on_error: continue
-
-      - id: log-error
-        component: error-logger
-        condition: ${jobs.risky-operation.error}
-        input:
-          error_message: ${jobs.risky-operation.error.message}
-          error_code: ${jobs.risky-operation.error.code}
-          timestamp: ${jobs.risky-operation.error.timestamp}
-        depends_on: [ risky-operation ]
-```
+模式：先运行主作业，用 `if` 作业检查其输出，然后路由到 "保留结果" 分支或 "调用回退" 分支。工作流的终端作业合并（参见下方的 [输出配置](#output-configuration)）产生最终响应。
 
 ---
 

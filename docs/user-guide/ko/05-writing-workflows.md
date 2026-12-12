@@ -1459,130 +1459,81 @@ curl -X POST http://localhost:8080/api/workflows/runs \
 
 ## 5.8 에러 핸들링
 
-워크플로우 실행 중 발생할 수 있는 에러를 처리합니다.
+컴포넌트 액션에서 발생한 에러는 Job이 처리하지 않으면 상위로 전파되어 워크플로우 실행이 중단됩니다. model-compose는 Job 단위로 두 가지 선언적 메커니즘을 제공합니다 (위의 [재시도](#재시도)와 [에러 처리](#에러-처리) 참조):
 
-### 재시도 설정
+- `retry` — 설정 가능한 백오프로 Job을 `max_attempt_count`번까지 재실행
+- `on_error` — 재시도가 모두 소진된 후, 다른 Job으로 라우팅(`to:`)하거나 대체 출력을 반환
 
-```yaml
-workflows:
-  - id: resilient-workflow
-    jobs:
-      - id: api-call
-        component: external-api
-        retry:
-          max_retry_count: 3
-          delay: 1000  # milliseconds
-          backoff: exponential
-        input: ${input}
-```
+예외가 아닌 결과(exit code, HTTP status 등)로 성공/실패를 구분하는 컴포넌트는 각자의 정책 필드를 제공합니다:
 
-### 폴백 처리
+- HTTP 폴링 (`http-client` / `http-server`): `completion` 블록의 `success_when` / `fail_when`으로 폴링 응답의 종료 조건 결정
+- Shell: shell 액션의 `success_when` / `fail_when`으로 성공으로 간주할 exit code 지정 (기본값 `[0]`)
+- Agent: `max_iteration_count`로 retry-until-goal ReAct 루프의 상한 제한
 
-```yaml
-workflows:
-  - id: fallback-workflow
-    jobs:
-      - id: primary
-        component: primary-service
-        input: ${input}
-        on_error: continue
+출력 *내용* 기반 라우팅(예외가 아닌 경우)이 필요하다면 [If Job](#if-job)으로 결과를 검사해 폴백 분기로 라우팅합니다 — 아래 예제는 provider 폴백을 보여줍니다.
 
-      - id: fallback
-        component: fallback-service
-        condition: ${jobs.primary.error}
-        input: ${input}
-```
-
-### 예제: 다중 모델 폴백
+### 예제: 두 제공자 간 명시적 폴백
 
 ```yaml
 components:
   - id: gpt4o
     type: http-client
+    base_url: https://api.openai.com
     action:
-      endpoint: https://api.openai.com/v1/chat/completions
+      path: /v1/chat/completions
+      method: POST
       headers:
         Authorization: Bearer ${env.OPENAI_API_KEY}
         Content-Type: application/json
       body:
         model: gpt-4o
         messages: ${input.messages}
-      output:
-        text: ${response.choices[0].message.content}
 
   - id: claude
     type: http-client
+    base_url: https://api.anthropic.com
     action:
-      endpoint: https://api.anthropic.com/v1/messages
+      path: /v1/messages
+      method: POST
       headers:
         x-api-key: ${env.ANTHROPIC_API_KEY}
         anthropic-version: "2023-06-01"
         Content-Type: application/json
       body:
         model: claude-3-5-sonnet-20241022
-        messages: ${input.messages}
         max_tokens: 1024
-      output:
-        text: ${response.content[0].text}
+        messages: ${input.messages}
 
 workflows:
   - id: robust-chat
     jobs:
       - id: try-gpt4o
         component: gpt4o
-        retry:
-          max_retry_count: 2
-          delay: 500
         input:
           messages: ${input.messages}
-        output:
-          result: ${output.text}
-        on_error: continue
+
+      - id: pick
+        type: if
+        input: ${jobs.try-gpt4o.output.choices[0].message.content}
+        operator: neq
+        value: null
+        if_true: use-gpt4o
+        if_false: fallback-claude
+
+      - id: use-gpt4o
+        type: filter
+        output: ${jobs.try-gpt4o.output.choices[0].message.content}
 
       - id: fallback-claude
         component: claude
-        condition: ${jobs.try-gpt4o.error}
         input:
           messages: ${input.messages}
-        output:
-          result: ${output.text}
-        depends_on: [ try-gpt4o ]
+
+    output:
+      answer: ${jobs.use-gpt4o.output || jobs.fallback-claude.output.content[0].text}
 ```
 
-구조 다이어그램:
-```mermaid
-graph TB
-    try["Job: try-gpt4o<br/>(retry: 2)"]
-    fallback["Job: fallback-claude"]
-
-    try -->|success| output[Output]
-    try -->|error| fallback
-    fallback --> output
-
-    try -.-> comp1[[Component:<br/>gpt4o]]
-    fallback -.-> comp2[[Component:<br/>claude]]
-```
-
-### 에러 정보 접근
-
-```yaml
-workflows:
-  - id: error-logging
-    jobs:
-      - id: risky-operation
-        component: risky-api
-        input: ${input}
-        on_error: continue
-
-      - id: log-error
-        component: error-logger
-        condition: ${jobs.risky-operation.error}
-        input:
-          error_message: ${jobs.risky-operation.error.message}
-          error_code: ${jobs.risky-operation.error.code}
-          timestamp: ${jobs.risky-operation.error.timestamp}
-        depends_on: [ risky-operation ]
-```
+패턴: 주 Job을 먼저 실행하고, `if` Job으로 출력을 검사한 뒤, "결과 유지" 분기 또는 "폴백 호출" 분기로 라우팅합니다. 워크플로우의 터미널 Job 병합(아래 [출력 설정](#output-configuration) 참조)이 최종 응답을 생성합니다.
 
 ---
 

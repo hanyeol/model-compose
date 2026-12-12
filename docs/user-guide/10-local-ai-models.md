@@ -192,6 +192,14 @@ pip install huggingface-hub
 huggingface-cli download meta-llama/Llama-2-7b-chat-hf
 ```
 
+### Model Cache Location
+
+Model files model-compose downloads outside the HuggingFace Hub land under one directory, `~/.cache/mindor/models/<family>/` (for example `sonic/`, `musetalk/`, `wav2lip/`, ...). This includes side weights that upstream packages normally fetch into `site-packages` or the current directory.
+
+HuggingFace Hub models stay in the standard HuggingFace cache (`~/.cache/huggingface/`, or wherever `HF_HOME` / `HF_HUB_CACHE` point), shared with your other HuggingFace tools.
+
+Move the tree with `MINDOR_CACHE_HOME` (the models land in `$MINDOR_CACHE_HOME/models/`).
+
 ### Accessing Private Models
 
 ```yaml

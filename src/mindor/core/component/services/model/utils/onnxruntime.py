@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import List, Optional, Tuple, Union, Dict, Any
 from mindor.core.logger import logging
 from .device import DeviceSpec
+import sys
 
 # Hardware-accelerated providers in the order we'd like them tried when the
 # caller lets us pick (`device_type=None`). Ordered by expected throughput on
@@ -51,8 +52,17 @@ _DEVICE_ID_CAPABLE_PROVIDERS = {
 
 ProviderSpec = Union[str, Tuple[str, Dict[str, Any]]]
 
+# On Windows, `onnxruntime-gpu[cuda,cudnn]` installs CUDA/cuDNN DLLs under
+# `site-packages/nvidia/*/bin`, which Windows does not search when loading
+# `onnxruntime_providers_cuda.dll`. `ort.preload_dlls` (onnxruntime >= 1.21)
+# loads those DLLs explicitly so sessions bind the CUDA provider instead of
+# silently falling back to CPU. One-shot state only relevant on win32.
+if sys.platform == "win32":
+    _preloaded_dlls = False
+
 def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
     """Pick an onnxruntime provider list for `device` (None or DeviceSpec(None,...) = auto), always ending in CPU as fallback."""
+    global _preloaded_dlls
     import onnxruntime as ort
 
     available = set(ort.get_available_providers())
@@ -77,9 +87,22 @@ def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
 
             return [ cpu_provider ]
 
+        if provider == "CUDAExecutionProvider":
+            if sys.platform == "win32" and not _preloaded_dlls:
+                if hasattr(ort, "preload_dlls"):
+                    ort.preload_dlls()
+                _preloaded_dlls = True
+
         if device.index is not None and provider in _DEVICE_ID_CAPABLE_PROVIDERS:
             return [ (provider, { "device_id": device.index }), cpu_provider ]
 
         return [ provider, cpu_provider ]
 
-    return [ provider for provider in _ACCELERATED_PROVIDERS if provider in available ] + [ cpu_provider ]
+    providers = [ provider for provider in _ACCELERATED_PROVIDERS if provider in available ]
+
+    if "CUDAExecutionProvider" in providers and sys.platform == "win32" and not _preloaded_dlls:
+        if hasattr(ort, "preload_dlls"):
+            ort.preload_dlls()
+        _preloaded_dlls = True
+
+    return providers + [ cpu_provider ]

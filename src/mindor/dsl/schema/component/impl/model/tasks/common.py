@@ -121,6 +121,7 @@ class CommonModelConfig(BaseModel):
 class HuggingfaceModelConfig(CommonModelConfig):
     provider: Literal[ModelProvider.HUGGINGFACE]
     repository: str = Field(..., description="HuggingFace Hub repository ID (e.g., meta-llama/Llama-3-8B).")
+    subfolder: Optional[str] = Field(default=None, description="Subdirectory inside the repository holding the checkpoint.")
     filename: Optional[str] = Field(default=None, description="Specific file within the repository to load.")
     revision: Optional[str] = Field(default=None, description="Git revision, tag, or branch of the repository to load.")
     cache_dir: Optional[str] = Field(default=None, description="Local directory where downloaded model files are cached.")
@@ -280,9 +281,11 @@ class CommonModelComponentConfig(CommonComponentConfig):
                     "path": model
                 }
             elif isinstance(model, str) or default_provider == ModelProvider.HUGGINGFACE:
+                default_subfolder = cls._default_model_subfolder() if model is None else None
                 values["model"] = {
                     "provider": ModelProvider.HUGGINGFACE,
-                    "repository": model or cls._default_model_repository()
+                    "repository": model or cls._default_model_repository(),
+                    **({"subfolder": default_subfolder} if default_subfolder is not None else {}),
                 }
             else:
                 values["model"] = { "provider": ModelProvider.LOCAL }
@@ -352,6 +355,10 @@ class CommonModelComponentConfig(CommonComponentConfig):
 
     @classmethod
     def _default_model_repository(cls) -> Optional[str]:
+        return None
+
+    @classmethod
+    def _default_model_subfolder(cls) -> Optional[str]:
         return None
 
 class LanguageModelComponentConfig(CommonModelComponentConfig):

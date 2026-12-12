@@ -357,9 +357,12 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         def _load() -> Any:
             from hyworld2.worldrecon.pipeline import WorldMirrorPipeline
 
+            # `_provision_model` already joined the subfolder onto the snapshot
+            # root, so `model_path` points directly at the WorldMirror weights.
+            # Upstream's `_resolve_model_dir` falls back to loading `model_path`
+            # as-is when its default `{model_path}/{subfolder}` probe misses.
             return WorldMirrorPipeline.from_pretrained(
                 model_path,
-                subfolder=self.config.subfolder,
                 enable_bf16=(self.config.precision == ModelPrecision.BFLOAT16),
                 disable_heads=disable_heads,
             )

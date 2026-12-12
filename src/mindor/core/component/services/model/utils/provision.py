@@ -14,6 +14,7 @@ class HuggingfaceModelDownloader:
         self,
         repo_id: str,
         filename: Optional[str] = None,
+        subfolder: Optional[str] = None,
         revision: Optional[str] = None,
         cache_dir: Optional[str] = None,
         allow_patterns: Optional[List[str]] = None,
@@ -27,28 +28,41 @@ class HuggingfaceModelDownloader:
                 hf_hub_download,
                 repo_id=repo_id,
                 filename=filename,
+                subfolder=subfolder,
                 revision=revision,
                 cache_dir=cache_dir,
                 local_files_only=local_files_only,
                 token=token,
             )
-        else:
-            from huggingface_hub import snapshot_download
 
-            snapshot_dir = await asyncio.to_thread(
-                snapshot_download,
-                repo_id=repo_id,
-                revision=revision,
-                cache_dir=cache_dir,
-                allow_patterns=allow_patterns,
-                local_files_only=local_files_only,
-                token=token,
-            )
+        # Narrow the snapshot to the selected subfolder when the caller
+        # hasn't filtered explicitly — avoids pulling unrelated model trees
+        # out of a mono-repo (e.g. `tencent/HY-World-2.0`).
+        if subfolder and not allow_patterns:
+            allow_patterns = [ f"{subfolder}/*" ]
 
-            if filename:
-                return os.path.join(snapshot_dir, filename)
+        from huggingface_hub import snapshot_download
 
-            return snapshot_dir
+        snapshot_dir = await asyncio.to_thread(
+            snapshot_download,
+            repo_id=repo_id,
+            revision=revision,
+            cache_dir=cache_dir,
+            allow_patterns=allow_patterns,
+            local_files_only=local_files_only,
+            token=token,
+        )
+
+        # Join subfolder/filename onto the snapshot root symmetrically — if
+        # the caller pointed at either, treat it as the directory/file of
+        # interest and return that exact path so the caller can `from_pretrained`
+        # (or `open`) it directly.
+        path = snapshot_dir
+        if subfolder:
+            path = os.path.join(path, subfolder)
+        if filename:
+            path = os.path.join(path, filename)
+        return path
 
 class LocalModelDownloader:
     async def download(
@@ -172,6 +186,7 @@ class ModelProvisioner:
                 return await HuggingfaceModelDownloader().download(
                     repo_id=model.repository,
                     filename=model.filename,
+                    subfolder=model.subfolder,
                     revision=model.revision,
                     cache_dir=os.path.expanduser(model.cache_dir) if model.cache_dir else None,
                     allow_patterns=model.allow_patterns,

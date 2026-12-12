@@ -15,7 +15,7 @@ from mindor.core.utils.time import parse_timecode
 from mindor.core.logger import logging
 from ......base import ComponentActionContext
 from ....base import ModelTaskDriver
-from ....utils.huggingface import is_checkpoint_prequantized
+from ....utils.huggingface import get_quantization_methods
 from ..common import SpeechToTextTaskAction
 import os, asyncio, json
 
@@ -328,7 +328,7 @@ class VibeVoiceSpeechToTextTaskDriver(ModelTaskDriver):
 
         def _load() -> Tuple[Any, Any, Optional[Dict[str, float]]]:
             processor = VibeVoiceASRProcessor.from_pretrained(model_path)
-            is_prequantized = is_checkpoint_prequantized(model_path)
+            is_prequantized = bool(get_quantization_methods(model_path))
             streaming_info = self._load_streaming_info(model_path)
 
             params: Dict[str, Any] = {

@@ -18,7 +18,7 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import AppliedPeftAdapterConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from ..common import ModelTaskDriver
-from ...utils.huggingface import is_checkpoint_prequantized
+from ...utils.huggingface import get_quantization_methods
 import asyncio, os
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
 
         model_class = self._get_model_class()
         quantization_config = self._resolve_model_quantization_config(self.config, device, dtype)
-        is_prequantized = is_checkpoint_prequantized(model_path)
+        is_prequantized = bool(get_quantization_methods(model_path))
 
         def _load() -> PreTrainedModel:
             params: Dict[str, Any] = {

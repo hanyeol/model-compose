@@ -142,6 +142,8 @@ class LlamaCppChatCompletionTaskDriver(LlamaCppTextGenerationTaskDriver):
         action: ModelActionConfig,
         context: ComponentActionContext
     ) -> Any:
+        reasoning = await context.render_variable(action.reasoning)
+
         return await LlamaCppChatCompletionTaskAction(
             self.owner,
             action,
@@ -149,5 +151,5 @@ class LlamaCppChatCompletionTaskDriver(LlamaCppTextGenerationTaskDriver):
             self.config.tools,
             self.config.chat_template,
             self.config.tool_call_parser,
-            self.config.reasoning_parser,
+            self.config.reasoning_parser if reasoning is not False else None,
         ).run(context)

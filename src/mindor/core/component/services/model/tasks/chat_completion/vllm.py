@@ -100,6 +100,8 @@ class VllmChatCompletionTaskDriver(VllmTextGenerationTaskDriver):
         action: ModelActionConfig,
         context: ComponentActionContext
     ) -> Any:
+        reasoning = await context.render_variable(action.reasoning)
+
         return await VllmChatCompletionTaskAction(
             self.owner,
             action,
@@ -108,6 +110,6 @@ class VllmChatCompletionTaskDriver(VllmTextGenerationTaskDriver):
             self.config.tools,
             self.config.chat_template,
             self.config.tool_call_parser,
-            self.config.reasoning_parser,
+            self.config.reasoning_parser if reasoning is not False else None,
             self.engine_args.stream_interval or 1,
         ).run(context)

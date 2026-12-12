@@ -113,6 +113,8 @@ class HuggingfaceChatCompletionTaskDriver(HuggingfaceTextGenerationTaskDriver):
         action: ModelActionConfig,
         context: ComponentActionContext
     ) -> Any:
+        reasoning = await context.render_variable(action.reasoning)
+
         return await HuggingfaceChatCompletionTaskAction(
             self.owner,
             action,
@@ -122,5 +124,5 @@ class HuggingfaceChatCompletionTaskDriver(HuggingfaceTextGenerationTaskDriver):
             self.config.tools,
             self.config.chat_template,
             self.config.tool_call_parser,
-            self.config.reasoning_parser,
+            self.config.reasoning_parser if reasoning is not False else None,
         ).run(context)

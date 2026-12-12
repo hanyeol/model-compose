@@ -24,6 +24,7 @@ class CommonChatCompletionModelActionConfig(CommonModelActionConfig):
     messages: Union[InputMessage, List[InputMessage], List[List[InputMessage]]] = Field(..., description="Input chat messages the model generates a response for.")
     tools: Optional[Union[List[str], List[ModelTool]]] = Field(default=None, description="Tools the model may call during this action.")
     chat_template_kwargs: Optional[Dict[str, Any]] = Field(default=None, description="Extra variables passed to the chat template (e.g. 'enable_thinking', 'reasoning_effort').")
+    reasoning: Optional[Union[bool, str]] = Field(default=None, description="Whether the component's reasoning_parser runs on this action's output; omit to use the component setting.")
     max_input_length: Optional[Union[int, str]] = Field(default=None, description="Maximum number of tokens accepted per input message.")
     max_output_length: Optional[Union[int, str]] = Field(default=None, description="Maximum number of tokens generated; unset uses the model or backend's configured limit.")
     min_output_length: Union[int, str] = Field(default=1, description="Minimum number of tokens generated before generation may stop.")

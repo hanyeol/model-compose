@@ -266,7 +266,7 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
             "safetensors",
             # open3d 0.18.0 only publishes wheels for cp38-cp311; on 3.12+ pip
             # would fall back to the sdist and fail the venv setup. 0.19.0 is
-            # the first release with cp312 wheels (hanyeol/model-compose#151).
+            # the first release with cp312 wheels.
             "open3d==0.18.0" if sys.version_info < (3, 12) else "open3d==0.19.0",
             "zim_anything",
             "tensorboard",

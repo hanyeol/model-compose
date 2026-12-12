@@ -148,7 +148,13 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
                 path = os.path.join(input_dir, f"view_{index:04d}.png")
                 image.convert("RGBA" if image.mode == "RGBA" else "RGB").save(path, "PNG")
 
-            self.pipeline(
+            # WorldMirrorPipeline swallows preprocessing ValueErrors (mixed
+            # aspect ratios, bad input layouts, ...) — it prints a "[Pipeline]
+            # Skipping ..." line and returns None. Without this guard the
+            # driver would glob an empty output_dir and report success with no
+            # gaussians, surfacing later as an unrelated error in the next job
+            # (hanyeol/model-compose#155).
+            result = self.pipeline(
                 input_dir,
                 strict_output_path=output_dir,
                 target_size=params["target_size"],
@@ -179,6 +185,11 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
                 log_time=False,
             )
 
+            if result is None:
+                raise RuntimeError(
+                    "WorldMirror pipeline rejected the input and produced no output."
+                )
+
             return self._build_reconstruction_result(output_dir, params)
         finally:
             shutil.rmtree(input_dir, ignore_errors=True)
@@ -186,32 +197,45 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
     def _build_reconstruction_result(self, output_dir: str, params: Dict[str, Any]) -> Dict[str, Any]:
         result: Dict[str, Any] = {}
 
+        # Upstream `save_results` skips each singleton artifact when the
+        # corresponding key is absent from the model's predictions dict
+        # (`"splats" in predictions`, `"camera_poses" in predictions`, ...) —
+        # even though the pipeline itself returned successfully. Without these
+        # guards a requested-but-missing output would be dropped silently and
+        # surface later as a `${this.<field>}` lookup failure in the next job
+        # (hanyeol/model-compose#155).
         if params["return_gaussians"]:
             gaussians_path = os.path.join(output_dir, "gaussians.ply")
 
-            if os.path.exists(gaussians_path):
-                result["gaussians"] = Model3DStreamResource(
-                    FileStreamResource(gaussians_path, auto_delete=True),
-                    format="ply",
-                    filename="gaussians.ply",
-                )
+            if not os.path.exists(gaussians_path):
+                raise RuntimeError("WorldMirror pipeline did not emit 'gaussians.ply' despite return_gaussians=True.")
+
+            result["gaussians"] = Model3DStreamResource(
+                FileStreamResource(gaussians_path, auto_delete=True),
+                format="ply",
+                filename="gaussians.ply",
+            )
 
         if params["return_points"]:
             points_path = os.path.join(output_dir, "points.ply")
 
-            if os.path.exists(points_path):
-                result["points"] = Model3DStreamResource(
-                    FileStreamResource(points_path, auto_delete=True),
-                    format="ply",
-                    filename="points.ply",
-                )
+            if not os.path.exists(points_path):
+                raise RuntimeError("WorldMirror pipeline did not emit 'points.ply' despite return_points=True.")
+
+            result["points"] = Model3DStreamResource(
+                FileStreamResource(points_path, auto_delete=True),
+                format="ply",
+                filename="points.ply",
+            )
 
         if params["return_cameras"]:
             cameras_path = os.path.join(output_dir, "camera_params.json")
 
-            if os.path.exists(cameras_path):
-                with open(cameras_path) as f:
-                    result["cameras"] = json.load(f)
+            if not os.path.exists(cameras_path):
+                raise RuntimeError("WorldMirror pipeline did not emit 'camera_params.json' despite return_cameras=True.")
+
+            with open(cameras_path) as f:
+                result["cameras"] = json.load(f)
 
         if params["return_depth"]:
             result["depth"] = self._collect_view_images(output_dir, "depth", "depth")

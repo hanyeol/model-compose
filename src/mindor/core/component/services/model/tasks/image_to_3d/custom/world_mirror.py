@@ -325,18 +325,30 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         # `--no-build-isolation`.
         pip_options: List[str] = [ "--no-build-isolation" ]
 
-        if not is_package_installed("gsplat"):
+        if not is_package_installed("gsplat", revision="df9988efb87b"):
+            # HY-World-2.0 vendored gsplat_maskgaussian/ from nerfstudio-project/gsplat
+            # but dropped the `glm` submodule declaration from `.gitmodules`, so the
+            # vendored `setup.py`'s `-I .../third_party/glm` fails at CUDA compile
+            # time. Restore the submodule at the SHA upstream gsplat pins
+            # (hanyeol/model-compose#157).
             await install_package_from_github(
                 "gsplat",
                 "https://github.com/Tencent-Hunyuan/HY-World-2.0.git",
+                revision="df9988efb87b",
                 source_path="hyworld2/worldgen/third_party/gsplat_maskgaussian",
+                submodules=[(
+                    "hyworld2/worldgen/third_party/gsplat_maskgaussian/gsplat/cuda/csrc/third_party/glm",
+                    "https://github.com/g-truc/glm.git",
+                    "2d4c4b4dd31f",
+                )],
                 pip_options=pip_options,
             )
 
-        if not is_package_installed("hyworld2"):
+        if not is_package_installed("hyworld2", revision="df9988efb87b"):
             await install_package_from_github(
                 "hyworld2",
                 "https://github.com/Tencent-Hunyuan/HY-World-2.0.git",
+                revision="df9988efb87b",
                 subdirs=[ "hyworld2" ],
             )
 

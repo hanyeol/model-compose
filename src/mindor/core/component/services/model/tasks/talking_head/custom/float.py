@@ -160,8 +160,8 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
             # package so top-level names don't collide with anything else
             # installed alongside model-compose.
             await install_package_from_github(
-                module_name="float_talker",
-                repo_url="https://github.com/deepbrainai-research/float.git",
+                "float_talker",
+                "https://github.com/deepbrainai-research/float.git",
                 revision="3b5b2dfc3e65",
                 bundle=("float_talker", [ "models", "options", "generate.py" ]),
             )

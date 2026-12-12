@@ -409,8 +409,8 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             # bundle root onto sys.path so upstream's flat
             # `from modeling_bailing_moe_v2 import ...` imports still resolve.
             await install_package_from_github(
-                module_name="ming_image",
-                repo_url="https://github.com/inclusionAI/Ming-Image.git",
+                "ming_image",
+                "https://github.com/inclusionAI/Ming-Image.git",
                 revision="041945f5c36d",
                 bundle=("ming_image", [
                     "bailingmm_utils.py",

@@ -180,8 +180,8 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
             # `virtuoso` package. Internal imports are already relative
             # (`from .inference import ...`), so no path rewriting is needed.
             await install_package_from_github(
-                module_name="virtuoso",
-                repo_url="https://github.com/jdasam/virtuosoNet.git",
+                "virtuoso",
+                "https://github.com/jdasam/virtuosoNet.git",
                 revision="f20e5b0c3326",
                 subdirs=[ "virtuoso" ],
             )

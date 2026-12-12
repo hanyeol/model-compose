@@ -100,6 +100,7 @@ async def install_package_from_github(
     module_name: str,
     repo_url: str,
     revision: Optional[str] = None,
+    submodules: Optional[List[Tuple[str, str, Optional[str]]]] = None,
     source_path: Optional[str] = None,
     subdirs: Optional[List[Union[str, Tuple[str, str]]]] = None,
     bundle: Optional[Tuple[str, List[str]]] = None,
@@ -108,12 +109,22 @@ async def install_package_from_github(
     """Fetch a GitHub repository and install selected pieces of it locally.
 
     Downloads once into ``$TMPDIR/mindor-git-sources/<module_name>/<revision>``
-    (or ``.../<module_name>/HEAD`` when ``revision`` is not pinned), then
-    processes ``source_path``, ``subdirs``, and ``bundle`` against the cached
-    tree. Keying the cache by revision keeps two callers that request different
-    revisions of the same module from clobbering each other — the earlier
-    caller's clone stays intact under its own revision directory, and a later
-    caller with a different revision creates a fresh clone next to it.
+    (or ``.../<module_name>/HEAD`` when ``revision`` is not pinned), optionally
+    patches the cached tree via ``submodules``, then processes ``source_path``,
+    ``subdirs``, and ``bundle`` against it. Keying the cache by revision keeps
+    two callers that request different revisions of the same module from
+    clobbering each other — the earlier caller's clone stays intact under its
+    own revision directory, and a later caller with a different revision
+    creates a fresh clone next to it.
+
+    ``submodules`` patches missing submodules onto vendor forks — upstream
+    repos that vendored a subtree but dropped its ``.gitmodules`` entries
+    (e.g. HY-World-2.0 vendoring gsplat without the glm submodule). Each entry
+    ``(path, repo_url, revision)`` mirrors a ``.gitmodules`` record and is
+    fetched into ``<clone_dir>/<path>`` right after the main clone, so any
+    downstream ``source_path`` / ``subdirs`` / ``bundle`` step sees the tree
+    with the vendored dependency in place. Already-populated targets are
+    skipped.
 
     ``source_path`` names a directory whose ``setup.py`` / ``pyproject.toml``
     should be built by pip (single build root). Use for upstream packages
@@ -145,6 +156,7 @@ async def install_package_from_github(
     that require them will surface as import/build failures further down.
     """
     clone_dir = Path(tempfile.gettempdir()) / "mindor-git-sources" / module_name / (revision or "HEAD")
+    use_git = shutil.which("git") is not None
 
     if not clone_dir.exists():
         clone_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -153,7 +165,7 @@ async def install_package_from_github(
         # submodules or LFS content. Fall back to a tarball otherwise;
         # submodule-bearing repos silently lose their submodules on the tarball
         # path and will surface as import/build failures further down.
-        if shutil.which("git"):
+        if use_git:
             # Two-step clone-then-checkout so `revision` can be a branch, tag,
             # or commit SHA. `git clone --branch` refuses SHAs, and the rest of
             # this repo already pins upstreams by short SHA (see musetalk,
@@ -178,6 +190,39 @@ async def install_package_from_github(
                     raise subprocess.CalledProcessError(returncode, command, stderr=stderr)
         else:
             await download_github_tarball(repo_url, revision, clone_dir)
+
+    if submodules is not None:
+        for path, repo_url, revision in submodules:
+            module_dir = clone_dir / path
+
+            # Treat an existing non-empty target as already populated — matches
+            # how git itself leaves initialized submodules alone.
+            if module_dir.exists() and any(module_dir.iterdir()):
+                continue
+
+            module_dir.parent.mkdir(parents=True, exist_ok=True)
+
+            if use_git:
+                command = [ "git", "clone", "--recursive", repo_url, str(module_dir) ]
+                _, stderr, returncode = await run_command(command)
+
+                if returncode != 0:
+                    raise subprocess.CalledProcessError(returncode, command, stderr=stderr)
+
+                if revision is not None:
+                    command = [ "git", "checkout", revision ]
+                    _, stderr, returncode = await run_command(command, working_dir=str(module_dir))
+
+                    if returncode != 0:
+                        raise subprocess.CalledProcessError(returncode, command, stderr=stderr)
+
+                    command = [ "git", "submodule", "update", "--init", "--recursive" ]
+                    _, stderr, returncode = await run_command(command, working_dir=str(module_dir))
+
+                    if returncode != 0:
+                        raise subprocess.CalledProcessError(returncode, command, stderr=stderr)
+            else:
+                await download_github_tarball(repo_url, revision, module_dir)
 
     if source_path is not None:
         package_dir = clone_dir / source_path

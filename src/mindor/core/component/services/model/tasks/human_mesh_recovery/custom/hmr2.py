@@ -242,8 +242,8 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             # 4D-Humans ships `hmr2` as a git package without a PyPI release;
             # install it directly from the upstream tree.
             await install_package_from_github(
-                module_name="hmr2",
-                repo_url="https://github.com/shubham-goel/4D-Humans.git",
+                "hmr2",
+                "https://github.com/shubham-goel/4D-Humans.git",
                 source_path=".",
                 pip_options=[ "--no-build-isolation" ],
             )
@@ -251,8 +251,8 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
         if not is_package_installed("detectron2"):
             # Detectron2 is HMR2's upstream choice for ViTDet person detection.
             await install_package_from_github(
-                module_name="detectron2",
-                repo_url="https://github.com/facebookresearch/detectron2.git",
+                "detectron2",
+                "https://github.com/facebookresearch/detectron2.git",
                 source_path=".",
                 pip_options=[ "--no-build-isolation" ],
             )

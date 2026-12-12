@@ -133,8 +133,8 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
             # files without `__init__.py` or packaging metadata, so pip-install
             # isn't an option — bundle both into one package next to `mindor`.
             await install_package_from_github(
-                module_name="triposplat_pipeline",
-                repo_url="https://github.com/VAST-AI-Research/TripoSplat.git",
+                "triposplat_pipeline",
+                "https://github.com/VAST-AI-Research/TripoSplat.git",
                 revision="main",
                 bundle=("triposplat_pipeline", [ "triposplat.py", "model.py" ]),
             )

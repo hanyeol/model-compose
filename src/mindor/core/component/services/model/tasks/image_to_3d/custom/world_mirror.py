@@ -20,7 +20,7 @@ from mindor.core.foundation.variable.image import ImageArrayValue
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import ImageTo3DTaskAction
 from PIL import Image as PILImage
-import os, json, shutil, tempfile
+import os, sys, json, shutil, tempfile
 
 if TYPE_CHECKING:
     import torch
@@ -257,12 +257,17 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         return [
             *torch_requirements("torch==2.7.1", "torchvision==0.22.1"),
             *flash_attn_requirements("torch==2.7.1", "flash-attn"),
+            *cupy_requirements("cupy==13.6.0"),
             ("onnxruntime", get_onnxruntime_distributions()),
             "diffusers==0.36.0",
             "transformers==5.2.0",
             "accelerate",
             "peft==0.18.1",
             "safetensors",
+            # open3d 0.18.0 only publishes wheels for cp38-cp311; on 3.12+ pip
+            # would fall back to the sdist and fail the venv setup. 0.19.0 is
+            # the first release with cp312 wheels (hanyeol/model-compose#151).
+            "open3d==0.18.0" if sys.version_info < (3, 12) else "open3d==0.19.0",
             "zim_anything",
             "tensorboard",
             "omegaconf",
@@ -272,7 +277,6 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
             "easydict",
             "scipy==1.14.1",
             "timm==1.0.11",
-            *cupy_requirements("cupy==13.6.0"),
             "imageio[ffmpeg]",
             "decord",
             "imagesize",
@@ -283,7 +287,6 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
             "regex",
             "trimesh",
             "plyfile",
-            "open3d==0.18.0",
             "pycolmap==3.10.0",
             "torchmetrics",
             "loguru==0.7.3",

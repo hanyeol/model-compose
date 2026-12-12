@@ -140,7 +140,7 @@ def _launch_in_venv(message: IpcMessage, channel: IpcStdioChannel) -> None:
 
     os.execve(
         str(venv_python),
-        [str(venv_python), "-m", "mindor.core.component.runtime.machine.worker"],
+        [ str(venv_python), "-m", "mindor.core.component.runtime.machine.worker" ],
         env,
     )
 

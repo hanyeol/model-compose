@@ -152,11 +152,12 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
 
         def _load() -> Tuple[INSwapper, FaceAnalysis]:
             providers = resolve_onnx_providers(device)
+            allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 
-            logging.debug(f"InsightFace providers: {providers}")
+            logging.debug(f"InsightFace providers: {providers}, allowed_modules: {allowed_modules}")
 
             model = get_model(os.path.join(root, name), download=False, download_zip=False)
-            detector = FaceAnalysis(name=self.config.detector_model, root=root, providers=providers)
+            detector = FaceAnalysis(name=self.config.detector_model, root=root, providers=providers, allowed_modules=allowed_modules)
             detector.prepare(ctx_id=ctx_id, det_size=(640, 640))
 
             return model, detector

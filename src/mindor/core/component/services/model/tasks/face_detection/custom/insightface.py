@@ -192,10 +192,11 @@ class InsightfaceFaceDetectionTaskDriver(ModelTaskDriver):
 
         def _load() -> FaceAnalysis:
             providers = resolve_onnx_providers(device)
+            allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 
-            logging.debug(f"InsightFace providers: {providers}")
+            logging.debug(f"InsightFace providers: {providers}, allowed_modules: {allowed_modules}")
 
-            model = FaceAnalysis(name=name, root=root, providers=providers)
+            model = FaceAnalysis(name=name, root=root, providers=providers, allowed_modules=allowed_modules)
             model.prepare(ctx_id=ctx_id)
 
             return model

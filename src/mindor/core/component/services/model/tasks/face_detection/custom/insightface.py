@@ -39,15 +39,17 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        return_gender_age = await context.render_scalar(self.config.return_gender_age, bool)
-        detection_size    = await context.render_variable(self.config.params.detection_size)
+        return_gender_age    = await context.render_scalar(self.config.return_gender_age, bool)
+        normalize_embeddings = await context.render_scalar(self.config.normalize_embeddings, bool)
+        detection_size       = await context.render_variable(self.config.params.detection_size)
 
         if not isinstance(detection_size, (list, tuple)) or len(detection_size) != 2:
             raise ValueError(f"'detection_size' must be a (width, height) pair, got {detection_size!r}")
 
         params.update({
-            "return_gender_age": return_gender_age,
-            "detection_size":    (int(detection_size[0]), int(detection_size[1])),
+            "return_gender_age":    return_gender_age,
+            "normalize_embeddings": normalize_embeddings,
+            "detection_size":       (int(detection_size[0]), int(detection_size[1])),
         })
 
         return params
@@ -102,7 +104,8 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
             }
 
             if params["return_embedding"]:
-                embedding = getattr(detection, "normed_embedding", None)
+                embedding_attr = "normed_embedding" if params["normalize_embeddings"] else "embedding"
+                embedding      = getattr(detection, embedding_attr, None)
 
                 if embedding is not None:
                     face["embedding"] = FaceEmbedding(embedding.tolist())

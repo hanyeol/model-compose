@@ -62,7 +62,13 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
 
         return await self._run_in_executor(_detect)
 
-    def _serialize_detection_result(self, prediction: Results, width: int, height: int, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _serialize_detection_result(
+        self,
+        prediction: Results,
+        width: int,
+        height: int,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
         keypoints_xy          = prediction.keypoints.xy.cpu().numpy()
         keypoints_confidences = prediction.keypoints.conf.cpu().numpy() if prediction.keypoints.conf is not None else None
         boxes_xyxy            = prediction.boxes.xyxy.cpu().numpy()

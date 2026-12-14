@@ -59,7 +59,13 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
 
         return await self._run_in_executor(_detect)
 
-    def _serialize_detection_result(self, prediction: HandLandmarkerResult, width: int, height: int, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _serialize_detection_result(
+        self,
+        prediction: HandLandmarkerResult,
+        width: int,
+        height: int,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
         # MediaPipe internal field names (hand_landmarks/hand_world_landmarks/handedness) stay inside this method.
         # Outward keys are normalized to keypoints / keypoints_3d / handedness.
         landmarks_lists    = prediction.hand_landmarks or []

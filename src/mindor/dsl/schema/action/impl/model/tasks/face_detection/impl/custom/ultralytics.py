@@ -14,3 +14,11 @@ class YoloFaceDetectionModelActionConfig(CommonFaceDetectionModelActionConfig):
         if self.return_landmarks is True:
             raise ValueError("'return_landmarks' is not supported by the YOLO face detector; it emits bounding boxes only.")
         return self
+
+    @model_validator(mode="after")
+    def reject_embedding(self):
+        # YOLO face models emit bounding boxes only; identity embeddings come
+        # from a dedicated face-embedding model (InsightFace/FaceNet/Dlib).
+        if self.return_embedding is True:
+            raise ValueError("'return_embedding' is not supported by the YOLO face detector; identity embeddings require a face-embedding model.")
+        return self

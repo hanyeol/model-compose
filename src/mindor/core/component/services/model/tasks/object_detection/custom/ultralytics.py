@@ -86,7 +86,13 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
 
         return class_ids
 
-    def _serialize_detection_result(self, prediction: Results, width: int, height: int, crop_margin_ratio: float) -> Dict[str, Any]:
+    def _serialize_detection_result(
+        self,
+        prediction: Results,
+        width: int,
+        height: int,
+        crop_margin_ratio: float,
+    ) -> Dict[str, Any]:
         objects: List[Dict[str, Any]] = []
 
         if prediction.boxes is not None and len(prediction.boxes) > 0:

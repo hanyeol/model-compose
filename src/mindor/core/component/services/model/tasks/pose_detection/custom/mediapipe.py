@@ -61,7 +61,13 @@ class BlazePosePoseDetectionTaskAction(PoseDetectionTaskAction):
 
         return await self._run_in_executor(_detect)
 
-    def _serialize_detection_result(self, prediction: PoseLandmarkerResult, width: int, height: int, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _serialize_detection_result(
+        self,
+        prediction: PoseLandmarkerResult,
+        width: int,
+        height: int,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
         # MediaPipe internal field names (pose_landmarks/pose_world_landmarks) stay inside this method.
         # Outward keys are normalized to keypoints / keypoints_3d.
         landmarks_lists    = prediction.pose_landmarks or []

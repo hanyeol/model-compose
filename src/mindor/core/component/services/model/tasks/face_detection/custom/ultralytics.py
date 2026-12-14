@@ -76,7 +76,13 @@ class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
 
         return await self._run_in_executor(_detect)
 
-    def _serialize_detection_result(self, prediction: Any, width: int, height: int, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _serialize_detection_result(
+        self,
+        prediction: Any,
+        width: int,
+        height: int,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
         faces: List[Dict[str, Any]] = []
 
         boxes = prediction.boxes

@@ -5,10 +5,15 @@ from collections.abc import AsyncIterator
 from abc import abstractmethod
 from mindor.dsl.schema.action import FaceDetectionModelActionConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
+from mindor.core.foundation.variable.atomic import AtomicList
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
 from ...base import ComponentActionContext, ModelTaskComponentAction
 from PIL import Image as PILImage
+
+class FaceEmbedding(AtomicList):
+    def __log__(self) -> str:
+        return f"<FaceEmbedding dim={len(self)}>"
 
 class FaceDetectionTaskAction(ModelTaskComponentAction):
     config: FaceDetectionModelActionConfig
@@ -48,6 +53,7 @@ class FaceDetectionTaskAction(ModelTaskComponentAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         max_detection_count = await context.render_scalar(self.config.max_detection_count, int)
         crop_margin_ratio   = await context.render_scalar(self.config.crop_margin_ratio, float)
+        return_embedding    = await context.render_scalar(self.config.return_embedding, bool)
         return_landmarks    = await context.render_scalar(self.config.return_landmarks, bool)
         min_confidence      = await context.render_scalar(self.config.params.min_confidence, float)
 
@@ -63,6 +69,7 @@ class FaceDetectionTaskAction(ModelTaskComponentAction):
         return {
             "max_detection_count": max_detection_count,
             "crop_margin_ratio":   crop_margin_ratio,
+            "return_embedding":    return_embedding,
             "return_landmarks":    return_landmarks,
             "min_confidence":      min_confidence,
         }

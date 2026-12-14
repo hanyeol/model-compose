@@ -8,7 +8,7 @@ from mindor.dsl.schema.action import ModelActionConfig, InsightfaceFaceDetection
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
-from ..common import FaceDetectionTaskAction
+from ..common import FaceDetectionTaskAction, FaceEmbedding
 from ....base import ComponentActionContext, ModelTaskDriver
 from ....utils.onnxruntime import resolve_onnx_providers
 from PIL import Image as PILImage
@@ -22,7 +22,13 @@ if TYPE_CHECKING:
 class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
     config: InsightfaceFaceDetectionModelActionConfig
 
-    def __init__(self, owner: ComponentService, config: InsightfaceFaceDetectionModelActionConfig, model: FaceAnalysis, ctx_id: int):
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: InsightfaceFaceDetectionModelActionConfig,
+        model: FaceAnalysis,
+        ctx_id: int
+    ):
         super().__init__(owner, config)
 
         self.model: FaceAnalysis = model
@@ -80,7 +86,13 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
 
         return await self._run_in_executor(_detect)
 
-    def _serialize_detection_result(self, detections: List[Face], width: int, height: int, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _serialize_detection_result(
+        self,
+        detections: List[Face],
+        width: int,
+        height: int,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
         faces: List[Dict[str, Any]] = []
 
         for detection in detections:
@@ -88,6 +100,12 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
                 "bounding_box": self._serialize_bounding_box(detection.bbox, width, height, params["crop_margin_ratio"]),
                 "score":        float(getattr(detection, "det_score", 0.0)),
             }
+
+            if params["return_embedding"]:
+                embedding = getattr(detection, "normed_embedding", None)
+
+                if embedding is not None:
+                    face["embedding"] = FaceEmbedding(embedding.tolist())
 
             if params["return_landmarks"]:
                 landmarks = self._serialize_landmarks(detection)

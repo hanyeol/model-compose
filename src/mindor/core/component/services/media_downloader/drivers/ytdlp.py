@@ -109,39 +109,54 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> DownloadResult:
-        # Reserve a unique path (no file created yet) and hand it to yt-dlp
-        # via `outtmpl`. `.%(ext)s` lets yt-dlp pick the real extension
-        # after resolving the format / postprocessor. Split the path so
-        # `paths` can pin every intermediate artifact (.part fragments,
-        # pre-merge streams) to the same temp dir; otherwise yt-dlp
-        # writes some of them relative to cwd.
-        output_template = get_temporary_path(extension="%(ext)s")
-        output_dir = os.path.dirname(output_template)
-        output_name = os.path.basename(output_template)
-
-        format_options, is_audio = self._build_format_options(params["format"])
         js_runtimes_option = self._build_js_runtimes_option(params["js_runtimes"])
         cookiefile = create_cookies_file(params["cookies"]) if params["cookies"] else None
 
-        options = self._build_ytdlp_options(
-            output_dir=output_dir,
-            output_name=output_name,
-            format_options=format_options,
-            cookiefile=cookiefile,
-            extractor_args=params["extractor_args"],
-            js_runtimes=js_runtimes_option,
-        )
+        if params["metadata_only"]:
+            options = self._build_ytdlp_options(
+                cookiefile=cookiefile,
+                extractor_args=params["extractor_args"],
+                js_runtimes=js_runtimes_option,
+            )
+        else:
+            # Reserve a unique path (no file created yet) and hand it to yt-dlp
+            # via `outtmpl`. `.%(ext)s` lets yt-dlp pick the real extension
+            # after resolving the format / postprocessor. Split the path so
+            # `paths` can pin every intermediate artifact (.part fragments,
+            # pre-merge streams) to the same temp dir; otherwise yt-dlp
+            # writes some of them relative to cwd.
+            output_template = get_temporary_path(extension="%(ext)s")
+            output_dir = os.path.dirname(output_template)
+            output_name = os.path.basename(output_template)
+            format_options, is_audio = self._build_format_options(params["format"])
 
-        logging.debug("Downloading '%s' via yt-dlp (format=%s)", url, params["format"])
+            options = self._build_ytdlp_options(
+                cookiefile=cookiefile,
+                extractor_args=params["extractor_args"],
+                js_runtimes=js_runtimes_option,
+                output_dir=output_dir,
+                output_name=output_name,
+                format_options=format_options,
+            )
 
         try:
-            path, info = await asyncio.to_thread(self._run_ytdlp, url, options, cancellation_token)
+            if params["metadata_only"]:
+                logging.debug("Extracting metadata for '%s' via yt-dlp", url)
+                _, info = await asyncio.to_thread(self._run_ytdlp, url, False, options, cancellation_token)
+            else:
+                logging.debug("Downloading '%s' via yt-dlp (format=%s)", url, params["format"])
+                path, info = await asyncio.to_thread(self._run_ytdlp, url, True, options, cancellation_token)
         finally:
             if cookiefile is not None:
                 try:
                     os.remove(cookiefile)
                 except FileNotFoundError:
                     pass
+
+        metadata = self._build_metadata(info) if params["return_metadata"] else None
+
+        if params["metadata_only"]:
+            return metadata
 
         format_hint = get_file_extension(path)
         stream = FileStreamResource(path, auto_delete=True)
@@ -152,31 +167,25 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
             media = VideoStreamResource(stream, format=format_hint)
 
         if params["return_metadata"]:
-            return { "media": media, "metadata": self._build_metadata(info) }
+            return { "media": media, "metadata": metadata }
 
         return media
 
     @staticmethod
     def _build_ytdlp_options(
-        output_dir: str,
-        output_name: str,
-        format_options: Dict[str, Any],
         cookiefile: Optional[str],
         extractor_args: Optional[Dict[str, Dict[str, Any]]] = None,
         js_runtimes: Optional[Dict[str, Dict[str, Any]]] = None,
+        output_dir: Optional[str] = None,
+        output_name: Optional[str] = None,
+        format_options: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         options: Dict[str, Any] = {
-            "outtmpl": output_name,
-            # `home` receives the final file; `temp` catches .part fragments
-            # and pre-merge streams so nothing lands in the process cwd.
-            "paths": { "home": output_dir, "temp": output_dir },
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
             "remote_components": [ "ejs:github" ],
         }
-
-        options.update(format_options)
 
         if cookiefile:
             options["cookiefile"] = cookiefile
@@ -186,6 +195,15 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
 
         if js_runtimes:
             options["js_runtimes"] = js_runtimes
+
+        if output_name is not None:
+            # `home` receives the final file; `temp` catches .part fragments
+            # and pre-merge streams so nothing lands in the process cwd.
+            options["outtmpl"] = output_name
+            options["paths"] = { "home": output_dir, "temp": output_dir }
+
+        if format_options:
+            options.update(format_options)
 
         return options
 
@@ -368,23 +386,28 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
     @staticmethod
     def _run_ytdlp(
         url: str,
+        download: bool,
         options: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
-    ) -> Tuple[str, Dict[str, Any]]:
+    ) -> Tuple[Optional[str], Dict[str, Any]]:
         from yt_dlp import YoutubeDL
         from yt_dlp.utils import DownloadError
 
-        def _progress_hook(status: Dict[str, Any]) -> None:
-            if cancellation_token is not None and cancellation_token.is_cancelled():
-                # yt-dlp treats DownloadError raised from a progress hook as a
-                # hard abort — the cleanest way to unblock a running download.
-                raise DownloadError("cancelled")
+        if download:
+            def _progress_hook(status: Dict[str, Any]) -> None:
+                if cancellation_token is not None and cancellation_token.is_cancelled():
+                    # yt-dlp treats DownloadError raised from a progress hook as a
+                    # hard abort — the cleanest way to unblock a running download.
+                    raise DownloadError("cancelled")
 
-        options = dict(options)
-        options.setdefault("progress_hooks", []).append(_progress_hook)
+            options = dict(options)
+            options.setdefault("progress_hooks", []).append(_progress_hook)
 
         with YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=True) or {}
+            info = ydl.extract_info(url, download=download) or {}
+
+        if not download:
+            return None, info
 
         # `requested_downloads` reflects the final path after postprocessing
         # (e.g. audio extraction rewrites the extension). Fall back to

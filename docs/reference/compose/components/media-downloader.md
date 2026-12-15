@@ -30,6 +30,8 @@ Common to all drivers:
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `url` | string \| string[] | **required** | Source URL, or list of URLs, to download from. A list downloads each URL and returns one result per URL. |
+| `return_metadata` | boolean \| string | `false` | Include source metadata (title, duration, thumbnails, ...) alongside the downloaded media in the result. See [Output Format](#output-format). |
+| `metadata_only` | boolean \| string | `false` | Skip the download; combine with `return_metadata: true` to probe without transferring the file. |
 | `batch_size` | integer \| string | `1` | Number of URLs downloaded concurrently per batch when `url` is a list or stream. |
 
 Additional fields for the `ytdlp` driver:
@@ -156,9 +158,47 @@ The output stream type depends on the selected `format`:
 - **Audio preset (`mp3`, `m4a`, ...) or `media: audio`** → `AudioStreamResource` with the resulting container as its format hint.
 - **Video preset (`mp4`, `mkv`), `media: video`, raw expression, or omitted** → `VideoStreamResource` with the resulting container as its format hint.
 
-When `url` is a list, the action returns a list of stream resources in the same order.
+When `url` is a list, the action returns a list of results in the same order.
 
 The stream is backed by a temporary file that is auto-deleted after the caller finishes reading it, so long downloads don't pin memory.
+
+### With `return_metadata`
+
+When `return_metadata: true`, each result is wrapped as a dict carrying both the media stream and a curated subset of the source's info fields:
+
+```yaml
+media:       # AudioStreamResource or VideoStreamResource
+metadata:
+  id:          "..."
+  title:       "..."
+  description: "..."
+  duration:    240.1       # seconds
+  width:       1920        # video only
+  height:      1080        # video only
+  frame_rate:  30.0        # video only
+  uploader:    "..."
+  upload_date: "20250101"  # YYYYMMDD
+  thumbnail:   "https://..."
+  thumbnails:  [ { url: "...", width: 1280, height: 720 }, ... ]
+  webpage_url: "https://..."
+```
+
+Fields the extractor doesn't populate are `null` (or `[]` for `thumbnails`). Access the parts via interpolation in downstream jobs: `${jobs.download.output.media}`, `${jobs.download.output.metadata.title}`.
+
+### With `metadata_only`
+
+When `metadata_only: true`, the driver calls yt-dlp with `download=False` — no file is written, `format` is ignored, and `ffmpeg` is not invoked. Typical turnaround is a few seconds instead of minutes for a full download, making this suitable for editor previews where a pasted link should expand into title and thumbnail immediately.
+
+The two flags are orthogonal:
+
+| `metadata_only` | `return_metadata` | Result |
+|---|---|---|
+| `false` | `false` | stream resource (default) |
+| `false` | `true` | `{"media": stream, "metadata": {...}}` |
+| `true` | `false` | `null` (download skipped, metadata not requested) |
+| `true` | `true` | bare metadata dict |
+
+The `metadata_only: true, return_metadata: false` combination is logically valid but not useful — it probes without returning anything. Pair `metadata_only: true` with `return_metadata: true` to actually read the metadata.
 
 ## Multiple Actions Configuration
 
@@ -289,6 +329,48 @@ components:
       format:
         media: audio
         codec: m4a
+```
+
+### Download with Metadata
+
+Capture the title, duration, and thumbnails alongside the file so a downstream job can persist them without re-fetching the source:
+
+```yaml
+workflows:
+  - id: download-with-metadata
+    jobs:
+      - id: download
+        component: downloader
+        input:
+          url: ${input.url}
+        output:
+          media:    ${output.media as video}
+          title:    ${output.metadata.title}
+          duration: ${output.metadata.duration}
+
+components:
+  - id: downloader
+    type: media-downloader
+    driver: ytdlp
+    action:
+      url: ${input.url}
+      return_metadata: true
+      format: mp4
+```
+
+### Preview Link Without Downloading
+
+Expand a pasted URL into title/duration/thumbnail for an editor preview, skipping the download. Runs in a few seconds even for long videos:
+
+```yaml
+components:
+  - id: link-preview
+    type: media-downloader
+    driver: ytdlp
+    action:
+      url: ${input.url}
+      metadata_only: true
+      return_metadata: true
 ```
 
 ## Best Practices

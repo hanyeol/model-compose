@@ -60,8 +60,15 @@ class FFmpegRtmpPublisher:
         stdin_owner: Optional[MediaSource] = None
         fd_channels: List[SubprocessFeedStream] = []
 
-        video_input, stdin_owner = self._resolve_input_source(video, stdin_owner, fd_channels) if video is not None else (None, stdin_owner)
-        audio_input, stdin_owner = self._resolve_input_source(audio, stdin_owner, fd_channels) if audio is not None else (None, stdin_owner)
+        if video is not None:
+            video_input, stdin_owner = self._resolve_input_source(video, stdin_owner, fd_channels)
+        else:
+            video_input, stdin_owner = (None, stdin_owner)
+
+        if audio is not None:
+            audio_input, stdin_owner = self._resolve_input_source(audio, stdin_owner, fd_channels)
+        else:
+            audio_input, stdin_owner = (None, stdin_owner)
 
         command = self._build_publish_command(video_input, video_attrs, audio_input, audio_format, audio_attrs)
         source = stdin_owner.stream if stdin_owner is not None else None

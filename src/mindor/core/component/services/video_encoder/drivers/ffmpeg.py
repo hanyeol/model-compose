@@ -88,7 +88,11 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         fd_channels: List[SubprocessFeedStream] = []
 
         video_input, stdin_owner = self._resolve_input_source(video, video_path, stdin_owner, fd_channels)
-        audio_input, stdin_owner = self._resolve_input_source(audio, audio_path, stdin_owner, fd_channels) if audio is not None else (None, stdin_owner)
+
+        if audio is not None:
+            audio_input, stdin_owner = self._resolve_input_source(audio, audio_path, stdin_owner, fd_channels)
+        else:
+            audio_input, stdin_owner = (None, stdin_owner)
 
         # Pipe inputs can't be probed, so alpha_decoder stays None (alpha
         # path requires the libvpx override, which is incompatible with HW)

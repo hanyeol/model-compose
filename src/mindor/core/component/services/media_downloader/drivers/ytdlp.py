@@ -135,7 +135,7 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
         logging.debug("Downloading '%s' via yt-dlp (format=%s)", url, params["format"])
 
         try:
-            path = await asyncio.to_thread(self._run_ytdlp, url, options, cancellation_token)
+            path, info = await asyncio.to_thread(self._run_ytdlp, url, options, cancellation_token)
         finally:
             if cookiefile is not None:
                 try:
@@ -147,9 +147,14 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
         stream = FileStreamResource(path, auto_delete=True)
 
         if is_audio:
-            return AudioStreamResource(stream, format=format_hint)
+            media = AudioStreamResource(stream, format=format_hint)
+        else:
+            media = VideoStreamResource(stream, format=format_hint)
 
-        return VideoStreamResource(stream, format=format_hint)
+        if params["return_metadata"]:
+            return { "media": media, "metadata": self._build_metadata(info) }
+
+        return media
 
     @staticmethod
     def _build_ytdlp_options(
@@ -365,7 +370,7 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
         url: str,
         options: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
-    ) -> str:
+    ) -> Tuple[str, Dict[str, Any]]:
         from yt_dlp import YoutubeDL
         from yt_dlp.utils import DownloadError
 
@@ -379,21 +384,38 @@ class YtdlpMediaDownloaderAction(MediaDownloaderAction):
         options.setdefault("progress_hooks", []).append(_progress_hook)
 
         with YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=True)
+            info = ydl.extract_info(url, download=True) or {}
 
         # `requested_downloads` reflects the final path after postprocessing
         # (e.g. audio extraction rewrites the extension). Fall back to
         # prepare_filename in case the field is missing on older yt-dlp versions.
-        downloads = info.get("requested_downloads") if isinstance(info, dict) else None
+        downloads = info.get("requested_downloads")
 
         if downloads:
             path = downloads[0].get("filepath") or downloads[0].get("_filename")
 
             if path:
-                return path
+                return path, info
 
         with YoutubeDL(options) as ydl:
-            return ydl.prepare_filename(info)
+            return ydl.prepare_filename(info), info
+
+    @staticmethod
+    def _build_metadata(info: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "id":          info.get("id"),
+            "title":       info.get("title"),
+            "description": info.get("description"),
+            "duration":    info.get("duration"),
+            "width":       info.get("width"),
+            "height":      info.get("height"),
+            "frame_rate":  info.get("fps"),
+            "uploader":    info.get("uploader"),
+            "upload_date": info.get("upload_date"),
+            "thumbnail":   info.get("thumbnail"),
+            "thumbnails":  info.get("thumbnails") or [],
+            "webpage_url": info.get("webpage_url"),
+        }
 
 @register_media_downloader_driver(MediaDownloaderDriverType.YTDLP)
 class YtdlpMediaDownloaderDriver(MediaDownloaderDriver):

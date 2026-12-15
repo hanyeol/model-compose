@@ -13,7 +13,7 @@ from mindor.core.utils.iterators import BatchSourceIterator
 from ....action.base import ComponentAction
 from ..base import ComponentActionContext
 
-DownloadResult = Union[AudioStreamResource, VideoStreamResource, ImageStreamResource]
+DownloadResult = Union[AudioStreamResource, VideoStreamResource, ImageStreamResource, Dict[str, Any]]
 
 class MediaDownloaderAction(ComponentAction):
     config: MediaDownloaderActionConfig
@@ -62,7 +62,11 @@ class MediaDownloaderAction(ComponentAction):
             return (await context.render_variable(self.config.output)) if not is_direct_output else result
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        return {}
+        return_metadata = await context.render_scalar(self.config.return_metadata, bool)
+
+        return {
+            "return_metadata": return_metadata,
+        }
 
     @abstractmethod
     async def _download_batch(

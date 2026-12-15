@@ -6,7 +6,10 @@ from ..shell import run_command
 from .executable import resolve_ffprobe_executable
 import json
 
-# Requested field name → (section, ffprobe key). section is "format", "stream", or "stream_tags".
+# Requested field name → (section, ffprobe key). section is "format", "stream",
+# "stream_tags", or "stream_resolved" (read from the stream dict by a
+# dedicated resolver that consults multiple sources with fallback, not a
+# single key lookup).
 _VIDEO_FIELDS: Dict[str, Tuple[str, str]] = {
     "format":     ("format", "format_name"),
     "duration":   ("format", "duration"),
@@ -25,6 +28,9 @@ _VIDEO_FIELDS: Dict[str, Tuple[str, str]] = {
     # VP8/VP9 side-data alpha is only surfaced via `stream.tags.alpha_mode=1`;
     # `pix_fmt` stays plain `yuv420p` even for alpha-carrying webm.
     "alpha_mode": ("stream_tags", "alpha_mode"),
+    # `-hwaccel_output_format cuda` skips ffmpeg's autorotate pass, so a
+    # rotated source must stay on the CPU decoder.
+    "rotation":   ("stream_resolved", "rotation"),
 }
 
 _AUDIO_FIELDS: Dict[str, Tuple[str, str]] = {
@@ -56,10 +62,12 @@ def _parse_field_value(field: str, value: Any, hint: Optional[str] = None) -> An
     if field == "frame_rate":
         numerator, denominator = value.split("/")
         denominator = float(denominator)
+
         # ffprobe reports `0/0` on some odd webm/mkv variants; guarding
         # here means callers get None instead of a ZeroDivisionError.
         if denominator == 0:
             return None
+
         return float(numerator) / denominator
 
     if field in ("duration", "start_time"):
@@ -69,6 +77,34 @@ def _parse_field_value(field: str, value: Any, hint: Optional[str] = None) -> An
         return int(value)
 
     return value
+
+def _resolve_field_value(key: str, stream: Dict[str, Any]) -> Any:
+    if key == "rotation":
+        # Modern ffmpeg emits rotation on side_data_list entries of type
+        # `Display Matrix`. Fall back to `tags.rotate` for older mp4s where
+        # that side-data entry is missing.
+        for side_data in stream.get("side_data_list") or []:
+            if side_data.get("side_data_type") != "Display Matrix":
+                continue
+
+            rotation = side_data.get("rotation")
+
+            if rotation is None:
+                continue
+
+            return float(rotation)
+
+        tag = (stream.get("tags") or {}).get("rotate")
+
+        if tag is None:
+            return None
+
+        try:
+            return float(tag)
+        except (TypeError, ValueError):
+            return None
+
+    raise ValueError(f"Unknown resolved stream field: {key}")
 
 async def _probe(
     path: str,
@@ -84,9 +120,9 @@ async def _probe(
 
     command = [ resolve_ffprobe_executable(), "-v", "quiet", "-print_format", "json" ]
 
-    # `stream_tags` fields live inside stream.tags, so they need the same
-    # -show_streams as regular stream fields.
-    if "stream" in sections or "stream_tags" in sections:
+    # `stream_tags` and `stream_resolved` fields both live inside the stream
+    # object, so they ride the same -show_streams as regular stream fields.
+    if "stream" in sections or "stream_tags" in sections or "stream_resolved" in sections:
         command.extend([ "-select_streams", stream_selector, "-show_streams" ])
 
     if "format" in sections:
@@ -108,8 +144,14 @@ async def _probe(
     hint = get_file_extension(path)
 
     values = []
+
     for field in fields:
         section, key = field_map[field]
+
+        if section == "stream_resolved":
+            values.append(_resolve_field_value(key, stream))
+
+            continue
 
         if section == "format":
             source = format

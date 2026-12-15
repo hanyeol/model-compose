@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Tuple, Union, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoFrameExtractorComponentConfig
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoFrameExtractorActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
@@ -12,6 +13,7 @@ from mindor.core.foundation.streaming.image import load_image_from_bytes
 from mindor.core.foundation.media.filename import format_filename
 from mindor.core.utils.ffmpeg.codecs import get_alpha_input_decoder
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.shell import run_subprocess, stream_subprocess
 from mindor.core.logger import logging
@@ -90,7 +92,69 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
             input_path = await save_stream_to_temporary_file(video.stream, video.format)
             spooled = True
 
+        # VP8/VP9 side-data alpha is silently dropped by the native decoder;
+        # force libvpx*/libvpx-vp9 when the source carries it so extracted
+        # frames keep the alpha channel. Only viable with a file input
+        # (probing needs a path).
+        alpha_decoder: Optional[str] = None
+
+        if input_path is not None:
+            codec, alpha_mode = await probe_video(input_path, ("codec", "alpha_mode"))
+            alpha_decoder = get_alpha_input_decoder(codec, alpha_mode)
+
+        # The alpha path pins the decoder to libvpx which the HW backends
+        # don't accept, so it stays on the CPU path.
+        if alpha_decoder is None:
+            hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, input_path)
+        else:
+            hwaccel = None
+
+        command = self._build_command(
+            video, input_path, start_time, end_time, frame_interval, frame_rate,
+            keyframe_only, max_frame_count, alpha_decoder, hwaccel,
+        )
+
+        logging.debug(
+            "Extracting frames with ffmpeg (%s input, streaming=%s, hwaccel=%s)",
+            "path" if input_path else "pipe", streaming, hwaccel.name if hwaccel else "cpu",
+        )
+
+        def _cleanup() -> None:
+            if spooled:
+                try:
+                    os.remove(input_path)
+                except FileNotFoundError:
+                    pass
+
+        if streaming:
+            return self._stream_frames(
+                command, video, input_path, max_frame_count, filename_format, _cleanup, cancellation_token,
+            )
+
+        try:
+            return await self._collect_frames(
+                command, video, input_path, max_frame_count, filename_format, cancellation_token,
+            )
+        finally:
+            _cleanup()
+
+    def _build_command(
+        self,
+        video: MediaSource,
+        input_path: Optional[str],
+        start_time: Optional[float],
+        end_time: Optional[float],
+        frame_interval: int,
+        frame_rate: Optional[float],
+        keyframe_only: bool,
+        max_frame_count: Optional[int],
+        alpha_decoder: Optional[str],
+        hwaccel: Optional[HWAccel],
+    ) -> List[str]:
         command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner", "-nostats", "-loglevel", "info" ]
+
+        if hwaccel is not None:
+            command.extend(hwaccel.input_args())
 
         if video.format and input_path is None:
             command.extend([ "-f", video.format ])
@@ -106,20 +170,19 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         if end_time is not None:
             command.extend([ "-to", str(end_time) ])
 
-        # VP8/VP9 side-data alpha is silently dropped by the native decoder;
-        # force libvpx*/libvpx-vp9 when the source carries it so extracted
-        # frames keep the alpha channel. Only viable with a file input
-        # (probing needs a path).
-        if input_path is not None:
-            codec, alpha_mode = await probe_video(input_path, ("codec", "alpha_mode"))
-            alpha_decoder = get_alpha_input_decoder(codec, alpha_mode)
-
-            if alpha_decoder is not None:
-                command.extend([ "-c:v", alpha_decoder ])
+        if alpha_decoder is not None:
+            command.extend([ "-c:v", alpha_decoder ])
 
         command.extend([ "-i", input_path if input_path is not None else "pipe:0" ])
 
         filters: List[str] = []
+
+        # All subsequent filters (fps, select, showinfo) run on CPU memory, so
+        # the HW-decoded frames must be downloaded first; without this, PNG
+        # encoding on stdout fails on unsupported `cuda` pixel format.
+        if hwaccel is not None:
+            filters.append("hwdownload")
+            filters.append("format=nv12")
 
         if frame_rate is not None:
             # `fps` resamples the source onto a uniform grid — picking the source
@@ -148,37 +211,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
         command.extend([ "-f", "image2pipe", "-vcodec", "png", "pipe:1" ])
 
-        logging.debug(
-            "Extracting frames with ffmpeg (%s input, streaming=%s)", "path" if input_path else "pipe", streaming,
-        )
-
-        def _cleanup() -> None:
-            if spooled:
-                try:
-                    os.remove(input_path)
-                except FileNotFoundError:
-                    pass
-
-        if streaming:
-            return self._stream_frames(
-                command,
-                video,
-                input_path,
-                max_frame_count,
-                filename_format,
-                _cleanup,
-                cancellation_token,
-            )
-
-        return await self._collect_frames(
-            command,
-            video,
-            input_path,
-            max_frame_count,
-            filename_format,
-            _cleanup,
-            cancellation_token,
-        )
+        return command
 
     async def _collect_frames(
         self,
@@ -187,7 +220,6 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         input_path: Optional[str],
         max_frame_count: Optional[int],
         filename_format: Optional[str],
-        cleanup: Callable[[], None],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
         """Run ffmpeg to completion and return all extracted frames as a list."""
@@ -294,8 +326,6 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
                 except (asyncio.CancelledError, Exception):
                     pass
 
-            cleanup()
-
     async def _stream_frames(
         self,
         command: List[str],
@@ -400,6 +430,26 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
                     pass
 
             cleanup()
+
+    @staticmethod
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
     async def _extract_frame_image(self, buffer: bytes) -> Tuple[Optional[PILImage.Image], bytes]:
         """Pull one complete PNG out of `buffer`. Returns (image, remaining_buffer).

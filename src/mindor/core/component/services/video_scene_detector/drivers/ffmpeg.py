@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Tuple, Union, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoSceneDetectorComponentConfig
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoSceneDetectorActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.shell import run_subprocess, stream_subprocess
 from mindor.core.utils.time import format_timecode
@@ -54,7 +56,13 @@ class FFmpegVideoSceneDetectorAction(VideoSceneDetectorAction):
         input_path, spooled = await MediaInputPathResolver().resolve(video)
         resolved_threshold = threshold if threshold is not None else 0.3
 
+        duration, frame_rate = await probe_video(input_path, ("duration", "frame_rate"))
+        hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, input_path)
+
         command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner" ]
+
+        if hwaccel is not None:
+            command.extend(hwaccel.input_args())
 
         if start_time is not None:
             command.extend([ "-ss", str(start_time) ])
@@ -62,12 +70,20 @@ class FFmpegVideoSceneDetectorAction(VideoSceneDetectorAction):
             command.extend([ "-to", str(end_time) ])
 
         command.extend([ "-i", input_path ])
-        command.extend([ "-vf", f"select='gt(scene,{resolved_threshold})',showinfo" ])
+
+        # The `select`+`showinfo` scene filter runs on CPU; HW-decoded frames
+        # must be downloaded before them.
+        scene_filter = f"select='gt(scene,{resolved_threshold})',showinfo"
+
+        if hwaccel is not None:
+            scene_filter = f"hwdownload,format=nv12,{scene_filter}"
+
+        command.extend([ "-vf", scene_filter ])
         command.extend([ "-f", "null", "-" ])
 
         logging.debug(
-            "Detecting scenes with ffmpeg (threshold=%s, streaming=%s)",
-            resolved_threshold, streaming,
+            "Detecting scenes with ffmpeg (threshold=%s, streaming=%s, hwaccel=%s)",
+            resolved_threshold, streaming, hwaccel.name if hwaccel else "cpu",
         )
 
         def _cleanup() -> None:
@@ -76,8 +92,6 @@ class FFmpegVideoSceneDetectorAction(VideoSceneDetectorAction):
                     os.remove(input_path)
                 except FileNotFoundError:
                     pass
-
-        duration, frame_rate = await probe_video(input_path, ("duration", "frame_rate"))
 
         if streaming:
             return self._stream_scenes(command, duration, frame_rate, _cleanup, cancellation_token)
@@ -255,6 +269,26 @@ class FFmpegVideoSceneDetectorAction(VideoSceneDetectorAction):
                     pass
 
             cleanup()
+
+    @staticmethod
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
 @register_video_scene_detector_driver(VideoSceneDetectorDriverType.FFMPEG)
 class FFmpegVideoSceneDetectorDriver(VideoSceneDetectorDriver):

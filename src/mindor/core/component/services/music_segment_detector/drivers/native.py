@@ -37,8 +37,6 @@ _AGG_TARGET_SECONDS_PER_SEGMENT = 10.0
 _MIN_AGG_SEGMENTS = 2
 _MAX_AGG_SEGMENTS = 12
 
-# --- Laplacian (McFee-style spectral clustering) --------------------------
-
 # Number of MFCC coefficients used for the timbre stream. 13 is the standard
 # choice in music information retrieval — enough to distinguish instrumentation
 # (drums, vocals, strings) without overfitting to fine spectral detail.

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Tuple, List, Dict, Callable, Any
 from collections.abc import AsyncIterator, AsyncIterable
 from mindor.dsl.schema.component import VideoEncoderComponentConfig, VideoEncoderDriverType
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoEncoderActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
@@ -16,6 +17,7 @@ from mindor.core.foundation.variable.array import ArrayValue
 from mindor.core.utils.streams.subprocess_feed import SubprocessFeedStream
 from mindor.core.utils.iterators import async_zip
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.ffmpeg.codecs import (
     get_alpha_containers_for_codec,
@@ -60,7 +62,11 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
             streaming = False
 
         video_path, video_spooled = await MediaInputPathResolver().resolve(video, streamable_media=[ "video" ])
-        audio_path, audio_spooled = (await MediaInputPathResolver().resolve(audio, streamable_media=[ "audio", "video" ])) if audio is not None else (None, False)
+
+        if audio is not None:
+            audio_path, audio_spooled = await MediaInputPathResolver().resolve(audio, streamable_media=[ "audio", "video" ])
+        else:
+            audio_path, audio_spooled = (None, False)
 
         # webm/mkv can carry VP8/VP9 side-data alpha; the ffprobe check + the
         # `-c:v libvpx*` decoder override both require a file path. Force-spool
@@ -84,7 +90,25 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         video_input, stdin_owner = self._resolve_input_source(video, video_path, stdin_owner, fd_channels)
         audio_input, stdin_owner = self._resolve_input_source(audio, audio_path, stdin_owner, fd_channels) if audio is not None else (None, stdin_owner)
 
+        # Pipe inputs can't be probed, so alpha_decoder stays None (alpha
+        # path requires the libvpx override, which is incompatible with HW)
+        # and the user takes responsibility for not routing rotated sources
+        # through HW in that case.
+        alpha_decoder: Optional[str] = None
+
+        if video_path is not None:
+            codec, alpha_mode = await probe_video(video_path, ("codec", "alpha_mode"))
+            alpha_decoder = get_alpha_input_decoder(codec, alpha_mode)
+
+        if alpha_decoder is None:
+            hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, video_path)
+        else:
+            hwaccel = None
+
         command = [ resolve_ffmpeg_executable(), "-hide_banner", "-y" ]
+
+        if hwaccel is not None:
+            command.extend(hwaccel.input_args())
 
         if video.attrs.get("resolution"):
             command.extend([ "-s", str(video.attrs["resolution"]) ])
@@ -94,16 +118,16 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
 
         # VP8/VP9 side-data alpha is silently dropped by the native decoder;
         # force libvpx*/libvpx-vp9 when the source carries it so the alpha
-        # channel actually reaches the encoder. Only viable with a file input
-        # (probing needs a path).
-        if video_path is not None:
-            codec, alpha_mode = await probe_video(video_path, ("codec", "alpha_mode"))
-            alpha_decoder = get_alpha_input_decoder(codec, alpha_mode)
-
-            if alpha_decoder is not None:
-                command.extend([ "-c:v", alpha_decoder ])
+        # channel actually reaches the encoder.
+        if alpha_decoder is not None:
+            command.extend([ "-c:v", alpha_decoder ])
 
         command.extend([ "-i", video_input ])
+
+        # The output encoder in this driver runs on CPU, so HW-decoded frames
+        # must be downloaded before it sees them.
+        if hwaccel is not None:
+            command.extend([ "-vf", "hwdownload,format=nv12" ])
 
         if audio_input is not None:
             command.extend([ "-i", audio_input ])
@@ -157,7 +181,10 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
             logging.warning("Format '%s' is not streamable; falling back to file output.", format)
             streaming = False
 
-        audio_path, audio_spooled = (await MediaInputPathResolver().resolve(audio, streamable_media=[ "audio", "video" ])) if audio is not None else (None, False)
+        if audio is not None:
+            audio_path, audio_spooled = await MediaInputPathResolver().resolve(audio, streamable_media=[ "audio", "video" ])
+        else:
+            audio_path, audio_spooled = (None, False)
 
         # `image2pipe` already claims stdin. If audio remains a live stream, it
         # needs an inherited descriptor — POSIX-only. Force-spool on Windows.
@@ -442,12 +469,24 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         return VideoStreamResource(AsyncIterableStreamResource(_stream()), format=format)
 
     @staticmethod
-    async def _peek_next_frame(iterator: AsyncIterator[ImageStreamResource]) -> Optional[ImageStreamResource]:
-        """Pull one frame from an async iterator or return None if it's exhausted."""
-        try:
-            return await iterator.__anext__()
-        except StopAsyncIteration:
-            return None
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
     @staticmethod
     async def _resolve_source_height(
@@ -704,6 +743,14 @@ class FFmpegVideoEncoderAction(VideoEncoderAction):
         h = str(height) if height is not None else "-2"
 
         return f"scale={w}:{h}"
+
+    @staticmethod
+    async def _peek_next_frame(iterator: AsyncIterator[ImageStreamResource]) -> Optional[ImageStreamResource]:
+        """Pull one frame from an async iterator or return None if it's exhausted."""
+        try:
+            return await iterator.__anext__()
+        except StopAsyncIteration:
+            return None
 
 @register_video_encoder_driver(VideoEncoderDriverType.FFMPEG)
 class FFmpegVideoEncoderDriver(VideoEncoderDriver):

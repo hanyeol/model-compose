@@ -4,6 +4,7 @@ from typing import Optional, Union, Dict, List, Tuple, Callable, Any
 from dataclasses import dataclass
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoClipperComponentConfig
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoClipperActionConfig, VideoClipperPrecision
 from mindor.core.foundation.cancellation import CancellationToken
@@ -14,6 +15,7 @@ from mindor.core.foundation.streaming.resources import AsyncIterableStreamResour
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.utils.ffmpeg.codecs import get_alpha_input_decoder, get_video_codecs_for_format
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video, probe_video_keyframes
 from mindor.core.utils.ffmpeg.muxer import get_extension_for_muxer, get_muxer_for_extension
 from mindor.core.utils.video import is_streamable_video_format
@@ -156,6 +158,7 @@ class FFmpegVideoClipperAction(VideoClipperAction):
         video_codec: Optional[str] = None
         audio_codec: Optional[str] = None
         alpha_decoder: Optional[str] = None
+        hwaccel: Optional[HWAccel] = None
 
         if precision == VideoClipperPrecision.FAST:
             (codec, offset, duration) = await probe_video(input_path, ("codec", "start_time", "duration"))
@@ -173,6 +176,12 @@ class FFmpegVideoClipperAction(VideoClipperAction):
             codec, alpha_mode = await probe_video(input_path, ("codec", "alpha_mode"))
             alpha_decoder = get_alpha_input_decoder(codec, alpha_mode)
 
+            # FAST mode is `-c copy` so HW decoding wouldn't help there.
+            # Alpha path pins the decoder to libvpx which the HW backends
+            # don't accept, so it stays on the CPU path.
+            if alpha_decoder is None:
+                hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, input_path)
+
         try:
             async for span in spans:
                 start_time, end_time = span["start_time"], span["end_time"]
@@ -186,9 +195,13 @@ class FFmpegVideoClipperAction(VideoClipperAction):
                     # ~0.48s to ~0.15s here; the gap grows linearly with the
                     # start offset). `-t` uses relative duration so the seek
                     # semantics are unambiguous for input-side placement.
-                    # video_codec/audio_codec/alpha_decoder are hoisted above
-                    # so multi-span accurate cuts don't re-probe the input.
+                    # video_codec/audio_codec/alpha_decoder/hwaccel are
+                    # hoisted above so multi-span accurate cuts don't re-probe
+                    # the input.
                     command = [ resolve_ffmpeg_executable(), "-hide_banner" ]
+
+                    if hwaccel is not None:
+                        command.extend(hwaccel.input_args())
 
                     if alpha_decoder is not None:
                         command.extend([ "-c:v", alpha_decoder ])
@@ -197,8 +210,14 @@ class FFmpegVideoClipperAction(VideoClipperAction):
                         "-ss", f"{start_time:.6f}",
                         "-t", f"{(end_time - start_time):.6f}",
                         "-i", input_path,
-                        "-c:v", video_codec,
                     ])
+
+                    if hwaccel is not None:
+                        # The re-encoder in this driver runs on CPU, so HW
+                        # frames must `hwdownload` before libx264/aac see them.
+                        command.extend([ "-vf", "hwdownload,format=nv12" ])
+
+                    command.extend([ "-c:v", video_codec ])
 
                     if audio_codec is not None:
                         command.extend([ "-c:a", audio_codec ])
@@ -464,6 +483,26 @@ class FFmpegVideoClipperAction(VideoClipperAction):
                 cleanup()
 
         return VideoStreamResource(AsyncIterableStreamResource(_stream()), format=format)
+
+    @staticmethod
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
     async def _snap_to_keyframe(
         self,

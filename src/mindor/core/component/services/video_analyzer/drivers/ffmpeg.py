@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from typing import Optional, List, Dict, Any
 from mindor.dsl.schema.component import VideoAnalyzerComponentConfig, VideoAnalyzerDriverType
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import VideoAnalyzerActionConfig
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
+from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.ffmpeg import values as ffmpeg_values
 from mindor.core.utils.shell import run_subprocess
 from ....action.media import MediaInputPathResolver
@@ -156,13 +159,23 @@ class FFmpegVideoAnalyzerAction(VideoAnalyzerAction):
         cancellation_token: Optional[CancellationToken]
     ) -> str:
         input_path, spooled = await MediaInputPathResolver().resolve(source, streamable_media=[ "video" ])
+        hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, input_path)
 
         command = [ resolve_ffmpeg_executable(), "-hide_banner", "-nostats" ]
+
+        if hwaccel is not None:
+            command.extend(hwaccel.input_args())
 
         if source.format and input_path is None:
             command.extend([ "-f", source.format ])
 
         command.extend([ "-i", input_path if input_path is not None else "pipe:0" ])
+
+        # Analyzer filters (blackdetect, signalstats, scdet, ...) all run on
+        # CPU, so HW-decoded frames must be downloaded before the chain.
+        if hwaccel is not None:
+            video_filter = f"hwdownload,format=nv12,{video_filter}"
+
         command.extend([ "-an", "-vf", video_filter, "-f", "null", "-" ])
 
         try:
@@ -183,6 +196,26 @@ class FFmpegVideoAnalyzerAction(VideoAnalyzerAction):
                     pass
 
         return stderr.decode("utf-8", errors="replace") if stderr else ""
+
+    @staticmethod
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
     @staticmethod
     def _parse_blackdetect(text: str) -> List[Dict[str, float]]:

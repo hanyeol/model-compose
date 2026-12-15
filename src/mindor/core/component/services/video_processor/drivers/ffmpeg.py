@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import List, Optional, Callable, Any
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoProcessorComponentConfig
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import (
     VideoProcessorActionConfig,
@@ -19,6 +20,7 @@ from mindor.core.foundation.streaming.resources import AsyncIterableStreamResour
 from mindor.core.foundation.streaming.file import FileStreamResource
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.ffmpeg.codecs import get_video_codecs_for_format
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.video import is_streamable_video_format
 from mindor.core.utils.files import get_temporary_path
@@ -462,8 +464,12 @@ class FFmpegVideoProcessorAction(VideoProcessorAction):
 
         input_path, spooled = await MediaInputPathResolver().resolve(source, streamable_media=[ "video" ])
         is_streamable_output = is_streamable_video_format(format.lower())
+        hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, input_path)
 
         command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner" ]
+
+        if hwaccel is not None:
+            command.extend(hwaccel.input_args())
 
         if source.format and input_path is None:
             command.extend([ "-f", source.format ])
@@ -481,6 +487,13 @@ class FFmpegVideoProcessorAction(VideoProcessorAction):
 
         if video_encoder and (video_encoder.width is not None or video_encoder.height is not None):
             video_filter = f"{video_filter},{self._build_scale_filter(video_encoder.width, video_encoder.height)}"
+
+        # Processor's filter library (rotate, pad, zoom, eq, curves, ...) all
+        # runs on CPU, so HW-decoded frames must be downloaded before the
+        # chain. Scale-specialized paths that could stay on the GPU
+        # (scale_cuda → hwdownload) are a future optimization.
+        if hwaccel is not None:
+            video_filter = f"hwdownload,format=nv12,{video_filter}"
 
         command.extend([ "-vf", video_filter ])
 
@@ -655,6 +668,26 @@ class FFmpegVideoProcessorAction(VideoProcessorAction):
                 cleanup()
 
         return VideoStreamResource(AsyncIterableStreamResource(_stream()), format=format)
+
+    @staticmethod
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
     @staticmethod
     def _resolve_container_format(encoding: VideoAudioEncodingParams, source: MediaSource) -> str:

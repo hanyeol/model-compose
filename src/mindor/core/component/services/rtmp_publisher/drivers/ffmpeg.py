@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from typing import Optional, Union, List, Dict, Tuple, Any
-from collections.abc import AsyncIterable
 from mindor.dsl.schema.component import RtmpPublisherComponentConfig, RtmpPublisherDriverType
+from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import RtmpPublisherActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
@@ -10,6 +10,8 @@ from mindor.core.foundation.media.encoding import VideoAudioEncodingParams
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.resources import save_stream_to_temporary_file
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
+from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
+from mindor.core.utils.ffmpeg.probe import probe_video
 from mindor.core.utils.audio import is_pcm_format
 from mindor.core.utils.streams.subprocess_feed import SubprocessFeedStream
 from mindor.core.utils.shell import run_subprocess
@@ -39,9 +41,10 @@ class FFmpegRtmpPublisher:
     notice the peer (e.g. YouTube) closing the session — TCP writes keep
     succeeding into a dead socket until keepalive eventually fires.
     """
-    def __init__(self, url: str, encoding: VideoAudioEncodingParams):
+    def __init__(self, url: str, encoding: VideoAudioEncodingParams, hwaccel: Optional[HWAccel] = None):
         self.url: str = url
         self.encoding: VideoAudioEncodingParams = encoding
+        self.hwaccel: Optional[HWAccel] = hwaccel
 
     async def publish(
         self,
@@ -168,6 +171,8 @@ class FFmpegRtmpPublisher:
         command = [ resolve_ffmpeg_executable(), "-hide_banner", "-y" ]
 
         if has_video:
+            if self.hwaccel is not None:
+                command.extend(self.hwaccel.input_args())
             if video_attrs and video_attrs.get("resolution"):
                 command.extend([ "-s", str(video_attrs["resolution"]) ])
             if video_attrs and video_attrs.get("frame_rate"):
@@ -216,8 +221,10 @@ class FFmpegRtmpPublisher:
             elif video and video.bitrate:
                 options["-b:v"] = str(video.bitrate)
 
-            if video and (video.width is not None or video.height is not None):
-                options["-vf"] = self._build_scale_filter(video.width, video.height)
+            video_filter = self._build_video_filter(video)
+
+            if video_filter is not None:
+                options["-vf"] = video_filter
 
             if video and video.frame_rate is not None:
                 options["-r"] = str(video.frame_rate)
@@ -257,14 +264,23 @@ class FFmpegRtmpPublisher:
 
         return _DEFAULT_AUDIO_CODEC
 
-    @staticmethod
-    def _build_scale_filter(width: Optional[int], height: Optional[int]) -> str:
-        # `-2` tells ffmpeg to pick the missing axis so the output stays divisible by 2,
-        # which yuv420p encoders require.
-        w = str(width)  if width  is not None else "-2"
-        h = str(height) if height is not None else "-2"
+    def _build_video_filter(self, video: Optional[Any]) -> Optional[str]:
+        steps: List[str] = []
 
-        return f"scale={w}:{h}"
+        if video and (video.width is not None or video.height is not None):
+            # `-2` tells ffmpeg to pick the missing axis so the output stays
+            # divisible by 2, which yuv420p encoders require.
+            w = str(video.width)  if video.width  is not None else "-2"
+            h = str(video.height) if video.height is not None else "-2"
+            scale_name = self.hwaccel.scale_filter() if self.hwaccel is not None else "scale"
+            steps.append(f"{scale_name}={w}:{h}")
+
+        # The encoder in this driver runs on CPU (libx264/aac), so any HW
+        # decode must `hwdownload` back before encoding.
+        if self.hwaccel is not None:
+            steps.extend([ "hwdownload", "format=nv12" ])
+
+        return ",".join(steps) if steps else None
 
 class FFmpegRtmpPublisherAction(RtmpPublisherAction):
     async def _publish_batch(
@@ -294,8 +310,15 @@ class FFmpegRtmpPublisherAction(RtmpPublisherAction):
         encoding: VideoAudioEncodingParams,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> None:
-        video_path, video_spooled = (await MediaInputPathResolver().resolve(video, streamable_media=[ "video" ])) if video is not None else (None, False)
-        audio_path, audio_spooled = (await MediaInputPathResolver().resolve(audio, streamable_media=[ "audio", "video" ])) if audio is not None else (None, False)
+        if video is not None:
+            video_path, video_spooled = await MediaInputPathResolver().resolve(video, streamable_media=[ "video" ])
+        else:
+            video_path, video_spooled = (None, False)
+
+        if audio is not None:
+            audio_path, audio_spooled = await MediaInputPathResolver().resolve(audio, streamable_media=[ "audio", "video" ])
+        else:
+            audio_path, audio_spooled = (None, False)
 
         # POSIX can hand a second live stream to ffmpeg over an inherited
         # descriptor, so both sides may stay as streams. On Windows only
@@ -306,8 +329,14 @@ class FFmpegRtmpPublisherAction(RtmpPublisherAction):
                 audio_path = await save_stream_to_temporary_file(audio.stream, audio.format)
                 audio_spooled = True
 
+        if video is not None:
+            hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, video_path)
+        else:
+            hwaccel = None
+
         try:
-            publisher = FFmpegRtmpPublisher(url, encoding)
+            publisher = FFmpegRtmpPublisher(url, encoding, hwaccel=hwaccel)
+
             await publisher.publish(
                 video_path if video_path is not None else video,
                 video.attrs if video is not None else None,
@@ -327,6 +356,26 @@ class FFmpegRtmpPublisherAction(RtmpPublisherAction):
                     os.remove(audio_path)
                 except FileNotFoundError:
                     pass
+
+    @staticmethod
+    async def _resolve_hwaccel(
+        acceleration: Optional[MediaAccelerationConfig],
+        input_path: Optional[str],
+    ) -> Optional[HWAccel]:
+        """Resolve the given acceleration config into an HWAccel plan, or
+        None when the action should stay on the CPU path. Pipe inputs
+        (input_path is None) skip the rotation probe, so the user takes
+        responsibility for not routing rotated sources through HW."""
+        if acceleration is not None:
+            rotation: Optional[float] = None
+
+            if input_path is not None:
+                rotation, = await probe_video(input_path, ("rotation",))
+
+            if rotation is None or rotation == 0.0:
+                return await resolve_hwaccel(acceleration.device)
+
+        return None
 
 @register_rtmp_publisher_driver(RtmpPublisherDriverType.FFMPEG)
 class FFmpegRtmpPublisherDriver(RtmpPublisherDriver):

@@ -9,7 +9,6 @@ from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChu
 from mindor.core.foundation.variable.atomic import AtomicList
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
-from mindor.core.logger import logging
 from ...base import ComponentActionContext, ModelTaskComponentAction
 from PIL import Image as PILImage
 

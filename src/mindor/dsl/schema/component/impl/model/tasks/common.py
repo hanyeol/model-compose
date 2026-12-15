@@ -6,7 +6,6 @@ from mindor.dsl.utils.path import is_local_path
 from mindor.dsl.utils.url import is_url
 from mindor.dsl.schema.common.url import UrlFetchConfig
 from ...common import CommonComponentConfig, ComponentType
-import os
 
 class ModelTaskType(str, Enum):
     TEXT_GENERATION             = "text-generation"
@@ -111,9 +110,9 @@ class OnDemandPriority(str, Enum):
     NORMAL = "normal"
     LOW    = "low"
 
-class ModelRuntimeSpec(BaseModel):
-    vram: Optional[int] = Field(default=None, description="Estimated VRAM usage in megabytes.")
-    ram: Optional[int] = Field(default=None, description="Estimated system RAM usage in megabytes.")
+class ModelDemandsSpec(BaseModel):
+    vram: Optional[Union[str, int]] = Field(default=None, description="Estimated VRAM as a size string (e.g., \"14GB\") or bytes integer.")
+    ram: Optional[Union[str, int]] = Field(default=None, description="Estimated system RAM as a size string (e.g., \"2GB\") or bytes integer.")
 
 class CommonModelConfig(BaseModel):
     provider: ModelProvider = Field(..., description="Source the model is loaded from.")
@@ -181,6 +180,9 @@ class ModelQuantizationConfig(BaseModel):
 class OnDemandConfig(BaseModel):
     priority: OnDemandPriority = Field(default=OnDemandPriority.NORMAL, description="Retention priority when memory pressure forces the model to be unloaded.")
     idle_timeout: Union[str, int, float] = Field(default="300s", description="Idle time before the model is auto-unloaded, as a duration string (e.g., \"5m\") or seconds; \"0s\" disables auto-unload.")
+    cooldown_period: Union[str, int, float] = Field(default="30s", description="Window after an unload during which the model is excluded from further eviction.")
+    eviction_grace_period: Union[str, int, float] = Field(default="10s", description="Window after a load during which the model is protected from eviction.")
+    admission_timeout: Union[str, int, float] = Field(default="30s", description="Maximum time to wait in the residency admission queue before failing.")
 
 class ModelSubmoduleConfig(BaseModel):
     model: ModelConfig = Field(..., description="Submodule model identifier — a HuggingFace repo ID or a local path.")
@@ -251,12 +253,12 @@ class CommonModelComponentConfig(CommonComponentConfig):
     model: ModelConfig = Field(..., description="Model identifier — a HuggingFace repo ID or a local path.")
     device_mode: DeviceMode = Field(default=DeviceMode.AUTO, description="Strategy for allocating the model across available devices.")
     device: str = Field(default="auto", description="Compute device the model runs on (e.g., cpu, cuda, cuda:0, mps); \"auto\" selects the best available.")
-    runtime_spec: Optional[ModelRuntimeSpec] = Field(default=None, description="Runtime resource hints used for scheduling.")
     precision: Optional[ModelPrecision] = Field(default=None, description="Numeric precision used for model weights and computation.")
     quantization: Optional[ModelQuantizationConfig] = Field(default=None, description="Quantization applied to model weights.")
     low_cpu_mem_usage: Union[bool, str] = Field(default=False, description="Whether to load the model with reduced CPU RAM usage.")
     peft_adapter: Optional[List[PeftAdapterConfig]] = Field(default=None, description="PEFT adapter(s) loaded on top of the base model; accepts a single entry or a list for stacking.")
     preload: bool = Field(default=True, description="Whether to load the model at controller startup.")
+    demands: Optional[ModelDemandsSpec] = Field(default=None, description="Memory the model demands at load time; used by the residency manager.")
     on_demand: Union[bool, OnDemandConfig] = Field(default=False, description="Whether to load and unload the model on demand; accepts a config object for fine-tuning.")
 
     @model_validator(mode="before")
@@ -334,6 +336,13 @@ class CommonModelComponentConfig(CommonComponentConfig):
         if value is None or cls.is_supported_precision(value):
             return value
         raise ValueError(f"{cls.__name__} does not support precision={value.value!r}")
+
+    @model_validator(mode="after")
+    def validate_demands_required(self):
+        if bool(self.on_demand):
+            if self.demands is None or self.demands.vram is None:
+                raise ValueError("'demands.vram' is required when 'on_demand' is enabled")
+        return self
 
     @classmethod
     def is_supported_precision(cls, precision: ModelPrecision) -> bool:

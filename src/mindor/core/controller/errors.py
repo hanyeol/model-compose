@@ -17,3 +17,6 @@ class JobIdMismatchError(TaskError):
 
 class InterruptNotActiveError(TaskError):
     code = "INTERRUPT_NOT_ACTIVE"
+
+class InsufficientMemoryError(RuntimeError):
+    code: str = "INSUFFICIENT_MEMORY"

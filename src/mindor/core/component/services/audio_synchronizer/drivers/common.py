@@ -47,7 +47,25 @@ class AudioSynchronizerAction(ComponentAction):
             return (await context.render_variable(self.config.output)) if not is_direct_output else result
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        return {}
+        sample_rate          = await context.render_scalar(self.config.sample_rate, int)
+        window_length        = await context.render_scalar(self.config.window_length, "time")
+        step_length          = await context.render_scalar(self.config.step_length, "time")
+        min_segment_duration = await context.render_scalar(self.config.min_segment_duration, "time")
+        max_offset           = await context.render_scalar(self.config.max_offset, "time")
+        offset_tolerance     = await context.render_scalar(self.config.offset_tolerance, "time")
+        min_peak_ratio       = await context.render_scalar(self.config.min_peak_ratio, float)
+        merge_gap            = await context.render_scalar(self.config.merge_gap, "time")
+
+        return {
+            "sample_rate":          sample_rate,
+            "window_length":        window_length,
+            "step_length":          step_length,
+            "min_segment_duration": min_segment_duration,
+            "max_offset":           max_offset,
+            "offset_tolerance":     offset_tolerance,
+            "min_peak_ratio":       min_peak_ratio,
+            "merge_gap":            merge_gap,
+        }
 
     @abstractmethod
     async def _synchronize_batch(

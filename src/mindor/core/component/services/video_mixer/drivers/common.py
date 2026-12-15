@@ -111,19 +111,27 @@ class VideoMixerAction(ComponentAction):
             }
 
         if method == VideoMixerActionMethod.CONCAT:
-            encoding   = await VideoAudioEncodingResolver().resolve(context, self.config.encoding) if self.config.encoding else VideoAudioEncodingParams()
-            crossfade  = await context.render_scalar(self.config.crossfade, "time")
-            transition = await context.render_variable(self.config.transition)
+            encoding      = await VideoAudioEncodingResolver().resolve(context, self.config.encoding) if self.config.encoding else VideoAudioEncodingParams()
+            crossfade     = await context.render_scalar(self.config.crossfade, "time")
+            transition    = await context.render_variable(self.config.transition)
+            skip_encoding = await context.render_scalar(self.config.skip_encoding, bool, False)
 
             try:
                 transition = VideoConcatTransition(transition)
             except ValueError:
                 raise ValueError(f"Invalid transition: {transition}")
 
+            if skip_encoding:
+                if crossfade is not None:
+                    raise ValueError("'skip_encoding' cannot be combined with 'crossfade'; stream copy has no filter stage.")
+                if self.config.encoding is not None:
+                    raise ValueError("'skip_encoding' cannot be combined with 'encoding'; stream copy preserves the input encoding.")
+
             return {
-                "encoding":   encoding,
-                "crossfade":  crossfade,
-                "transition": transition,
+                "encoding":      encoding,
+                "crossfade":     crossfade,
+                "transition":    transition,
+                "skip_encoding": skip_encoding,
             }
 
         raise ValueError(f"Unsupported video mixer action method: {method}")

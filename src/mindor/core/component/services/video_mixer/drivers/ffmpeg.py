@@ -82,12 +82,6 @@ class FFmpegVideoMixerAction(VideoMixerAction):
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> VideoStreamResource:
-        format = self._resolve_container_format(params["encoding"])
-
-        if streaming and not is_streamable_video_format(format):
-            logging.warning("Format '%s' is not streamable; falling back to file output.", format)
-            streaming = False
-
         base_path, base_spooled = await MediaInputPathResolver().resolve(video)
 
         overlay_paths: List[str] = []
@@ -101,6 +95,12 @@ class FFmpegVideoMixerAction(VideoMixerAction):
             overlay_paths.append(path)
             if spooled:
                 spooled_paths.append(path)
+
+        format = self._resolve_container_format(params["encoding"])
+
+        if streaming and not is_streamable_video_format(format):
+            logging.warning("Format '%s' is not streamable; falling back to file output.", format)
+            streaming = False
 
         # The overlay filter's default `eof_action=repeat` keeps holding the base's
         # last frame while any overlay is still producing frames — so unless we
@@ -218,12 +218,6 @@ class FFmpegVideoMixerAction(VideoMixerAction):
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> VideoStreamResource:
-        format = self._resolve_container_format(params["encoding"])
-
-        if streaming and not is_streamable_video_format(format):
-            logging.warning("Format '%s' is not streamable; falling back to file output.", format)
-            streaming = False
-
         input_paths: List[str] = []
         spooled_paths: List[str] = []
 
@@ -234,82 +228,136 @@ class FFmpegVideoMixerAction(VideoMixerAction):
             if spooled:
                 spooled_paths.append(path)
 
-        # Probe each input's audio track so silent clips don't crash the
-        # concat/xfade graph — the video and audio filter chains both assume
-        # every stream specifier resolves. Durations are needed both for
-        # anullsrc padding (unbounded anullsrc turns plain concat into an
-        # infinite stream) and for computing cumulative xfade offsets.
-        # xfade also refuses inputs whose timebase, fps, or pixel format
-        # differ (common across mp4s from different encoders), so when
-        # crossfade is on we probe resolution + fps too and normalize every
-        # input to the max of those before xfade. All video fields are
-        # fetched in one ffprobe call per input to keep this O(N) instead of
-        # O(4N).
-        has_audios = [ await self._has_audio_stream(path) for path in input_paths ]
-        crossfading = params["crossfade"] is not None and params["crossfade"] > 0
-        video_fields = ("duration", "width", "height", "frame_rate") if crossfading else ("duration",)
-        video_probes = [ await probe_video(path, video_fields) for path in input_paths ]
+        if params["skip_encoding"]:
+            # Stream copy preserves the bitstream, so the output container must
+            # accept the source codec. Users enabling skip_encoding assert the
+            # set shares codec params, so the first input speaks for the group —
+            # probe it directly since spooled streams may land without a
+            # meaningful extension and `.mov`/`.mp4`/etc. share a muxer group.
+            (format,) = await probe_video(input_paths[0], [ "format" ])
+            format = format or _DEFAULT_FORMAT
 
-        durations = [ duration for duration, *_ in video_probes ]
-        resolutions: List[Tuple[int, int]] = []
-        frame_rates: List[float] = []
+            if streaming and not is_streamable_video_format(format):
+                logging.warning("Format '%s' is not streamable; falling back to file output.", format)
+                streaming = False
 
-        if crossfading:
-            for _, width, height, frame_rate in video_probes:
-                resolutions.append((width, height))
-                # Fall back to 30 fps when the source doesn't report one
-                # (rare; happens with a few odd webm/mkv variants). Any
-                # non-None value keeps max() well-defined and lets xfade
-                # normalization proceed.
-                frame_rates.append(frame_rate if frame_rate is not None else 30.0)
+            # Mismatched inputs are rejected by the muxer at runtime — that's
+            # the user's contract for enabling skip_encoding.
+            concat_list_path = get_temporary_path("txt")
 
-        command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner", "-y" ]
+            with open(concat_list_path, "w", encoding="utf-8") as f:
+                for path in input_paths:
+                    # concat demuxer requires shell-safe paths; single-quote and escape any embedded quotes.
+                    escaped = path.replace("'", "'\\''")
+                    f.write(f"file '{escaped}'\n")
 
-        for path in input_paths:
-            command.extend(await self._alpha_input_options(path))
-            command.extend([ "-i", path ])
+            command = [
+                resolve_ffmpeg_executable(), "-hide_banner", "-y",
+                "-f", "concat", "-safe", "0",
+                "-i", concat_list_path,
+                "-c", "copy",
+            ]
 
-        filter_complex, video_label, audio_label = self._build_concat_filter(
-            has_audios,
-            durations,
-            resolutions,
-            frame_rates,
-            params["crossfade"],
-            params["transition"],
-        )
-
-        if params["encoding"].video is not None and (params["encoding"].video.width is not None or params["encoding"].video.height is not None):
-            # Chain the output scale inside the filter_complex rather than passing
-            # `-s` globally: ffmpeg's behavior with both `-filter_complex` and `-s`
-            # is undefined, and this preserves the labeled-stream mapping.
-            scale_filter = self._build_scale_filter(params["encoding"].video.width, params["encoding"].video.height)
-            filter_complex = f"{filter_complex};{video_label}{scale_filter}[vscaled]"
-            video_label = "[vscaled]"
-
-        command.extend([ "-filter_complex", filter_complex ])
-        command.extend([ "-map", video_label ])
-
-        if audio_label is not None:
-            command.extend([ "-map", audio_label ])
-
-        encoding_options = self._resolve_encoding_options(params["encoding"], has_audio=audio_label is not None)
-
-        for option, value in encoding_options.items():
-            command.extend([ option, value ])
-
-        def _cleanup() -> None:
-            for path in spooled_paths:
+            def _cleanup() -> None:
+                for path in spooled_paths:
+                    try:
+                        os.remove(path)
+                    except FileNotFoundError:
+                        pass
                 try:
-                    os.remove(path)
+                    os.remove(concat_list_path)
                 except FileNotFoundError:
                     pass
 
-        logging.debug("Mixing %d videos with concat filter to '%s'", len(videos), format)
+            logging.debug("Concatenating %d videos via stream copy to '%s'", len(input_paths), format)
 
-        if streaming:
-            return await self._encode_to_stream(command, format, _cleanup, cancellation_token)
+            if streaming:
+                return await self._encode_to_stream(command, format, _cleanup, cancellation_token)
 
-        return await self._encode_to_file(command, format, _cleanup, cancellation_token)
+            return await self._encode_to_file(command, format, _cleanup, cancellation_token)
+        else:
+            format = self._resolve_container_format(params["encoding"])
+
+            if streaming and not is_streamable_video_format(format):
+                logging.warning("Format '%s' is not streamable; falling back to file output.", format)
+                streaming = False
+
+            # Probe each input's audio track so silent clips don't crash the
+            # concat/xfade graph — the video and audio filter chains both assume
+            # every stream specifier resolves. Durations are needed both for
+            # anullsrc padding (unbounded anullsrc turns plain concat into an
+            # infinite stream) and for computing cumulative xfade offsets.
+            # xfade also refuses inputs whose timebase, fps, or pixel format
+            # differ (common across mp4s from different encoders), so when
+            # crossfade is on we probe resolution + fps too and normalize every
+            # input to the max of those before xfade. All video fields are
+            # fetched in one ffprobe call per input to keep this O(N) instead of
+            # O(4N).
+            has_audios = [ await self._has_audio_stream(path) for path in input_paths ]
+            crossfading = params["crossfade"] is not None and params["crossfade"] > 0
+            video_fields = ("duration", "width", "height", "frame_rate") if crossfading else ("duration",)
+            video_probes = [ await probe_video(path, video_fields) for path in input_paths ]
+
+            durations = [ duration for duration, *_ in video_probes ]
+            resolutions: List[Tuple[int, int]] = []
+            frame_rates: List[float] = []
+
+            if crossfading:
+                for _, width, height, frame_rate in video_probes:
+                    resolutions.append((width, height))
+                    # Fall back to 30 fps when the source doesn't report one
+                    # (rare; happens with a few odd webm/mkv variants). Any
+                    # non-None value keeps max() well-defined and lets xfade
+                    # normalization proceed.
+                    frame_rates.append(frame_rate if frame_rate is not None else 30.0)
+
+            command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner", "-y" ]
+
+            for path in input_paths:
+                command.extend(await self._alpha_input_options(path))
+                command.extend([ "-i", path ])
+
+            filter_complex, video_label, audio_label = self._build_concat_filter(
+                has_audios,
+                durations,
+                resolutions,
+                frame_rates,
+                params["crossfade"],
+                params["transition"],
+            )
+
+            if params["encoding"].video is not None and (params["encoding"].video.width is not None or params["encoding"].video.height is not None):
+                # Chain the output scale inside the filter_complex rather than passing
+                # `-s` globally: ffmpeg's behavior with both `-filter_complex` and `-s`
+                # is undefined, and this preserves the labeled-stream mapping.
+                scale_filter = self._build_scale_filter(params["encoding"].video.width, params["encoding"].video.height)
+                filter_complex = f"{filter_complex};{video_label}{scale_filter}[vscaled]"
+                video_label = "[vscaled]"
+
+            command.extend([ "-filter_complex", filter_complex ])
+            command.extend([ "-map", video_label ])
+
+            if audio_label is not None:
+                command.extend([ "-map", audio_label ])
+
+            encoding_options = self._resolve_encoding_options(params["encoding"], has_audio=audio_label is not None)
+
+            for option, value in encoding_options.items():
+                command.extend([ option, value ])
+
+            def _cleanup() -> None:
+                for path in spooled_paths:
+                    try:
+                        os.remove(path)
+                    except FileNotFoundError:
+                        pass
+
+            logging.debug("Mixing %d videos with concat filter to '%s'", len(videos), format)
+
+            if streaming:
+                return await self._encode_to_stream(command, format, _cleanup, cancellation_token)
+
+            return await self._encode_to_file(command, format, _cleanup, cancellation_token)
 
     async def _encode_to_file(
         self,

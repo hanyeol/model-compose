@@ -79,9 +79,15 @@ class VideoMixerConcatActionConfig(CommonVideoMixerActionConfig):
     videos: Union[List[str], str] = Field(..., description="Videos to concatenate, in the order they appear in the output.")
     crossfade: Optional[Union[str, float]] = Field(default=None, description="Crossfade duration between adjacent videos, as a duration string (e.g., \"500ms\") or seconds.")
     transition: Union[VideoConcatTransition, str] = Field(default=VideoConcatTransition.FADE, description="Transition style applied when `crossfade` is set.")
+    skip_encoding: Union[bool, str] = Field(default=False, description="Whether to join inputs via the concat demuxer with stream copy, skipping re-encoding; inputs must share codec parameters.")
 
     @model_validator(mode="after")
     def validate_videos(self) -> VideoMixerConcatActionConfig:
         if isinstance(self.videos, list) and len(self.videos) < 2:
             raise ValueError("'videos' must contain at least two entries for concat.")
+        if self.skip_encoding is True:
+            if self.crossfade is not None:
+                raise ValueError("'skip_encoding' cannot be combined with 'crossfade'; stream copy has no filter stage.")
+            if self.encoding is not None:
+                raise ValueError("'skip_encoding' cannot be combined with 'encoding'; stream copy preserves the input encoding.")
         return self

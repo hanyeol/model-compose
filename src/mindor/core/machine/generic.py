@@ -99,7 +99,10 @@ class GenericMachine(CommonMachine):
         if not self.started:
             raise RuntimeError("GenericMachine.start must run before open_channel")
 
-        env = {
+        # MINDOR_* / PYTHONPATH land first; the user's machine-level
+        # ``env`` can shadow them — advanced users can relocate the
+        # source/venv root or extend PYTHONPATH at their own risk.
+        env: Dict[str, str] = {
             "MINDOR_SRC_DIR": self.mindor_src_dir,
             "MINDOR_VENV_DIR": self.venv_dir,
             "MINDOR_SRC_VERSION": mindor_package.get_version(),
@@ -107,6 +110,9 @@ class GenericMachine(CommonMachine):
             # the remote system python without touching its site-packages.
             "PYTHONPATH": f"{self.mindor_src_dir}:{self.site_packages_dir}",
         }
+
+        if self.config.env:
+            env.update(self.config.env)
 
         command = self._shell.launch_module_command(
             self._python_executable,

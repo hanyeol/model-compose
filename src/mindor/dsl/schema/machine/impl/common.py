@@ -8,4 +8,4 @@ class CommonMachineConfig(BaseModel):
 
     # IPC endpoint
     worker_port: int = Field(default=8000, description="Port on the machine where the worker IPC endpoint binds.")
-    environment: Optional[Dict[str, str]] = Field(default=None, description="Additional environment variables set in the machine's worker process/container.")
+    env: Optional[Dict[str, str]] = Field(default=None, description="Additional environment variables set in the machine's worker process/container.")

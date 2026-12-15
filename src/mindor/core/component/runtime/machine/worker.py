@@ -41,6 +41,14 @@ def main() -> None:
     channel = IpcStdioChannel(create_stdio_pipe_stream())
     message = _read_start_message(channel)
 
+    # Apply before branching: venv provisioning below reads PATH via
+    # ``shutil.which("uv")`` and honors ``UV_*`` during install, so
+    # ``runtime.env`` has to land in os.environ before ``_launch_in_venv``.
+    # The subsequent ``os.environ.copy()`` in ``_launch_in_venv`` then
+    # carries these keys (``LD_LIBRARY_PATH``, ``CUDA_VISIBLE_DEVICES``,
+    # etc.) through to the exec'd venv python.
+    _apply_runtime_env(message)
+
     if _should_launch_in_venv(message):
         _launch_in_venv(message, channel)
         return  # unreachable — os.execv replaced the process image
@@ -96,6 +104,20 @@ def _should_launch_in_venv(message: IpcMessage) -> bool:
         return False
 
     return payload.component_config.runtime.type == RuntimeType.VIRTUALENV
+
+def _apply_runtime_env(message: IpcMessage) -> None:
+    """Merge the component's ``runtime.env`` into os.environ. Skips silently
+    when the START payload can't be validated or the runtime type has no
+    ``env`` field (``native`` / ``docker`` / ``container``)."""
+    try:
+        payload = IpcStartPayload.model_validate(message.payload or {})
+    except Exception:
+        return
+
+    runtime_env = getattr(payload.component_config.runtime, "env", None)
+
+    if runtime_env:
+        os.environ.update(runtime_env)
 
 def _launch_in_venv(message: IpcMessage, channel: IpcStdioChannel) -> None:
     """Provision the component's venv, stash the START frame for the

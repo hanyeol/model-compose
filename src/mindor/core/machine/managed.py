@@ -240,9 +240,12 @@ class ManagedMachine(CommonMachine):
     def _build_environment(self) -> Dict[str, str]:
         """Dispatcher + per-component venv environment. Shared keys land
         first; ``_build_environment_extensions`` adds subclass-specific
-        tunings (network-volume knobs, etc.); the user's ``environment:``
-        override wins over both; MINDOR_* keys are set last so they can't
-        be overridden by user config."""
+        tunings (network-volume knobs, etc.); MINDOR_* keys follow; the
+        user's ``env:`` override wins over everything — advanced users
+        can shadow MINDOR_* at their own risk (e.g. relocating
+        ``MINDOR_SRC_DIR`` for a non-standard layout; overriding
+        ``MINDOR_WORKER_AUTH_TOKEN`` / ``MINDOR_WORKER_PORT`` breaks the
+        host handshake)."""
         workspace_dir = self._workspace_dir()
         env: Dict[str, str] = {
             # HF + mindor caches under workspace root — persistent when
@@ -267,9 +270,6 @@ class ManagedMachine(CommonMachine):
 
         env.update(self._build_environment_extensions())
 
-        if self.config.environment:
-            env.update(self.config.environment)
-
         env.update({
             "MINDOR_WORKER_AUTH_TOKEN": self._auth_token,
             "MINDOR_WORKER_PORT": str(self.config.worker_port),
@@ -291,6 +291,9 @@ class ManagedMachine(CommonMachine):
             # so the host can skip extract + reinstall on warm restarts.
             "MINDOR_SRC_VERSION": mindor_package.get_version(),
         })
+
+        if self.config.env:
+            env.update(self.config.env)
 
         return env
 

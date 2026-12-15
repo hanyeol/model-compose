@@ -1,15 +1,30 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
 from typing import Any, Optional
+from enum import Enum
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType
 from mindor.dsl.schema.action import ActionConfig, ModelActionConfig
-from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig
+from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, ModelDemandsSpec
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.logger import logging
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import ModelTaskDriver, ModelTaskDriverRegistry
-import asyncio
-import importlib
+import asyncio, importlib
+
+if TYPE_CHECKING:
+    from .residency import ModelResidencyManager
+
+class ModelComponentState(str, Enum):
+    UNLOADED  = "unloaded"
+    LOADING   = "loading"
+    READY     = "ready"
+    IN_USE    = "in_use"
+    IDLE      = "idle"
+    UNLOADING = "unloading"
+    ERROR     = "error"
 
 class ModelAction(ComponentAction):
     config: ModelActionConfig
@@ -47,8 +62,37 @@ class ModelComponent(ComponentService):
             self._on_demand: Optional[OnDemandConfig] = None
             self._idle_timeout: float = 0.0
 
+        self._model_state: ModelComponentState = ModelComponentState.UNLOADED
+        self._model_in_use_count: int = 0
+        self._last_used_time: Optional[float] = None
+
+        self._state_lock: asyncio.Lock = asyncio.Lock()
+        self._lifecycle_lock: asyncio.Lock = asyncio.Lock()
+
+        self._residency_manager: Optional[ModelResidencyManager] = None
+
         self._idle_timer_task: Optional[asyncio.Task] = None
         self._stopping: bool = False
+
+    @property
+    def model_state(self) -> ModelComponentState:
+        return self._model_state
+
+    @property
+    def demands(self) -> Optional[ModelDemandsSpec]:
+        return self.config.demands
+
+    @property
+    def on_demand_config(self) -> Optional[OnDemandConfig]:
+        return self._on_demand
+
+    @property
+    def model_in_use_count(self) -> int:
+        return self._model_in_use_count
+
+    @property
+    def last_used_time(self) -> Optional[float]:
+        return self._last_used_time
 
     def _create_driver(self, type: ModelTaskType, driver: ModelDriverType) -> ModelTaskDriver:
         try:

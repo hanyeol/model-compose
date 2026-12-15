@@ -270,8 +270,8 @@ class NativeAudioSynchronizerAction(AudioSynchronizerAction):
     ) -> Dict[str, Any]:
         import numpy as np
 
-        centers     = [ center     for center, _, _, _ in run ]
-        delays      = [ delay      for _, delay, _, _ in run ]
+        centers     = [ center     for center, _, _, _     in run ]
+        delays      = [ delay      for _, delay, _, _      in run ]
         confidences = [ confidence for _, _, confidence, _ in run ]
 
         return {

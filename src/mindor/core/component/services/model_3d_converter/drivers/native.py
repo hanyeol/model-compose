@@ -86,8 +86,7 @@ class NativeModel3DConverterAction(Model3DConverterAction):
             format=format.value
         )
 
-    @staticmethod
-    def _export_mesh(input_path: str, input_format: str, output_path: str, output_format: str) -> None:
+    def _export_mesh(self, input_path: str, input_format: str, output_path: str, output_format: str) -> None:
         import trimesh
 
         # cascadio only registers its `step`/`stp` loaders in trimesh when it is
@@ -95,11 +94,15 @@ class NativeModel3DConverterAction(Model3DConverterAction):
         if input_format in ("step", "stp"):
             import cascadio  # noqa: F401  # pyright: ignore[reportMissingImports]
 
-        scene_or_mesh = trimesh.load(
-            input_path,
-            file_type=input_format,
-            force="mesh" if output_format in ("stl", "ply") else None,
-        )
+        if input_format == "ifc":
+            scene_or_mesh = self._tessellate_ifc(input_path)
+        else:
+            scene_or_mesh = trimesh.load(
+                input_path,
+                file_type=input_format,
+                force="mesh" if output_format in ("stl", "ply") else None,
+            )
+
         export_params: Dict[str, Any] = { "file_type": output_format }
 
         if output_format == Model3DFormat.GLTF:
@@ -112,6 +115,48 @@ class NativeModel3DConverterAction(Model3DConverterAction):
                 f"trimesh cannot export to format '{output_format}'. "
                 f"Supported formats depend on the input mesh type; original error: {error}"
             ) from error
+
+    @staticmethod
+    def _tessellate_ifc(input_path: str) -> Any:
+        """Tessellate an IFC file into a single flat `trimesh.Trimesh`.
+
+        BIM semantics (element classification, property sets, spatial hierarchy)
+        are discarded; only the aggregated world-space triangulated geometry
+        survives.
+        """
+        import ifcopenshell
+        import ifcopenshell.geom
+        import numpy as np
+        import trimesh
+
+        settings = ifcopenshell.geom.settings()
+        settings.set("use-world-coords", True)
+
+        iterator = ifcopenshell.geom.iterator(settings, ifcopenshell.open(input_path))
+        vertex_batches: List[Any] = []
+        face_batches: List[Any] = []
+        vertex_offset = 0
+
+        if iterator.initialize():
+            while True:
+                shape = iterator.get()
+                vertices = np.asarray(shape.geometry.verts, dtype=np.float64).reshape(-1, 3)
+                faces = np.asarray(shape.geometry.faces, dtype=np.int64).reshape(-1, 3) + vertex_offset
+                vertex_batches.append(vertices)
+                face_batches.append(faces)
+                vertex_offset += len(vertices)
+
+                if not iterator.next():
+                    break
+
+        if not vertex_batches:
+            raise RuntimeError(f"IFC file contains no tessellatable geometry: {input_path}")
+
+        return trimesh.Trimesh(
+            vertices=np.vstack(vertex_batches),
+            faces=np.vstack(face_batches),
+            process=False,
+        )
 
     def _export_point_cloud(self, input_path: str, input_format: str, output_path: str, output_format: str) -> None:
         """Convert between LAS/LAZ/E57 point cloud formats via an intermediate dict.
@@ -272,7 +317,7 @@ class NativeModel3DConverterDriver(Model3DConverterDriver):
         super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        return [ "trimesh", "cascadio", "laspy[lazrs]", "pye57", "numpy" ]
+        return [ "trimesh", "cascadio", "laspy[lazrs]", "pye57", "ifcopenshell", "numpy" ]
 
     async def _run(self, action: Model3DConverterActionConfig, context: ComponentActionContext) -> Any:
         return await NativeModel3DConverterAction(

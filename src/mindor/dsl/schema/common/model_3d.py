@@ -10,15 +10,19 @@ class Model3DFormat(str, Enum):
     LAS  = "las"
     LAZ  = "laz"
     E57  = "e57"
+    IFC  = "ifc"
 
 # PLY is intentionally omitted from both sets: it round-trips as either a mesh
 # or a point cloud depending on the source's element declarations.
+# IFC is classified as mesh because it tessellates into one before any downstream
+# consumer sees it; BIM semantics do not survive the conversion.
 _MESH_MODEL_3D_FORMATS = frozenset({
     Model3DFormat.GLB,
     Model3DFormat.GLTF,
     Model3DFormat.OBJ,
     Model3DFormat.FBX,
     Model3DFormat.STL,
+    Model3DFormat.IFC,
 })
 
 _POINT_CLOUD_MODEL_3D_FORMATS = frozenset({

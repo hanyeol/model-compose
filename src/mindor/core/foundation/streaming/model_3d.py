@@ -23,6 +23,7 @@ _MODEL_3D_CONTENT_TYPE_MAP: Dict[str, str] = {
     "las":   "application/octet-stream",
     "laz":   "application/octet-stream",
     "e57":   "application/octet-stream",
+    "ifc":   "application/octet-stream",
 }
 
 class Model3DStreamResource(StreamResource):

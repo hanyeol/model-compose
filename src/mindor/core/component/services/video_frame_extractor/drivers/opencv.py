@@ -4,7 +4,7 @@ from typing import Optional, Dict, List, Union, Callable, Any, Tuple
 from collections.abc import AsyncIterator, Iterator
 from mindor.dsl.schema.component import VideoFrameExtractorComponentConfig
 from mindor.core.component.base import ComponentService
-from mindor.dsl.schema.action import VideoFrameExtractorActionConfig
+from mindor.dsl.schema.action import VideoFrameExtractorActionConfig, VideoScaleMode
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.media.filename import format_filename
@@ -41,6 +41,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
                 params["start_time"],
                 params["end_time"],
                 params["max_frame_count"],
+                params["width"],
+                params["height"],
+                params["scale_mode"],
                 params["filename_format"],
                 streaming,
                 cancellation_token,
@@ -55,6 +58,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
         start_time: Optional[float],
         end_time: Optional[float],
         max_frame_count: Optional[int],
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
         filename_format: Optional[str],
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
@@ -87,6 +93,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
                 start_time,
                 end_time,
                 max_frame_count,
+                width,
+                height,
+                scale_mode,
                 filename_format,
                 _cleanup,
                 cancellation_token,
@@ -98,6 +107,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
             start_time,
             end_time,
             max_frame_count,
+            width,
+            height,
+            scale_mode,
             filename_format,
             _cleanup,
             cancellation_token,
@@ -110,6 +122,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
         start_time: Optional[float],
         end_time: Optional[float],
         max_frame_count: Optional[int],
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
         filename_format: Optional[str],
         cleanup: Callable[[], None],
         cancellation_token: Optional[CancellationToken] = None,
@@ -122,6 +137,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
                     start_time,
                     end_time,
                     max_frame_count,
+                    width,
+                    height,
+                    scale_mode,
                     filename_format,
                     None,
                 ))
@@ -137,6 +155,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
         start_time: Optional[float],
         end_time: Optional[float],
         max_frame_count: Optional[int],
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
         filename_format: Optional[str],
         cleanup: Callable[[], None],
         cancellation_token: Optional[CancellationToken] = None,
@@ -149,6 +170,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
                 start_time,
                 end_time,
                 max_frame_count,
+                width,
+                height,
+                scale_mode,
                 filename_format,
                 stop_event,
             ),
@@ -171,6 +195,9 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
         start_time: Optional[float],
         end_time: Optional[float],
         max_frame_count: Optional[int],
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
         filename_format: Optional[str],
         stop_event: Optional[threading.Event],
     ) -> Iterator[Dict[str, Any]]:
@@ -204,6 +231,10 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
 
                 if (current_frame - start_frame) % frame_interval == 0:
                     rgb_frame = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
+
+                    if width is not None or height is not None:
+                        rgb_frame = self._resize_frame(rgb_frame, width, height, scale_mode)
+
                     frame_count += 1
                     frame: Dict[str, Any] = {
                         "number": frame_count,
@@ -222,6 +253,56 @@ class OpenCVVideoFrameExtractorAction(VideoFrameExtractorAction):
                 current_frame += 1
         finally:
             capture.release()
+
+    @staticmethod
+    def _resize_frame(
+        frame,
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
+    ):
+        import cv2
+
+        src_h, src_w = frame.shape[:2]
+
+        if scale_mode == VideoScaleMode.STRETCH or width is None or height is None:
+            target_w = width  if width  is not None else max(1, round(src_w * (height / src_h)))
+            target_h = height if height is not None else max(1, round(src_h * (width  / src_w)))
+
+            return cv2.resize(frame, (target_w, target_h), interpolation=cv2.INTER_AREA)
+
+        src_aspect    = src_w / src_h
+        target_aspect = width / height
+
+        if scale_mode == VideoScaleMode.FIT:
+            # Fit inside the box preserving aspect, then center-pad to exact size.
+            if src_aspect > target_aspect:
+                scaled_w, scaled_h = width, max(1, round(width / src_aspect))
+            else:
+                scaled_w, scaled_h = max(1, round(height * src_aspect)), height
+
+            scaled = cv2.resize(frame, (scaled_w, scaled_h), interpolation=cv2.INTER_AREA)
+            pad_top    = (height - scaled_h) // 2
+            pad_bottom = height - scaled_h - pad_top
+            pad_left   = (width  - scaled_w) // 2
+            pad_right  = width  - scaled_w - pad_left
+
+            return cv2.copyMakeBorder(
+                scaled, pad_top, pad_bottom, pad_left, pad_right,
+                cv2.BORDER_CONSTANT, value=(0, 0, 0),
+            )
+
+        # FILL: cover the box preserving aspect, then center-crop.
+        if src_aspect > target_aspect:
+            scaled_w, scaled_h = max(1, round(height * src_aspect)), height
+        else:
+            scaled_w, scaled_h = width, max(1, round(width / src_aspect))
+
+        scaled = cv2.resize(frame, (scaled_w, scaled_h), interpolation=cv2.INTER_AREA)
+        crop_x = (scaled_w - width)  // 2
+        crop_y = (scaled_h - height) // 2
+
+        return scaled[crop_y:crop_y + height, crop_x:crop_x + width]
 
 @register_video_frame_extractor_driver(VideoFrameExtractorDriverType.OPENCV)
 class OpenCVVideoFrameExtractorDriver(VideoFrameExtractorDriver):

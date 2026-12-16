@@ -1,6 +1,7 @@
 from typing import Union, Optional, List
 from pydantic import Field, model_validator
 from ...common import CommonActionConfig
+from ...video_processor.impl.common import VideoScaleMode
 
 class CommonVideoFrameExtractorActionConfig(CommonActionConfig):
     video: Union[str, List[str]] = Field(..., description="Video source or list of sources to extract frames from.")
@@ -9,6 +10,9 @@ class CommonVideoFrameExtractorActionConfig(CommonActionConfig):
     start_time: Optional[str] = Field(default=None, description="Time in the source at which extraction begins (e.g., 00:01:00, 60s).")
     end_time: Optional[str] = Field(default=None, description="Time in the source at which extraction stops (e.g., 00:05:00, 300s).")
     max_frame_count: Optional[Union[int, str]] = Field(default=None, description="Maximum number of frames to extract.")
+    width: Optional[Union[int, str]] = Field(default=None, description="Target output width in pixels.")
+    height: Optional[Union[int, str]] = Field(default=None, description="Target output height in pixels.")
+    scale_mode: Union[VideoScaleMode, str] = Field(default=VideoScaleMode.FIT, description="How each frame is fit into the target dimensions.")
     filename_format: Optional[str] = Field(default=None, description="Per-frame filename pattern (e.g., frame-%04d.png).")
     batch_size: Optional[Union[int, str]] = Field(default=None, description="Number of input videos processed per batch.")
     streaming: Union[bool, str] = Field(default=False, description="Whether frames are emitted incrementally as they are produced.")

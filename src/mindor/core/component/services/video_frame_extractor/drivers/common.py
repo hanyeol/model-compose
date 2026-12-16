@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Optional, Dict, List, Union, Any
 from collections.abc import AsyncIterable, AsyncIterator
 from abc import abstractmethod
-from mindor.dsl.schema.action import VideoFrameExtractorActionConfig
+from mindor.dsl.schema.action import VideoFrameExtractorActionConfig, VideoScaleMode
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator, StreamIterator
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.cancellation import CancellationToken
@@ -70,6 +70,9 @@ class VideoFrameExtractorAction(ComponentAction):
         start_time      = await context.render_scalar(self.config.start_time, "time")
         end_time        = await context.render_scalar(self.config.end_time, "time")
         max_frame_count = await context.render_scalar(self.config.max_frame_count, int)
+        width           = await context.render_scalar(self.config.width, int)
+        height          = await context.render_scalar(self.config.height, int)
+        scale_mode      = VideoScaleMode(await context.render_scalar(self.config.scale_mode, str))
         filename_format = await context.render_variable(self.config.filename_format)
 
         if frame_interval < 1:
@@ -88,12 +91,21 @@ class VideoFrameExtractorAction(ComponentAction):
         if max_frame_count is not None and max_frame_count < 1:
             raise ValueError(f"'max_frame_count' must be >= 1, got {max_frame_count}")
 
+        if width is not None and width < 1:
+            raise ValueError(f"'width' must be >= 1, got {width}")
+
+        if height is not None and height < 1:
+            raise ValueError(f"'height' must be >= 1, got {height}")
+
         return {
             "frame_interval":  frame_interval,
             "frame_rate":      frame_rate,
             "start_time":      start_time,
             "end_time":        end_time,
             "max_frame_count": max_frame_count,
+            "width":           width,
+            "height":          height,
+            "scale_mode":      scale_mode,
             "filename_format": filename_format,
         }
 

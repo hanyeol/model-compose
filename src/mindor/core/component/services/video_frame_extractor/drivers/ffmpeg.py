@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoFrameExtractorComponentConfig
 from mindor.dsl.schema.common.media import MediaAccelerationConfig
 from mindor.core.component.base import ComponentService
-from mindor.dsl.schema.action import VideoFrameExtractorActionConfig
+from mindor.dsl.schema.action import VideoFrameExtractorActionConfig, VideoScaleMode
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.resources import save_stream_to_temporary_file
@@ -63,6 +63,9 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
                 params["start_time"],
                 params["end_time"],
                 params["max_frame_count"],
+                params["width"],
+                params["height"],
+                params["scale_mode"],
                 params["filename_format"],
                 streaming,
                 cancellation_token,
@@ -79,6 +82,9 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         start_time: Optional[float],
         end_time: Optional[float],
         max_frame_count: Optional[int],
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
         filename_format: Optional[str],
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
@@ -111,7 +117,8 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
         command = self._build_command(
             video, input_path, start_time, end_time, frame_interval, frame_rate,
-            keyframe_only, max_frame_count, alpha_decoder, hwaccel,
+            keyframe_only, max_frame_count, width, height, scale_mode,
+            alpha_decoder, hwaccel,
         )
 
         logging.debug(
@@ -148,6 +155,9 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         frame_rate: Optional[float],
         keyframe_only: bool,
         max_frame_count: Optional[int],
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
         alpha_decoder: Optional[str],
         hwaccel: Optional[HWAccel],
     ) -> List[str]:
@@ -201,6 +211,13 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
         if frame_interval > 1:
             filters.append(f"select='not(mod(n\\,{frame_interval}))'")
+
+        # Scale after frame selection so only the frames that survive the
+        # fps/select/stride filters pay the resample cost; the 100 MB-per-frame
+        # 8K problem comes from PNG-encoding full-resolution frames into memory,
+        # so this is where we actually win back the memory.
+        if width is not None or height is not None:
+            filters.append(self._build_scale_filter(width, height, scale_mode))
 
         filters.append("showinfo")
 
@@ -467,6 +484,41 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         end += len(_PNG_IEND_MARKER)
 
         return await load_image_from_bytes(buffer[start:end]), buffer[end:]
+
+    @staticmethod
+    def _build_scale_filter(
+        width: Optional[int],
+        height: Optional[int],
+        scale_mode: VideoScaleMode,
+    ) -> str:
+        # ffmpeg's `scale` filter uses -2 to mean "preserve aspect from the
+        # other axis, rounded to an even number". PNG has no codec-level even
+        # constraint, but -2 keeps the output usable for any downstream
+        # consumer that reencodes it.
+        target_w = str(width)  if width  is not None else "-2"
+        target_h = str(height) if height is not None else "-2"
+
+        if scale_mode == VideoScaleMode.STRETCH or width is None or height is None:
+            # Both-axes known with STRETCH, or only one axis set: a plain
+            # `scale` gives the right result — stretch to exact, or
+            # aspect-preserving via -2.
+            return f"scale={target_w}:{target_h}"
+
+        if scale_mode == VideoScaleMode.FIT:
+            # Fit inside the box preserving aspect, then pad to exact size.
+            # `color=black@0` yields transparent pad when the source carries
+            # alpha (vp8/vp9 side-data path); for opaque sources ffmpeg
+            # collapses it to black, which is the expected "letterbox" look.
+            return (
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black@0"
+            )
+
+        # FILL: cover the target box preserving aspect, then center-crop.
+        return (
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height}"
+        )
 
 @register_video_frame_extractor_driver(VideoFrameExtractorDriverType.FFMPEG)
 class FFmpegVideoFrameExtractorDriver(VideoFrameExtractorDriver):

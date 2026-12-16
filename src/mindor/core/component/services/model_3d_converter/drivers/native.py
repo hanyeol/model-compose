@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import List, Optional, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import Model3DConverterComponentConfig
@@ -16,6 +17,9 @@ from ..base import Model3DConverterDriver, Model3DConverterDriverType, register_
 from ..base import ComponentActionContext
 from .common import Model3DConverterAction
 import asyncio, os
+
+if TYPE_CHECKING:
+    import trimesh
 
 class NativeModel3DConverterAction(Model3DConverterAction):
     async def _convert_batch(
@@ -117,7 +121,7 @@ class NativeModel3DConverterAction(Model3DConverterAction):
             ) from error
 
     @staticmethod
-    def _tessellate_ifc(input_path: str) -> Any:
+    def _tessellate_ifc(input_path: str) -> trimesh.Trimesh:
         """Tessellate an IFC file into a single flat `trimesh.Trimesh`.
 
         BIM semantics (element classification, property sets, spatial hierarchy)

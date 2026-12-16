@@ -4,7 +4,7 @@ from typing import List, Optional, Dict, Any, Union, Tuple
 from mindor.dsl.schema.component import Model3DConverterComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import Model3DConverterActionConfig
-from mindor.dsl.schema.common.model_3d import Model3DFormat
+from mindor.dsl.schema.common.model_3d import Model3DFormat, is_point_cloud_model_3d_format
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.model_3d import Model3DStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
@@ -36,15 +36,42 @@ class NativeModel3DConverterAction(Model3DConverterAction):
     ) -> Model3DStreamResource:
         input_path, spooled = await MediaInputPathResolver().resolve(source, default_format=source.format)
         input_format = source.format or (get_file_extension(input_path) if input_path else None)
-        output_path = get_temporary_path(format.value)
 
         if not input_format:
             raise RuntimeError("Cannot determine 3D model input format.")
 
+        if input_format == format.value:
+            logging.debug("3D model already in '%s' format; skipping conversion", format.value)
+
+            return Model3DStreamResource(
+                FileStreamResource(input_path, auto_delete=spooled),
+                format=format.value,
+            )
+
+        output_path = get_temporary_path(format.value)
+
+        input_is_point_cloud  = is_point_cloud_model_3d_format(input_format)
+        output_is_point_cloud = is_point_cloud_model_3d_format(format.value)
+
+        if input_is_point_cloud != output_is_point_cloud:
+            if spooled:
+                try:
+                    os.remove(input_path)
+                except FileNotFoundError:
+                    pass
+            raise ValueError(
+                f"model-3d-converter cannot cross-convert between point cloud and mesh formats "
+                f"('{input_format}' -> '{format.value}'). Mesh ↔ point cloud requires reconstruction "
+                f"or sampling, which is out of scope for this converter."
+            )
+
         logging.debug("Converting 3D model from '%s' to '%s' (input=%s)", input_format, format.value, input_path)
 
         try:
-            await asyncio.to_thread(self._export, input_path, input_format, output_path, format.value)
+            if input_is_point_cloud:
+                await asyncio.to_thread(self._export_point_cloud, input_path, input_format, output_path, format.value)
+            else:
+                await asyncio.to_thread(self._export_mesh, input_path, input_format, output_path, format.value)
         finally:
             if spooled:
                 try:
@@ -54,25 +81,190 @@ class NativeModel3DConverterAction(Model3DConverterAction):
 
         logging.debug("3D model conversion completed: '%s'", output_path)
 
-        return Model3DStreamResource(FileStreamResource(output_path, auto_delete=True), format=format.value)
+        return Model3DStreamResource(
+            FileStreamResource(output_path, auto_delete=True),
+            format=format.value
+        )
 
     @staticmethod
-    def _export(input_path: str, input_format: str, output_path: str, format: str) -> None:
+    def _export_mesh(input_path: str, input_format: str, output_path: str, output_format: str) -> None:
         import trimesh
 
-        scene_or_mesh = trimesh.load(input_path, file_type=input_format, force=None)
-        export_params: Dict[str, Any] = { "file_type": format }
+        # cascadio only registers its `step`/`stp` loaders in trimesh when it is
+        # imported in-process at least once.
+        if input_format in ("step", "stp"):
+            import cascadio  # noqa: F401  # pyright: ignore[reportMissingImports]
 
-        if format == Model3DFormat.GLTF:
+        scene_or_mesh = trimesh.load(
+            input_path,
+            file_type=input_format,
+            force="mesh" if output_format in ("stl", "ply") else None,
+        )
+        export_params: Dict[str, Any] = { "file_type": output_format }
+
+        if output_format == Model3DFormat.GLTF:
             export_params["embed_buffers"] = True
 
         try:
             scene_or_mesh.export(output_path, **export_params)
         except ValueError as error:
             raise RuntimeError(
-                f"trimesh cannot export to format '{format}'. "
+                f"trimesh cannot export to format '{output_format}'. "
                 f"Supported formats depend on the input mesh type; original error: {error}"
             ) from error
+
+    def _export_point_cloud(self, input_path: str, input_format: str, output_path: str, output_format: str) -> None:
+        """Convert between LAS/LAZ/E57 point cloud formats via an intermediate dict.
+
+        The intermediate dict carries only the common fields that survive every pair
+        of {LAS, LAZ, E57}:
+        - ``xyz``       (N, 3) float64, required
+        - ``rgb``       (N, 3) uint16, optional
+        - ``intensity`` (N,)   uint16, optional
+
+        Format-specific attributes are not preserved across the LAS↔E57 boundary:
+        LAS classification/GPS time are dropped when writing E57, and E57
+        scanner/pose metadata is dropped when writing LAS.
+        """
+        points = self._read_point_cloud(input_path, input_format)
+
+        logging.debug(
+            "Decoded point cloud from '%s' (format=%s): %d points, fields=%s",
+            input_path, input_format, len(points["xyz"]), sorted(points.keys()),
+        )
+
+        self._write_point_cloud(points, output_path, output_format)
+
+        logging.debug("Encoded point cloud to '%s' (format=%s)", output_path, output_format)
+
+    @staticmethod
+    def _read_point_cloud(path: str, format: str) -> Dict[str, Any]:
+        import numpy as np
+
+        if format in ("las", "laz"):
+            import laspy
+
+            las = laspy.read(path)
+            points: Dict[str, Any] = {
+                "xyz": np.column_stack([np.asarray(las.x), np.asarray(las.y), np.asarray(las.z)]),
+            }
+            dimension_names = set(las.point_format.dimension_names)
+
+            if { "red", "green", "blue" }.issubset(dimension_names):
+                points["rgb"] = np.column_stack([
+                    np.asarray(las.red, dtype=np.uint16),
+                    np.asarray(las.green, dtype=np.uint16),
+                    np.asarray(las.blue, dtype=np.uint16),
+                ])
+
+            if "intensity" in dimension_names:
+                points["intensity"] = np.asarray(las.intensity, dtype=np.uint16)
+
+            return points
+
+        if format == "e57":
+            import pye57
+
+            xyz_parts: List[Any] = []
+            rgb_parts: List[Any] = []
+            intensity_parts: List[Any] = []
+
+            with pye57.E57(path) as e57:
+                has_rgb = True
+                has_intensity = True
+
+                for index in range(e57.scan_count):
+                    scan = e57.read_scan(index, ignore_missing_fields=True, colors=True, intensity=True)
+                    xyz_parts.append(np.column_stack([
+                        scan["cartesianX"],
+                        scan["cartesianY"],
+                        scan["cartesianZ"],
+                    ]))
+
+                    scan_has_rgb = all(key in scan for key in ("colorRed", "colorGreen", "colorBlue"))
+                    has_rgb = has_rgb and scan_has_rgb
+
+                    if scan_has_rgb:
+                        rgb_parts.append(np.column_stack([
+                            scan["colorRed"],
+                            scan["colorGreen"],
+                            scan["colorBlue"],
+                        ]))
+
+                    scan_has_intensity = "intensity" in scan
+                    has_intensity = has_intensity and scan_has_intensity
+
+                    if scan_has_intensity:
+                        intensity_parts.append(scan["intensity"])
+
+            points = { "xyz": np.vstack(xyz_parts) }
+
+            if has_rgb and rgb_parts:
+                points["rgb"] = np.vstack(rgb_parts).astype(np.uint16)
+
+            if has_intensity and intensity_parts:
+                points["intensity"] = np.concatenate(intensity_parts).astype(np.uint16)
+
+            return points
+
+        raise RuntimeError(f"Unsupported point cloud input format: {format}")
+
+    @staticmethod
+    def _write_point_cloud(points: Dict[str, Any], path: str, format: str) -> None:
+        import numpy as np
+
+        xyz = points["xyz"]
+
+        if format in ("las", "laz"):
+            import laspy
+
+            # LAS point formats 7 (XYZ+RGB) and 6 (XYZ only) are LAS 1.4 standard
+            # and carry an `intensity` field by default.
+            point_format_id = 7 if "rgb" in points else 6
+            header = laspy.LasHeader(point_format=point_format_id, version="1.4")
+            header.offsets = np.min(xyz, axis=0)
+            header.scales = np.array([0.001, 0.001, 0.001])
+            las = laspy.LasData(header)
+            las.x = xyz[:, 0]
+            las.y = xyz[:, 1]
+            las.z = xyz[:, 2]
+
+            if "rgb" in points:
+                las.red = points["rgb"][:, 0]
+                las.green = points["rgb"][:, 1]
+                las.blue = points["rgb"][:, 2]
+
+            if "intensity" in points:
+                las.intensity = points["intensity"]
+
+            # laspy 2.x picks LAS vs LAZ from the output extension.
+            las.write(path)
+
+            return
+
+        if format == "e57":
+            import pye57
+
+            scan_data: Dict[str, Any] = {
+                "cartesianX": xyz[:, 0],
+                "cartesianY": xyz[:, 1],
+                "cartesianZ": xyz[:, 2],
+            }
+
+            if "rgb" in points:
+                scan_data["colorRed"]   = points["rgb"][:, 0]
+                scan_data["colorGreen"] = points["rgb"][:, 1]
+                scan_data["colorBlue"]  = points["rgb"][:, 2]
+
+            if "intensity" in points:
+                scan_data["intensity"] = points["intensity"]
+
+            with pye57.E57(path, mode="w") as e57:
+                e57.write_scan_raw(scan_data, rot=np.eye(3), trans=np.zeros(3))
+
+            return
+
+        raise RuntimeError(f"Unsupported point cloud output format: {format}")
 
 @register_model_3d_converter_driver(Model3DConverterDriverType.NATIVE)
 class NativeModel3DConverterDriver(Model3DConverterDriver):
@@ -80,7 +272,7 @@ class NativeModel3DConverterDriver(Model3DConverterDriver):
         super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        return [ "trimesh" ]
+        return [ "trimesh", "cascadio", "laspy[lazrs]", "pye57", "numpy" ]
 
     async def _run(self, action: Model3DConverterActionConfig, context: ComponentActionContext) -> Any:
         return await NativeModel3DConverterAction(

@@ -9,7 +9,7 @@ from .file import UploadFileStreamResource, is_upload_file
 from .media import MediaSource
 
 # glTF variants and USDZ are the only 3D formats with IANA-registered `model/*`
-# MIME types (Khronos + Apple registrations); PLY, splat, and FBX fall back to
+# MIME types (Khronos + Apple registrations); the rest fall back to
 # `application/octet-stream` because no registration exists.
 _MODEL_3D_CONTENT_TYPE_MAP: Dict[str, str] = {
     "glb":   "model/gltf-binary",
@@ -20,6 +20,9 @@ _MODEL_3D_CONTENT_TYPE_MAP: Dict[str, str] = {
     "splat": "application/octet-stream",
     "usdz":  "model/vnd.usdz+zip",
     "fbx":   "application/octet-stream",
+    "las":   "application/octet-stream",
+    "laz":   "application/octet-stream",
+    "e57":   "application/octet-stream",
 }
 
 class Model3DStreamResource(StreamResource):

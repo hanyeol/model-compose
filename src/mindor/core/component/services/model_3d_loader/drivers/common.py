@@ -55,7 +55,7 @@ class Model3DLoaderAction(ComponentAction):
     async def _load_batch(
         self,
         sources: List[Any],
-        format: str,
+        format: Optional[str],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Model3DStreamResource]:

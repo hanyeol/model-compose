@@ -72,8 +72,13 @@ class VideoFrameExtractorAction(ComponentAction):
         max_frame_count = await context.render_scalar(self.config.max_frame_count, int)
         width           = await context.render_scalar(self.config.width, int)
         height          = await context.render_scalar(self.config.height, int)
-        scale_mode      = VideoScaleMode(await context.render_scalar(self.config.scale_mode, str))
+        scale_mode      = await context.render_variable(self.config.scale_mode)
         filename_format = await context.render_variable(self.config.filename_format)
+
+        try:
+            scale_mode = VideoScaleMode(scale_mode)
+        except ValueError:
+            raise ValueError(f"Invalid scale_mode: {scale_mode}")
 
         if frame_interval < 1:
             raise ValueError(f"'frame_interval' must be >= 1, got {frame_interval}")

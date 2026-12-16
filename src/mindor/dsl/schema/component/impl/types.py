@@ -20,6 +20,7 @@ class ComponentType(str, Enum):
     TEXT_SPLITTER                     = "text-splitter"
     TEXT_PARSER                       = "text-parser"
     TEXT_PROCESSOR                    = "text-processor"
+    TEXT_CONVERTER                    = "text-converter"
     TEXT_RENDERER                     = "text-renderer"
     SENTENCE_SPLITTER                 = "sentence-splitter"
     TRANSCRIPT_CORRECTOR              = "transcript-corrector"

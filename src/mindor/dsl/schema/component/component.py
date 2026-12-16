@@ -21,6 +21,7 @@ ComponentConfig = Annotated[
         ShellComponentConfig,
         TextSplitterComponentConfig,
         TextParserComponentConfig,
+        TextProcessorComponentConfig,
         TextRendererComponentConfig,
         SentenceSplitterComponentConfig,
         TranscriptCorrectorComponentConfig,

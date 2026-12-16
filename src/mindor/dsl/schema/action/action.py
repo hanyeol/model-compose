@@ -17,6 +17,7 @@ ActionConfig = Union[
     ShellActionConfig,
     TextSplitterActionConfig,
     TextParserActionConfig,
+    TextProcessorActionConfig,
     TextRendererActionConfig,
     SentenceSplitterActionConfig,
     TranscriptCorrectorActionConfig,

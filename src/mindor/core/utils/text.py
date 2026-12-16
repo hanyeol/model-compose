@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Optional
 
-
 def contains_cjk_characters(text: Optional[str]) -> bool:
     """Return True when `text` has any character in the main CJK Unicode blocks.
 

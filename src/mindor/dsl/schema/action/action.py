@@ -51,6 +51,7 @@ ActionConfig = Union[
     MusicAnalyzerActionConfig,
     MusicPitchCorrectorActionConfig,
     MusicSynthesizerActionConfig,
+    MusicRendererActionConfig,
     MusicScoreLoaderActionConfig,
     MusicScoreRendererActionConfig,
     AudioSilenceDetectorActionConfig,

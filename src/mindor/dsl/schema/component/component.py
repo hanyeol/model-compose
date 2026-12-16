@@ -66,6 +66,7 @@ ComponentConfig = Annotated[
         MusicAnalyzerComponentConfig,
         MusicPitchCorrectorComponentConfig,
         MusicSynthesizerComponentConfig,
+        MusicRendererComponentConfig,
         MusicScoreLoaderComponentConfig,
         MusicScoreRendererComponentConfig,
         AudioSilenceDetectorComponentConfig,

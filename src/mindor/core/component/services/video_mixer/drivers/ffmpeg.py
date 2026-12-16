@@ -247,9 +247,10 @@ class FFmpegVideoMixerAction(VideoMixerAction):
 
             with open(concat_list_path, "w", encoding="utf-8") as f:
                 for path in input_paths:
-                    # concat demuxer requires shell-safe paths; single-quote and escape any embedded quotes.
-                    escaped = path.replace("'", "'\\''")
-                    f.write(f"file '{escaped}'\n")
+                    # concat demuxer resolves relative entries against the list
+                    # file's directory (the temp folder), not cwd.
+                    path = os.path.abspath(path).replace("'", "'\\''")
+                    f.write(f"file '{path}'\n")
 
             command = [
                 resolve_ffmpeg_executable(), "-hide_banner", "-y",

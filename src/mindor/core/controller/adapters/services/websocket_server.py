@@ -5,7 +5,7 @@ from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Any, 
 from collections.abc import AsyncIterator
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from mindor.dsl.schema.controller.adapter.impl.http_server import WebSocketConfig
-from mindor.core.controller.base import TaskState, TaskStatus, TaskEvent, JobEvent
+from mindor.core.controller.base import TaskState, TaskStatus, TaskPriority, TaskEvent, JobEvent
 from mindor.core.errors import TaskError
 from mindor.core.logger import logging
 from mindor.core.foundation.streaming.resources import StreamResource
@@ -35,6 +35,7 @@ class WorkflowRunPayload(BaseModel):
     input: Optional[Any] = None
     session_id: Optional[str] = None
     metadata: Optional[Any] = None
+    priority: TaskPriority = TaskPriority.NORMAL
     subscribe_task: bool = True
 
 class TaskSubscribePayload(BaseModel):
@@ -355,6 +356,7 @@ class WebSocketServer:
                 wait_for_completion=False,
                 session_id=payload.session_id,
                 metadata=payload.metadata,
+                priority=payload.priority,
             )
 
             if payload.subscribe_task:

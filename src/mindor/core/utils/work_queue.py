@@ -3,6 +3,12 @@ from .active_counter import ActiveCounter
 from mindor.core.errors import ShutdownError
 import asyncio
 
+# PriorityQueue entry shape: (-priority, seq, payload). We negate priority so
+# that a higher user-facing value pops first from the min-heap, and seq breaks
+# ties in FIFO order and prevents the heap from ever comparing the payload
+# tuple (which would fail on futures).
+QueueEntry = Tuple[int, int, Tuple[Tuple[Any, ...], Dict[str, Any], asyncio.Future]]
+
 class WorkQueue:
     def __init__(
         self,
@@ -10,7 +16,7 @@ class WorkQueue:
         handler: Callable[..., Awaitable[Any]],
         on_count_changed: Optional[Callable[[int], None]] = None,
     ):
-        self.queue: asyncio.Queue[Tuple[Tuple[Any, ...], Dict[str, Any], asyncio.Future]] = None
+        self.queue: asyncio.PriorityQueue[QueueEntry] = None
         self.max_concurrent_count: int = max_concurrent_count
         self.handler: Callable[..., Awaitable[Any]] = handler
         self.workers: List[asyncio.Task] = []
@@ -18,11 +24,12 @@ class WorkQueue:
         self.draining: bool = False
 
         self._active_counter: ActiveCounter = ActiveCounter(on_change=on_count_changed)
+        self._schedule_seq: int = -1
 
     async def _worker(self):
         while not self.stopped:
             try:
-                args, kwargs, future = await self.queue.get()
+                _, _, (args, kwargs, future) = await self.queue.get()
             except asyncio.CancelledError:
                 break
 
@@ -67,16 +74,17 @@ class WorkQueue:
         if self.queue:
             raise RuntimeError("Queue already started")
 
-        self.queue = asyncio.Queue()
+        self.queue = asyncio.PriorityQueue()
         self.stopped = False
         self.draining = False
 
         self._active_counter.reset()
+        self._schedule_seq = -1
 
         for _ in range(self.max_concurrent_count):
             self.workers.append(asyncio.create_task(self._worker()))
 
-    async def schedule(self, *args: Any, **kwargs: Any) -> asyncio.Future:
+    async def schedule(self, *args: Any, priority: int = 0, **kwargs: Any) -> asyncio.Future:
         if not self.queue:
             raise RuntimeError("Queue not started")
 
@@ -84,8 +92,11 @@ class WorkQueue:
             raise ShutdownError("Queue is shutting down")
 
         future = asyncio.get_running_loop().create_future()
+
         self._active_counter.acquire()
-        await self.queue.put((args, kwargs, future))
+        self._schedule_seq += 1
+
+        await self.queue.put((-priority, self._schedule_seq, (args, kwargs, future)))
 
         return future
 
@@ -111,7 +122,7 @@ class WorkQueue:
         # Reject remaining queued items
         while not self.queue.empty():
             try:
-                args, kwargs, future = self.queue.get_nowait()
+                _, _, (args, kwargs, future) = self.queue.get_nowait()
                 if not future.done():
                     future.set_exception(ShutdownError("Service shut down"))
                 self.queue.task_done()

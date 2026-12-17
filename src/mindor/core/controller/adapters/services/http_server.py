@@ -12,7 +12,7 @@ from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
 from mindor.core.controller.streaming import TaskOutputStreamEncodingIterator
-from mindor.core.controller.base import TaskState, TaskStatus, InterruptState, TaskEvent, JobEvent, TaskEventType
+from mindor.core.controller.base import TaskState, TaskStatus, TaskPriority, InterruptState, TaskEvent, JobEvent, TaskEventType
 from mindor.core.workflow.schema import WorkflowSchema
 from mindor.core.workflow import WorkflowResolver
 from mindor.core.utils.transport.http_client import request_with_url
@@ -37,6 +37,7 @@ class WorkflowRunBody(BaseModel):
     input: Optional[Any] = None
     session_id: Optional[str] = None
     metadata: Optional[Any] = None
+    priority: TaskPriority = TaskPriority.NORMAL
     wait_for_completion: bool = True
     output_only: bool = False
     subscribe_task: bool = False
@@ -399,6 +400,7 @@ class HttpServerControllerAdapterService(ControllerAdapterService):
                     stop_at_streaming=body.wait_for_completion,
                     session_id=body.session_id,
                     metadata=body.metadata,
+                    priority=body.priority,
                 )
             except ShutdownError:
                 raise HTTPException(status_code=503, detail="Service is shutting down")

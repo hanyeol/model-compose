@@ -69,7 +69,23 @@ class TaskStatus(str, Enum):
     COMPLETED   = "completed"
     FAILED      = "failed"
 
+class TaskPriority(str, Enum):
+    LOWEST  = "lowest"
+    LOW     = "low"
+    NORMAL  = "normal"
+    HIGH    = "high"
+    HIGHEST = "highest"
+
 TaskEventType = Literal[ "started", "interrupted", "resumed", "cancelled", "streaming", "completed", "failed" ]
+
+# Relative weights fed to the WorkQueue heap; only ordering matters.
+_TASK_PRIORITY_VALUES: Dict[TaskPriority, int] = {
+    TaskPriority.LOWEST:  -2,
+    TaskPriority.LOW:     -1,
+    TaskPriority.NORMAL:   0,
+    TaskPriority.HIGH:     1,
+    TaskPriority.HIGHEST:  2,
+}
 
 @dataclass
 class InterruptState:
@@ -92,6 +108,7 @@ class TaskState:
     elapsed: Optional[float] = None
     session_id: Optional[str] = None
     metadata: Optional[Any] = None
+    priority: TaskPriority = TaskPriority.NORMAL
 
 @dataclass
 class TaskEvent:
@@ -409,7 +426,8 @@ class ControllerService(AsyncService):
         on_interrupt: Optional[Callable[[List[InterruptState]], Awaitable[Any]]] = None,
         on_event: Optional[TaskEventCallback] = None,
         session_id: Optional[str] = None,
-        metadata: Optional[Any] = None
+        metadata: Optional[Any] = None,
+        priority: TaskPriority = TaskPriority.NORMAL
     ) -> TaskState:
         if self._shutting_down:
             raise ShutdownError("Service is shutting down")
@@ -420,7 +438,8 @@ class ControllerService(AsyncService):
             status=TaskStatus.PENDING,
             workflow_id=workflow_id,
             session_id=session_id,
-            metadata=metadata
+            metadata=metadata,
+            priority=priority
         )
 
         with self.task_states_lock:
@@ -431,10 +450,25 @@ class ControllerService(AsyncService):
 
         try:
             if self.task_queue and any(workflow.id == workflow_id for workflow in self.workflows):
-                future = await self.task_queue.schedule(task_id, workflow_id, input, on_interrupt, session_id, metadata)
+                future = await self.task_queue.schedule(
+                    task_id,
+                    workflow_id,
+                    input,
+                    on_interrupt,
+                    session_id,
+                    metadata,
+                    priority=_TASK_PRIORITY_VALUES[priority]
+                )
                 task = asyncio.ensure_future(future)
             else:
-                task = asyncio.create_task(self._run_workflow(task_id, workflow_id, input, on_interrupt, session_id, metadata))
+                task = asyncio.create_task(self._run_workflow(
+                    task_id,
+                    workflow_id,
+                    input,
+                    on_interrupt,
+                    session_id,
+                    metadata
+                ))
         except Exception as e:
             self._task_event_callbacks.pop(task_id, None)
             state = TaskState(
@@ -443,7 +477,8 @@ class ControllerService(AsyncService):
                 workflow_id=workflow_id,
                 error=str(e),
                 session_id=session_id,
-                metadata=metadata
+                metadata=metadata,
+                priority=priority
             )
 
             with self.task_states_lock:

@@ -339,8 +339,10 @@ controller:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `max_concurrent_count` | integer | `1` | Maximum number of tasks that can execute concurrently |
+| `max_concurrent_count` | integer | `1` | Maximum number of tasks that can execute concurrently. `0` means unbounded (no queue — every request starts immediately) |
 | `threaded` | boolean | `false` | Whether to run tasks in separate threads |
+
+When `max_concurrent_count > 0`, requests that cannot start immediately wait in a priority queue. Each request may carry a `priority` field (one of `lowest`, `low`, `normal`, `high`, `highest`; default `normal`) to influence dispatch order. Higher priority runs first; same priority is FIFO; priority does **not** preempt in-flight tasks — it only reorders the queue. See [Controller Configuration → Priority-Based QoS](../../user-guide/07-controller-configuration.md#priority-based-qos) in the user guide.
 
 ### Shutdown
 

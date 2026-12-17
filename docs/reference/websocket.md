@@ -52,6 +52,7 @@ Execute a workflow.
     "input": { "prompt": "Hello" },
     "metadata": { "user": "alice" },
     "session_id": "session-abc",
+    "priority": "normal",
     "subscribe_task": true
   }
 }
@@ -63,6 +64,7 @@ Execute a workflow.
 | `input` | object | `{}` | Workflow input parameters |
 | `metadata` | any | `null` | Free-form metadata stored on the task |
 | `session_id` | string | connection session | Override the session id for this task |
+| `priority` | string | `normal` | Scheduling priority — one of `lowest`, `low`, `normal`, `high`, `highest`. Applies when the controller is bounded by `max_concurrent_count`; higher priority is dispatched first, same priority is FIFO, no preemption. |
 | `subscribe_task` | boolean | `true` | Auto-subscribe to subsequent `task_state` / `job_event` updates |
 
 **Response:** `workflow_started`, followed by `task_state` and `job_event` messages if subscribed.

@@ -152,6 +152,7 @@ Executes a workflow. You can control sync/async execution with the `wait_for_com
 Request body parameters:
 - `workflow_id` (string, optional): Workflow ID to execute. If omitted, executes the default workflow
 - `input` (object, optional): Workflow input data
+- `priority` (string, default: `normal`): Scheduling priority — one of `lowest`, `low`, `normal`, `high`, `highest`. See [Priority-Based QoS](#priority-based-qos).
 - `wait_for_completion` (boolean, default: true): If true, waits until completion; if false, returns task_id immediately
 - `output_only` (boolean, default: false): If true, returns only output data (requires wait_for_completion=true)
 - `callback_url` (string, optional): URL to receive a completion event via HTTP POST. Requires `wait_for_completion=false`; mutually exclusive with `subscribe_task`
@@ -273,6 +274,35 @@ Callback payload (POSTed to `callback_url`):
 ```
 
 The `event` field is one of `completed`, `failed`, or `cancelled`. Non-terminal events (e.g. `started`, `interrupted`) are not sent to the callback URL.
+
+##### Priority-Based QoS
+
+When the controller runs with a bounded `max_concurrent_count` (greater than `0`), requests that cannot start immediately wait in a priority queue. Each request can carry a `priority` field to influence the order in which queued requests are picked up:
+
+| Value | Meaning |
+|-------|---------|
+| `lowest` | Run only after everything else of higher priority has started. Good for bulk backfills or cleanup. |
+| `low` | Deprioritize relative to interactive traffic. |
+| `normal` | Default. |
+| `high` | Jump ahead of `normal` traffic — interactive user requests, UI calls. |
+| `highest` | Reserve for latency-critical or on-call paths. |
+
+Semantics:
+- Higher priority is dispatched first. Within the same priority, requests run in FIFO (submission) order.
+- **Priority does not preempt** in-flight tasks — a `highest` request still waits for a worker slot to free up. It only reorders the queue.
+- When `max_concurrent_count: 0` (unbounded), there is no queue and `priority` has no effect — every request starts immediately.
+- Accepted values are case-sensitive strings; any other value is rejected with HTTP `400`.
+
+Request example:
+```bash
+curl -X POST http://localhost:8080/api/workflows/runs \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow_id": "chat",
+    "input": { "prompt": "Hello, AI!" },
+    "priority": "high"
+  }'
+```
 
 #### Get Task Status
 ```

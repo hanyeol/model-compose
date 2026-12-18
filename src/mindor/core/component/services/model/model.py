@@ -1,30 +1,19 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Any, Optional
-from enum import Enum
+from typing import Any, List, Optional
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType
+from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, DeviceDemandSpec
 from mindor.dsl.schema.action import ActionConfig, ModelActionConfig
-from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, ModelDemandsSpec
-from mindor.core.foundation.variable.time import parse_time
-from mindor.core.logger import logging
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import ModelTaskDriver, ModelTaskDriverRegistry
-import asyncio, importlib
+from .lifecycle import ModelLifecycleManager, ModelLifecycleState
+import importlib
 
 if TYPE_CHECKING:
     from .residency import ModelResidencyManager
-
-class ModelComponentState(str, Enum):
-    UNLOADED  = "unloaded"
-    LOADING   = "loading"
-    READY     = "ready"
-    IN_USE    = "in_use"
-    IDLE      = "idle"
-    UNLOADING = "unloading"
-    ERROR     = "error"
 
 class ModelAction(ComponentAction):
     config: ModelActionConfig
@@ -55,44 +44,51 @@ class ModelComponent(ComponentService):
 
         self.driver: ModelTaskDriver = self._create_driver(self.config.task, self.config.driver)
 
-        if isinstance(self.config.on_demand, OnDemandConfig):
-            self._on_demand: Optional[OnDemandConfig] = self.config.on_demand
-            self._idle_timeout: float = parse_time(self._on_demand.idle_timeout)
-        else:
-            self._on_demand: Optional[OnDemandConfig] = None
-            self._idle_timeout: float = 0.0
+        on_demand = self.config.on_demand if isinstance(self.config.on_demand, OnDemandConfig) else None
+        model_residency_manager = self._get_model_residency_manager()
 
-        self._model_state: ModelComponentState = ModelComponentState.UNLOADED
-        self._model_in_use_count: int = 0
-        self._last_used_time: Optional[float] = None
-
-        self._state_lock: asyncio.Lock = asyncio.Lock()
-        self._lifecycle_lock: asyncio.Lock = asyncio.Lock()
-
-        self._residency_manager: Optional[ModelResidencyManager] = None
-
-        self._idle_timer_task: Optional[asyncio.Task] = None
-        self._stopping: bool = False
+        self._lifecycle_manager: ModelLifecycleManager = ModelLifecycleManager(
+            component=self,
+            driver=self.driver,
+            on_demand=on_demand,
+            model_residency_manager=model_residency_manager,
+            action_count=self._get_action_count,
+        )
 
     @property
-    def model_state(self) -> ModelComponentState:
-        return self._model_state
+    def lifecycle_state(self) -> ModelLifecycleState:
+        return self._lifecycle_manager.state
 
     @property
-    def demands(self) -> Optional[ModelDemandsSpec]:
+    def last_used_time(self) -> Optional[float]:
+        return self._lifecycle_manager.last_used_time
+
+    @property
+    def model_in_use_count(self) -> int:
+        return self._get_action_count()
+
+    @property
+    def demands(self) -> Optional[List[DeviceDemandSpec]]:
         return self.config.demands
 
     @property
     def on_demand_config(self) -> Optional[OnDemandConfig]:
-        return self._on_demand
+        return self._lifecycle_manager.on_demand_config
 
     @property
-    def model_in_use_count(self) -> int:
-        return self._model_in_use_count
+    def cooldown_period(self) -> float:
+        return self._lifecycle_manager.cooldown_period
 
     @property
-    def last_used_time(self) -> Optional[float]:
-        return self._last_used_time
+    def eviction_grace_period(self) -> float:
+        return self._lifecycle_manager.eviction_grace_period
+
+    @property
+    def admission_timeout(self) -> float:
+        return self._lifecycle_manager.admission_timeout
+
+    async def evict(self) -> bool:
+        return await self._lifecycle_manager.evict()
 
     def _create_driver(self, type: ModelTaskType, driver: ModelDriverType) -> ModelTaskDriver:
         try:
@@ -119,6 +115,16 @@ class ModelComponent(ComponentService):
         except ImportError as e:
             raise ValueError(f"Unsupported model task type: {task} on {driver}") from e
 
+    def _get_model_residency_manager(self) -> Optional[ModelResidencyManager]:
+        from mindor.core.controller.base import ControllerService
+
+        controller = ControllerService.get_shared_instance()
+
+        if controller is not None:
+            return controller.model_residency_manager
+
+        return None
+
     async def _setup(self) -> None:
         await self.driver.setup()
 
@@ -127,77 +133,18 @@ class ModelComponent(ComponentService):
 
     async def _start(self) -> None:
         await self.driver.start()
-
-        self._stopping = False
-
-        if self.config.preload:
-            await self.driver.load_model()
-            if self._on_demand is not None and self._idle_timeout > 0:
-                self._schedule_idle_timer(self._idle_timeout)
-        else:
-            logging.info(f"Component '{self.id}': model will be loaded on demand")
-
+        await self._lifecycle_manager.start()
         await super()._start()
 
     async def _stop(self) -> None:
-        self._stopping = True
-
-        task = self._idle_timer_task
-        self._idle_timer_task = None
-
-        if task is not None and not task.done():
-            task.cancel()
-
-            try:
-                await task
-            except BaseException:
-                pass
-
         await super()._stop()
-
-        if self.driver.model_loaded:
-            await self.driver.unload_model()
-
+        await self._lifecycle_manager.stop()
         await self.driver.stop()
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await ModelAction(
-            self,
-            action,
-            self.driver
-        ).run(context)
+        await self._lifecycle_manager.prepare()
+
+        return await ModelAction(self, action, self.driver).run(context)
 
     def _on_action_count_changed(self, count: int) -> None:
-        if self._on_demand is None or self._stopping:
-            return
-
-        if self._idle_timer_task is not None:
-            self._cancel_idle_timer()
-
-        if count == 0 and self.driver.model_loaded and self._idle_timeout > 0:
-            self._schedule_idle_timer(self._idle_timeout)
-
-    def _schedule_idle_timer(self, timeout: float) -> None:
-        self._idle_timer_task = asyncio.create_task(
-            self._idle_timer_callback(timeout),
-            name=f"model-idle-timer:{self.id}",
-        )
-
-    def _cancel_idle_timer(self) -> None:
-        task = self._idle_timer_task
-        self._idle_timer_task = None
-
-        if task is not None and not task.done():
-            task.cancel()
-
-    async def _idle_timer_callback(self, timeout: float) -> None:
-        try:
-            await asyncio.sleep(timeout)
-        except asyncio.CancelledError:
-            return
-
-        if not self._stopping and self._get_action_count() == 0:
-            try:
-                await self.driver.unload_model()
-            except BaseException as e:
-                logging.exception(f"Component '{self.id}': idle unload failed: {e}")
+        self._lifecycle_manager.on_action_count_changed(count)

@@ -15,9 +15,10 @@ from mindor.dsl.schema.workflow import WorkflowConfig
 from mindor.dsl.schema.runtime import RuntimeType
 from mindor.dsl.schema.tracer import TracerConfig
 from mindor.dsl.schema.logger import LoggerConfig, LoggerType, ConsoleLoggerConfig
-from mindor.core.foundation.async_service import AsyncService
 from mindor.core.controller.adapters import create_controller_adapter
+from mindor.core.controller.webui import ControllerWebUI, create_webui
 from mindor.core.component import ComponentService, ComponentGlobalConfigs, create_component
+from mindor.core.component.services.model.residency import ModelResidencyManager
 from mindor.core.listener import ListenerService, create_listener
 from mindor.core.gateway import GatewayService, create_gateway
 from mindor.core.machine.service import MachineService
@@ -25,9 +26,19 @@ from mindor.core.system import SystemService, create_system
 from mindor.core.workflow import Workflow, WorkflowResolver, create_workflow
 from mindor.core.workflow.interrupt import InterruptHandler, InterruptPoint
 from mindor.core.workflow.schema import WorkflowSchema, create_workflow_schemas
-from mindor.core.controller.webui import ControllerWebUI, create_webui
+from mindor.core.workflow.job.streaming import JobOutputStreamEncodingIterator
 from mindor.core.tracer import TracerService, create_tracer
 from mindor.core.logger import LoggerService, create_logger, logging
+from mindor.core.foundation.async_service import AsyncService
+from mindor.core.foundation.variable.time import parse_time
+from mindor.core.foundation.streaming.resources import StreamResource
+from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
+from mindor.core.foundation.variable.atomic import AtomicDict, AtomicList
+from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.utils.work_queue import WorkQueue
+from mindor.core.utils.event_dispatcher import EventDispatcher
+from mindor.core.utils.caching import ExpiringDict
+from mindor.core.utils.time import TimeTracker
 from mindor.core.controller.errors import (
     TaskNotFoundError,
     TaskNotInterruptedError,
@@ -36,16 +47,6 @@ from mindor.core.controller.errors import (
     InterruptNotActiveError,
 )
 from mindor.core.errors import ShutdownError
-from mindor.core.utils.work_queue import WorkQueue
-from mindor.core.utils.caching import ExpiringDict
-from mindor.core.utils.time import TimeTracker
-from mindor.core.foundation.variable.time import parse_time
-from mindor.core.foundation.streaming.resources import StreamResource
-from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
-from mindor.core.workflow.job.streaming import JobOutputStreamEncodingIterator
-from mindor.core.foundation.variable.atomic import AtomicDict, AtomicList
-from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.utils.event_dispatcher import EventDispatcher
 from .streaming import TaskOutputStreamIterator, TaskOutputStreamEncodingIterator, TaskOutputStreamResource
 from .runtime.base.specs import ControllerRuntimeSpecs
 from .runtime.native import ControllerNativeRuntimeManager
@@ -207,6 +208,7 @@ class ControllerService(AsyncService):
         self.task_events: Dict[str, asyncio.Event] = {}
 
         self._machine_service: MachineService = MachineService()
+        self._model_residency_manager: ModelResidencyManager = ModelResidencyManager()
         self._queue: Optional[ControllerQueueService] = None
         self._inflight_tasks: Dict[str, asyncio.Task] = {}
         self._shutdown_pending: bool = False
@@ -415,6 +417,10 @@ class ControllerService(AsyncService):
     @property
     def is_shutting_down(self) -> bool:
         return self._shutting_down
+
+    @property
+    def model_residency_manager(self) -> ModelResidencyManager:
+        return self._model_residency_manager
 
     async def run_workflow(
         self,
@@ -747,6 +753,8 @@ class ControllerService(AsyncService):
             if self.config.webui:
                 await self._stop_webui()
 
+            await self._model_residency_manager.dispose()
+
         await self._stop_tracers()
 
         await super()._stop()
@@ -884,16 +892,44 @@ class ControllerService(AsyncService):
 
     # factories
     def _create_adapters(self) -> List[ControllerAdapterService]:
-        return [ create_controller_adapter(config, self, self.daemon) for config in self.config.adapters ]
+        return [
+            create_controller_adapter(
+                config,
+                self,
+                self.daemon
+            )
+            for config in self.config.adapters
+        ]
 
     def _create_listeners(self) -> List[ListenerService]:
-        return [ create_listener(f"listener-{index}", config, self.daemon) for index, config in enumerate(self.listeners) ]
+        return [
+            create_listener(
+                f"listener-{index}",
+                config,
+                self.daemon
+            )
+            for index, config in enumerate(self.listeners)
+        ]
 
     def _create_gateways(self) -> List[GatewayService]:
-        return [ create_gateway(f"gateway-{index}", config, self.daemon) for index, config in enumerate(self.gateways) ]
+        return [
+            create_gateway(
+                f"gateway-{index}",
+                config,
+                self.daemon
+            )
+            for index, config in enumerate(self.gateways)
+        ]
 
     def _create_systems(self) -> List[SystemService]:
-        return [ create_system(config.id or f"system-{index}", config, self.daemon) for index, config in enumerate(self.systems) ]
+        return [
+            create_system(
+                config.id or f"system-{index}",
+                config,
+                self.daemon
+            )
+            for index, config in enumerate(self.systems)
+        ]
 
     def _create_components(self) -> List[ComponentService]:
         global_configs = self._get_component_global_configs()
@@ -916,16 +952,45 @@ class ControllerService(AsyncService):
         return create_webui(self.config.webui, self.workflows, self.components, self.daemon)
 
     def _create_tracers(self) -> List[TracerService]:
-        return [ create_tracer(f"tracer-{index}", config, self.daemon) for index, config in enumerate(self.tracers) ]
+        return [
+            create_tracer(
+                f"tracer-{index}",
+                config,
+                self.daemon
+            ) for index, config in enumerate(self.tracers)
+        ]
 
     def _create_loggers(self, verbose: bool = False) -> List[LoggerService]:
-        return [ create_logger(f"logger-{index}", config, self.daemon, verbose) for index, config in enumerate(self.loggers or [ self._get_default_logger_config() ]) ]
+        return [
+            create_logger(
+                f"logger-{index}",
+                config,
+                self.daemon,
+                verbose
+            )
+            for index, config in enumerate(self.loggers or [ self._get_default_logger_config() ])
+        ]
 
     def _get_runtime_specs(self) -> ControllerRuntimeSpecs:
-        return ControllerRuntimeSpecs(self.config, self.machines, self.components, self.listeners, self.gateways, self.workflows, self.tracers, self.loggers)
+        return ControllerRuntimeSpecs(
+            self.config,
+            self.machines,
+            self.components,
+            self.listeners,
+            self.gateways,
+            self.workflows,
+            self.tracers,
+            self.loggers
+        )
 
     def _get_component_global_configs(self) -> ComponentGlobalConfigs:
-        return ComponentGlobalConfigs.create(self.machines, self.components, self.listeners, self.gateways, self.workflows)
+        return ComponentGlobalConfigs.create(
+            self.machines,
+            self.components,
+            self.listeners,
+            self.gateways,
+            self.workflows
+        )
 
     def _get_default_logger_config(self) -> LoggerConfig:
         return ConsoleLoggerConfig(type=LoggerType.CONSOLE)

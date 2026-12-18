@@ -3,3 +3,6 @@ class TaskError(ValueError):
 
 class ShutdownError(RuntimeError):
     pass
+
+class InsufficientMemoryError(RuntimeError):
+    code: str = "INSUFFICIENT_MEMORY"

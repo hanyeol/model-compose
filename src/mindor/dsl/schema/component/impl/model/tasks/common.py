@@ -106,13 +106,15 @@ class DeviceMode(str, Enum):
     AUTO   = "auto"
 
 class OnDemandPriority(str, Enum):
-    HIGH   = "high"
-    NORMAL = "normal"
-    LOW    = "low"
+    LOWEST  = "lowest"
+    LOW     = "low"
+    NORMAL  = "normal"
+    HIGH    = "high"
+    HIGHEST = "highest"
 
-class ModelDemandsSpec(BaseModel):
-    vram: Optional[Union[str, int]] = Field(default=None, description="Estimated VRAM as a size string (e.g., \"14GB\") or bytes integer.")
-    ram: Optional[Union[str, int]] = Field(default=None, description="Estimated system RAM as a size string (e.g., \"2GB\") or bytes integer.")
+class DeviceDemandSpec(BaseModel):
+    device: str = Field(..., description="Device the memory is required on (e.g., \"cuda:0\", \"cuda\", \"cpu\", \"mps\", \"auto\").")
+    memory: Union[str, int] = Field(..., description="Memory required on this device as a size string (e.g., \"14GB\") or bytes integer.")
 
 class CommonModelConfig(BaseModel):
     provider: ModelProvider = Field(..., description="Source the model is loaded from.")
@@ -258,7 +260,7 @@ class CommonModelComponentConfig(CommonComponentConfig):
     low_cpu_mem_usage: Union[bool, str] = Field(default=False, description="Whether to load the model with reduced CPU RAM usage.")
     peft_adapter: Optional[List[PeftAdapterConfig]] = Field(default=None, description="PEFT adapter(s) loaded on top of the base model; accepts a single entry or a list for stacking.")
     preload: bool = Field(default=True, description="Whether to load the model at controller startup.")
-    demands: Optional[ModelDemandsSpec] = Field(default=None, description="Memory the model demands at load time; used by the residency manager.")
+    demands: Optional[List[DeviceDemandSpec]] = Field(default=None, description="Per-device memory the model demands at load time; used by the residency manager.")
     on_demand: Union[bool, OnDemandConfig] = Field(default=False, description="Whether to load and unload the model on demand; accepts a config object for fine-tuning.")
 
     @model_validator(mode="before")
@@ -331,6 +333,13 @@ class CommonModelComponentConfig(CommonComponentConfig):
             values["peft_adapter"] = [ peft_adapter ]
         return values
 
+    @model_validator(mode="before")
+    def normalize_demands(cls, values: Dict[str, Any]):
+        demands = values.get("demands", None)
+        if demands is not None and not isinstance(demands, list):
+            values["demands"] = [ demands ]
+        return values
+
     @field_validator("precision")
     def validate_precision(cls, value: Optional[ModelPrecision]) -> Optional[ModelPrecision]:
         if value is None or cls.is_supported_precision(value):
@@ -339,9 +348,8 @@ class CommonModelComponentConfig(CommonComponentConfig):
 
     @model_validator(mode="after")
     def validate_demands_required(self):
-        if bool(self.on_demand):
-            if self.demands is None or self.demands.vram is None:
-                raise ValueError("'demands.vram' is required when 'on_demand' is enabled")
+        if bool(self.on_demand) and not self.demands:
+            raise ValueError("'demands' is required when 'on_demand' is enabled")
         return self
 
     @classmethod

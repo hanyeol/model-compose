@@ -95,10 +95,12 @@ class SfizzRenderer:
         # is ignored — any note on any channel plays through this instrument.
         if message.type == "control_change":
             self.synth.cc(delay, message.control, message.value)
+
             return
 
         if message.type == "note_on" and message.velocity > 0:
             self.synth.note_on(delay, message.note, message.velocity)
+
             return
 
         # Zero-velocity note_on is the MIDI idiom for note_off.

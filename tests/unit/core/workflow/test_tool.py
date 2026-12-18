@@ -167,12 +167,13 @@ class TestWorkflowToolGenerator:
         assert list(sig.parameters) == ["input", "context"]
 
     def test_generated_function_handles_empty_input(self) -> None:
-        # A workflow with no inputs still needs a callable; the generator injects `_`.
+        # A workflow with no inputs produces a callable with only `context`; a leading
+        # underscore placeholder would be rejected by FastMCP's parameter validator.
         schema = _schema([])
         tool = WorkflowToolGenerator().generate(schema.workflow_id, schema, _noop_runner)
 
         sig = inspect.signature(tool.function)
-        assert list(sig.parameters) == ["_", "context"]
+        assert list(sig.parameters) == ["context"]
 
     @pytest.mark.anyio
     async def test_generated_function_delegates_to_runner_with_named_input_dict(self) -> None:

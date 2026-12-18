@@ -158,6 +158,7 @@ class TestFFmpegVideoSceneDetectorAsync:
         owner.id = "vsd"
 
         owner.config = MagicMock()
+        owner.config.acceleration = None
 
         VideoSceneDetectorDriver.__init__(service, owner, False)
 

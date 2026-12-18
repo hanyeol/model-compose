@@ -121,6 +121,69 @@ class TestCancelWhileQueued:
             await q.stop(timeout=1.0)
 
 
+class TestPriorityOrdering:
+    @pytest.mark.anyio
+    async def test_higher_priority_runs_first(self):
+        """When the single worker is busy, items waiting in the queue must be
+        pulled by descending priority."""
+        executed = []
+        gate = asyncio.Event()
+
+        async def handler(tag):
+            await gate.wait()
+            executed.append(tag)
+            return tag
+
+        q = WorkQueue(max_concurrent_count=1, handler=handler)
+        await q.start()
+        try:
+            # First item occupies the worker so the rest queue up behind it.
+            warmup = await q.schedule("warmup")
+            await asyncio.sleep(0)
+
+            low = await q.schedule("low", priority=-1)
+            mid = await q.schedule("mid", priority=5)
+            high_a = await q.schedule("high_a", priority=10)
+            zero = await q.schedule("zero", priority=0)
+            high_b = await q.schedule("high_b", priority=10)
+
+            gate.set()
+            await asyncio.gather(warmup, low, mid, high_a, zero, high_b)
+
+            # warmup was already running; remaining order is by priority desc,
+            # with FIFO within the same priority.
+            assert executed == ["warmup", "high_a", "high_b", "mid", "zero", "low"]
+        finally:
+            await q.stop(timeout=1.0)
+
+    @pytest.mark.anyio
+    async def test_default_priority_is_fifo(self):
+        """Without priority arguments the queue must remain FIFO, preserving
+        the pre-QoS behavior for existing callers."""
+        executed = []
+        gate = asyncio.Event()
+
+        async def handler(tag):
+            await gate.wait()
+            executed.append(tag)
+            return tag
+
+        q = WorkQueue(max_concurrent_count=1, handler=handler)
+        await q.start()
+        try:
+            warmup = await q.schedule("warmup")
+            await asyncio.sleep(0)
+
+            futs = [await q.schedule(f"t{i}") for i in range(4)]
+
+            gate.set()
+            await asyncio.gather(warmup, *futs)
+
+            assert executed == ["warmup", "t0", "t1", "t2", "t3"]
+        finally:
+            await q.stop(timeout=1.0)
+
+
 class TestCancelWhileRunning:
     @pytest.mark.anyio
     async def test_running_handler_is_cancelled_when_future_cancelled(self):

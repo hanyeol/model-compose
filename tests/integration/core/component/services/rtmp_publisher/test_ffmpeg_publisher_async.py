@@ -157,6 +157,7 @@ class TestFFmpegRtmpPublisherAsync:
         owner.id = "rtmp"
 
         owner.config = MagicMock()
+        owner.config.acceleration = None
 
         RtmpPublisherDriver.__init__(service, owner, False)
 

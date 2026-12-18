@@ -41,6 +41,10 @@ def make_mock_action_owner() -> MagicMock:
         return await asyncio.get_running_loop().run_in_executor(None, functools.partial(fn, *args, **kwargs))
 
     owner.run_in_executor = _run_in_executor
+    # ffmpeg-based component services check `owner.config.acceleration` to pick
+    # the HW vs CPU path. Default to None so tests take the CPU path unless
+    # they opt into HW acceleration explicitly.
+    owner.config.acceleration = None
     return owner
 
 

@@ -18,7 +18,7 @@ lifecycle without touching real inference backends.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, AsyncIterator, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 
 import pytest
 
@@ -82,6 +82,13 @@ def _make_config(
     on_demand: Any = False,
     max_concurrent_count: int = 0,
 ) -> HuggingfaceTextClassificationModelComponentConfig:
+    # `demands` is required by the residency manager whenever on_demand is
+    # enabled. Tests don't exercise real memory accounting, so a trivial CPU
+    # demand is enough to satisfy the validator.
+    extra: Dict[str, Any] = {}
+    if on_demand:
+        extra["demands"] = [{"device": "cpu", "memory": "1MB"}]
+
     return HuggingfaceTextClassificationModelComponentConfig(
         id="fake-model",
         type="model",
@@ -94,6 +101,7 @@ def _make_config(
         actions=[{"id": "classify", "default": True, "text": "stub"}],
         preload=preload,
         on_demand=on_demand,
+        **extra,
     )
 
 
@@ -245,8 +253,12 @@ async def _scenario_streaming_blocks_idle_unload() -> None:
     )
     component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
     component._driver_cls = StreamingFakeDriver  # type: ignore[attr-defined]
-    # Reconstruct driver with streaming behavior.
+    # Reconstruct driver with streaming behavior. The lifecycle manager
+    # caches the driver reference at __init__ time, so rewire it too —
+    # otherwise prepare/evict touch the original driver while run() routes
+    # through the streaming replacement.
     component.driver = StreamingFakeDriver(component, component.daemon)
+    component._lifecycle_manager._driver = component.driver  # type: ignore[attr-defined]
     driver: StreamingFakeDriver = component.driver  # type: ignore[assignment]
     driver._stream_chunks = 4
     driver._stream_delay = 0.1  # total stream time = 0.4s, well past idle_timeout
@@ -294,6 +306,10 @@ async def _scenario_shutdown_cancels_idle_timer() -> None:
 
     await component.stop()
     await component.teardown()
+
+    # stop() cancels the idle timer fire-and-forget. Yield once so the
+    # cancelling task can finish unwinding before we snapshot all_tasks.
+    await asyncio.sleep(0)
 
     assert driver.unload_calls == 1, "stop() must unload the loaded model"
     # Any lingering idle timer task would raise warnings or run after teardown;

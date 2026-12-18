@@ -174,6 +174,7 @@ class TestFFmpegVideoFrameExtractorAsync:
         owner.id = "vfe"
 
         owner.config = MagicMock()
+        owner.config.acceleration = None
 
         VideoFrameExtractorDriver.__init__(service, owner, False)
 

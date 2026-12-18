@@ -184,6 +184,7 @@ class TestFFmpegVideoConverterAsync:
         owner.id = "vc"
 
         owner.config = MagicMock()
+        owner.config.acceleration = None
 
         VideoConverterDriver.__init__(service, owner, False)
 

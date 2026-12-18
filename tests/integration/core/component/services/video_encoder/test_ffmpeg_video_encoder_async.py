@@ -210,6 +210,7 @@ class TestFFmpegVideoEncoderAsync:
         owner.id = "ve"
 
         owner.config = MagicMock()
+        owner.config.acceleration = None
 
         VideoEncoderDriver.__init__(service, owner, False)
 

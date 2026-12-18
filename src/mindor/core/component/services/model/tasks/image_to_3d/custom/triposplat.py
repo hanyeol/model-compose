@@ -35,11 +35,13 @@ class TripoSplatImageTo3DTaskAction(ImageTo3DTaskAction):
         config: TripoSplatImageTo3DModelActionConfig,
         pipeline: Any,
         device: torch.device,
+        cpu_offload: bool,
     ):
         super().__init__(owner, config)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
+        self.cpu_offload: bool = cpu_offload
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -83,17 +85,54 @@ class TripoSplatImageTo3DTaskAction(ImageTo3DTaskAction):
 
     def _render(self, image: PILImage.Image, params: Dict[str, Any]) -> Model3DStreamResource:
         seed = params["seed"] if params["seed"] is not None else 42
+        image = image.convert("RGBA") if image.mode != "RGBA" else image
 
-        gaussian, _ = self.pipeline.run(
-            image.convert("RGBA") if image.mode != "RGBA" else image,
-            seed=seed,
-            steps=params["steps"],
-            guidance_scale=params["guidance_scale"],
-            shift=params["shift"],
-            num_gaussians=params["num_gaussians"],
-            erode_radius=params["erode_radius"],
-            show_progress=False,
-        )
+        if self.cpu_offload:
+            import torch
+
+            num_gaussians = self.pipeline._validate_num_gaussians(params["num_gaussians"])
+            generator = torch.Generator(device=self.device).manual_seed(seed)
+
+            with torch.no_grad():
+                self.pipeline.rmbg.to(self.device)
+                image = self.pipeline.preprocess_image(image, erode_radius=params["erode_radius"])
+                self.pipeline.rmbg.to("cpu")
+                torch.cuda.empty_cache()
+
+                self.pipeline.dinov3.to(self.device)
+                self.pipeline.vae_encoder.to(self.device)
+                conditioning = self.pipeline.encode_image(image, generator=generator)
+                self.pipeline.dinov3.to("cpu")
+                self.pipeline.vae_encoder.to("cpu")
+                torch.cuda.empty_cache()
+
+                self.pipeline.flow_model.to(self.device)
+                latent = self.pipeline.sample_latent(
+                    conditioning,
+                    steps=params["steps"],
+                    guidance_scale=params["guidance_scale"],
+                    shift=params["shift"],
+                    generator=generator,
+                    show_progress=False,
+                )["latent"]
+                self.pipeline.flow_model.to("cpu")
+                torch.cuda.empty_cache()
+
+                self.pipeline.decoder.to(self.device)
+                gaussian = self.pipeline.decode_latent(latent, num_gaussians=num_gaussians)
+                self.pipeline.decoder.to("cpu")
+                torch.cuda.empty_cache()
+        else:
+            gaussian, _ = self.pipeline.run(
+                image,
+                seed=seed,
+                steps=params["steps"],
+                guidance_scale=params["guidance_scale"],
+                shift=params["shift"],
+                num_gaussians=params["num_gaussians"],
+                erode_radius=params["erode_radius"],
+                show_progress=False,
+            )
 
         format = params["format"]
         output_path = get_temporary_path(format)
@@ -168,7 +207,7 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
                 dinov3_path            = os.path.join(model_path, "clip_vision/dino_v3_vit_h.safetensors"),
                 flux2_vae_encoder_path = os.path.join(model_path, "vae/flux2-vae.safetensors"),
                 rmbg_path              = os.path.join(model_path, "background_removal/birefnet.safetensors"),
-                device                 = str(device),
+                device                 = "cpu" if self.config.cpu_offload else str(device),
             )
 
         pipeline = await self._run_in_executor(_load)
@@ -181,4 +220,5 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
             action,
             self.pipeline,
             self.device,
+            bool(self.config.cpu_offload),
         ).run(context)

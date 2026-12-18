@@ -2857,6 +2857,169 @@ component:
 
 ---
 
+## 10.8 On-Demand Model Loading
+
+On-demand loading lets model components **lazy-load on first use** and **auto-unload when idle or when another model needs the memory**. It is the natural policy when you have more declared models than fit in device memory at once — for example, three different 7B models sharing a 24 GB GPU, used one at a time.
+
+The feature is **opt-in per component**. Non-model components are unaffected. Without on-demand, models behave as before: preloaded at controller startup and resident for the process lifetime.
+
+### When to Use
+
+Enable on-demand for a component when **any** of the following is true:
+
+- Multiple heavy models share one GPU and are not used concurrently
+- Some models are called frequently and others rarely (reclaim memory for the active set)
+- You want a fast controller startup for development (skip preload)
+
+Leave on-demand **off** for components that are always hot: embedding models backing a vector store, a routing classifier on every request, etc. Those should preload and stay resident.
+
+### Enabling On-Demand
+
+Three fields on a model component control the lifecycle:
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false            # skip load at controller startup
+  on_demand: true           # unload when idle / under memory pressure
+  demands:
+    - device: cuda:0
+      memory: 14GB          # per-device memory this model needs
+```
+
+- `preload` (default `true`) — load at controller startup. Set to `false` to defer until first request.
+- `on_demand` (default `false`) — enable auto-unload. Accepts `true` (uses defaults) or a config object (see [Tuning](#tuning-on-demand-behavior) below).
+- `demands` (required when `on_demand: true`) — declared memory per device. The residency manager uses this to decide which model to evict when space is needed. A single-device model can also be written as a flat object: `demands: { device: cuda:0, memory: 14GB }`.
+
+**Combinations:**
+
+| `preload` | `on_demand` | Behavior |
+|---|---|---|
+| `true` (default) | `false` (default) | Load at startup, stay resident forever. **Legacy default.** |
+| `false` | `false` | Load on first request, stay resident after. |
+| `false` | `true` | Load on first request, auto-unload when idle. Most common for on-demand. |
+| `true` | `true` | Load at startup, but may still be unloaded under memory pressure. |
+
+### How It Works
+
+**At startup:** Components with `preload: true` load and claim their declared memory in the residency ledger. Components with `preload: false` just register with the ledger and wait. The log line `Component 'X': model will be loaded on demand` confirms a component is waiting.
+
+**On first request:** The lifecycle manager admits the request (checking whether declared memory fits on the target device, evicting other on-demand models if needed), then loads the model. Elapsed time is logged as `Component 'X': model loaded in Ys`. Subsequent requests reuse the resident model.
+
+**When idle:** After the last in-flight request finishes, an idle timer starts (default **5 minutes**). If no new request arrives before it fires, the model is unloaded. Each new request resets the timer. Log lines: `idle timeout reached, evicting model` → `model unloaded`.
+
+**Under memory pressure:** When a component asks for admission and the device doesn't have room, the residency manager picks eviction candidates on that device — lowest-priority first, then least-recently-used — and unloads them before admitting the newcomer. If no evictable candidate exists, the request waits (up to `admission_timeout`) and eventually fails with `InsufficientMemoryError`.
+
+**Device scope:** Only cuda devices are capacity-tracked. `cpu` and `mps` are treated as **unbounded** — on-demand is still useful there for idle unload, but admission never blocks for memory. This matches the reality that CPU RAM pressure is handled by the OS, and Apple Silicon unified memory doesn't expose a usable "free" number.
+
+### Tuning On-Demand Behavior
+
+The `on_demand` field can be a config object with these knobs (all have defaults):
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false
+  demands:
+    - device: cuda:0
+      memory: 14GB
+  on_demand:
+    priority: normal          # lowest | low | normal | high | highest
+    idle_timeout: 5m          # unload after this much idle time; "0s" disables
+    cooldown_period: 30s      # protect from re-eviction right after unload
+    eviction_grace_period: 10s # protect from eviction right after load
+    admission_timeout: 30s    # fail an admission request that can't be satisfied within this window
+```
+
+- **`priority`** — governs eviction order. When memory is tight, the residency manager evicts the lowest-priority candidates first. Use `high` or `highest` for latency-sensitive models; `low` or `lowest` for background / batch jobs. Within the same priority, least-recently-used goes first.
+- **`idle_timeout`** — how long a model may sit idle before auto-unload. Longer values trade memory for fewer reloads. Set `"0s"` to disable idle unload (model stays until evicted by pressure).
+- **`cooldown_period`** — after a model is unloaded, it is protected from being chosen as an eviction candidate for this window. Prevents thrashing (unload → immediately reload → unload again).
+- **`eviction_grace_period`** — after a model is loaded, it is protected from being chosen as an eviction candidate for this window. Guards a freshly loaded model from being kicked out before it serves its first request.
+- **`admission_timeout`** — maximum wait for an admission request. If the device stays full past this window (every candidate is pinned by in-use requests, cooldown, or grace), the request raises `InsufficientMemoryError`.
+
+Duration fields accept strings (`"5m"`, `"30s"`, `"500ms"`) or numeric seconds (`30`, `0.5`).
+
+### Multiple Models on One GPU
+
+```yaml
+components:
+  - id: generator
+    type: model
+    task: text-generation
+    model: meta-llama/Llama-2-7b-hf
+    device: cuda
+    preload: false
+    on_demand:
+      priority: high        # evicted last
+      idle_timeout: 10m
+    demands:
+      - device: cuda:0
+        memory: 14GB
+
+  - id: classifier
+    type: model
+    task: text-classification
+    model: distilbert-base-uncased
+    device: cuda
+    preload: false
+    on_demand:
+      priority: low         # evicted first
+      idle_timeout: 2m
+    demands:
+      - device: cuda:0
+        memory: 1GB
+
+  - id: embedder
+    type: model
+    task: text-embedding
+    model: sentence-transformers/all-MiniLM-L6-v2
+    device: cuda
+    preload: true           # always resident
+    demands:
+      - device: cuda:0
+        memory: 500MB
+```
+
+On a 16 GB GPU, this configuration keeps the embedder permanently resident (500 MB), loads the generator or classifier on demand, and when both compete, the `low`-priority classifier is unloaded first.
+
+### Observability
+
+On-demand transitions log at `INFO` level:
+
+| Event | Log line |
+|---|---|
+| Startup, no preload | `Component 'X': model will be loaded on demand` |
+| Startup, preload done | `Component 'X': model preloaded in Ys` |
+| Lazy load after a request | `Component 'X': model loaded in Ys` |
+| Idle timer fires | `Component 'X': idle timeout reached, evicting model` |
+| Unload complete | `Component 'X': model unloaded` |
+| Eviction by residency manager | `Evicting candidate 'X' failed: ...` (only on failure) |
+
+Lifecycle state is also readable programmatically via the `lifecycle_state` property on the component (values from `UNLOADED` / `LOADING` / `LOADED` / `UNLOADING` / `ERROR`), but this is primarily a debugging aid — normal operation does not need to inspect it.
+
+### Troubleshooting
+
+**`'demands' is required when 'on_demand' is enabled`** — on-demand needs the memory hint to decide eviction. Add a `demands` entry for each device the model uses.
+
+**`InsufficientMemoryError: admission timeout`** — the device stays full past `admission_timeout`. Causes and remedies:
+- All candidates are in use (counters > 0). Nothing to do but wait or raise `admission_timeout`.
+- Candidates are in `cooldown_period` or `eviction_grace_period`. Lower those windows if thrashing isn't a concern.
+- Declared `memory` is larger than any single eviction can free (e.g. one `cuda:0` entry at 20 GB on a 16 GB GPU). Lower the demand, or free memory outside model-compose.
+
+**Model unloads too aggressively** — raise `idle_timeout`, or move the component to `preload: true` + `on_demand: false` if it should never unload.
+
+**Model reloads too often (thrashing)** — raise `cooldown_period` and/or `eviction_grace_period`, or raise this model's `priority` so lower-priority candidates are evicted first.
+
+**Mac / CPU: on-demand "works" but memory isn't tracked** — expected. `cpu` and `mps` are treated as unbounded in the residency ledger (admission never blocks for memory). Idle unload still fires, which is the useful part on a laptop.
+
+---
+
 ## Next Steps
 
 Try it out:

@@ -27,14 +27,14 @@ component:
 | `driver` | string | `huggingface` | Inference framework: `huggingface`, `unsloth`, `vllm`, `llamacpp`, `custom` (availability depends on task) |
 | `model` | string/object | **required** | Model identifier or configuration object (see below) |
 | `device_mode` | string | `auto` | Device allocation mode: `auto`, `single` |
-| `device` | string | `cpu` | Computation device: `cpu`, `cuda`, `cuda:0`, etc. |
+| `device` | string | `auto` | Computation device: `auto`, `cpu`, `cuda`, `cuda:0`, `mps` |
 | `precision` | string | `null` | Numerical precision: `auto`, `float32`, `float16`, `bfloat16` |
 | `quantization` | string/object | `null` | Quantization type shorthand (`int8`, `int4`, `fp4`, `nf4`) or `{ type, compute_dtype?, double_quant? }` |
 | `low_cpu_mem_usage` | boolean | `false` | Load model with minimal CPU RAM usage |
 | `peft_adapter` | array | `null` | PEFT adapters (e.g. LoRA) to register on top of the base model. Each entry declares `{ type, name, model }`; actions reference entries by `name` and supply the activation `weight` (see action-level `peft_adapter` below) |
-| `preload` | boolean | `true` | Load the model at startup |
-| `on_demand` | boolean/object | `false` | Enable on-demand loading; `true` uses defaults, or `{ priority, idle_timeout }` |
-| `runtime_spec` | object | `null` | Runtime hints — `{ vram, ram }` in MB |
+| `preload` | boolean | `true` | Load the model at controller startup |
+| `on_demand` | boolean/object | `false` | Enable on-demand lazy load + auto-unload. `true` uses defaults; object form accepts `{ priority, idle_timeout, cooldown_period, eviction_grace_period, admission_timeout }` (see On-Demand Loading below) |
+| `demands` | array/object | `null` | Per-device memory the model needs at load time. Required when `on_demand` is enabled. Each entry is `{ device, memory }`; a single entry may be written as a flat object |
 | `fast_tokenizer` | boolean | `true` | Use fast tokenizer if available (language-model tasks only) |
 | `max_seq_length` | integer | `2048` | Maximum sequence length (language-model tasks only) |
 
@@ -104,6 +104,66 @@ component:
         weight: 0.7
       - name: assistant
         weight: 0.8
+```
+
+### On-Demand Loading
+
+On-demand loading lets model components lazy-load on first use and auto-unload when idle or when another model needs the memory. See the [On-Demand Model Loading](../../../user-guide/10-local-ai-models.md#108-on-demand-model-loading) section of the user guide for the full behavior overview.
+
+**`on_demand` field** — set to `true` to enable with defaults, or provide a config object:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `priority` | string | `normal` | Eviction order under memory pressure: `lowest`, `low`, `normal`, `high`, `highest`. Lower priority is evicted first; LRU within the same priority |
+| `idle_timeout` | duration | `"300s"` | Unload after this much idle time. `"0s"` disables auto-unload |
+| `cooldown_period` | duration | `"30s"` | After unload, protect the component from being re-selected as an eviction candidate for this window (anti-thrashing) |
+| `eviction_grace_period` | duration | `"10s"` | After load, protect the component from being selected as an eviction candidate for this window |
+| `admission_timeout` | duration | `"30s"` | Maximum wait for an admission request. Exceeding this raises `InsufficientMemoryError` |
+
+Duration fields accept strings (`"5m"`, `"500ms"`) or numeric seconds (`30`, `0.5`).
+
+**`demands` field** — required when `on_demand` is enabled. Declares per-device memory the model needs at load time; used by the residency manager to decide which models to evict when space is needed. Only cuda devices are capacity-tracked (cpu and mps are treated as unbounded for admission, though reservations are still recorded).
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `device` | string | **required** | Target device (e.g. `cuda:0`, `cuda`, `cpu`, `mps`, `auto`) |
+| `memory` | string/integer | **required** | Memory required on this device as a size string (`"14GB"`) or bytes integer |
+
+A single-device model may use a flat object (auto-wrapped to a list):
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false
+  on_demand: true
+  demands:
+    device: cuda:0
+    memory: 14GB
+```
+
+Full form with multiple devices and a tuned `on_demand`:
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false
+  on_demand:
+    priority: high
+    idle_timeout: 10m
+    cooldown_period: 1m
+    eviction_grace_period: 15s
+    admission_timeout: 1m
+  demands:
+    - device: cuda:0
+      memory: 14GB
+    - device: cpu
+      memory: 2GB
 ```
 
 ## Task Types and Examples

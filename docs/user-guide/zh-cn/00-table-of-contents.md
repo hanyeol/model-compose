@@ -177,6 +177,7 @@
 - 10.5 [使用 LoRA/PEFT 适配器](./10-local-ai-models.md#105-使用-lorapeft-适配器)
 - 10.6 [模型服务框架](./10-local-ai-models.md#106-模型服务框架)
 - 10.7 [性能优化技巧](./10-local-ai-models.md#107-性能优化技巧)
+- 10.8 [按需模型加载](./10-local-ai-models.md#108-按需模型加载)
 
 ## 11. [模型训练](./11-model-training.md)
 - 11.1 [训练概述](./11-model-training.md#111-训练概述)

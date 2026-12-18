@@ -2713,6 +2713,169 @@ component:
 
 ---
 
+## 10.8 按需模型加载
+
+按需加载让模型组件**在首次使用时延迟加载**,并在**空闲或其他模型需要内存时自动卸载**。当声明的模型数量超过设备内存一次可容纳的数量时,这是自然的策略 —— 例如,三个不同的 7B 模型共享 24 GB GPU,交替使用。
+
+该功能**按组件选择启用**。非模型组件不受影响。不启用按需加载时,模型行为与以前一致:在控制器启动时预加载,并在进程生命周期内驻留。
+
+### 何时使用
+
+当**满足任何**以下条件时,为组件启用按需加载:
+
+- 多个重型模型共享一块 GPU 且不并发使用
+- 某些模型频繁调用,其他偶尔调用(为活跃集合回收内存)
+- 希望开发时控制器启动更快(跳过预加载)
+
+**保持关闭**按需加载适用于始终处于热态的组件:支撑向量存储的嵌入模型、每次请求都要调用的路由分类器等。这些应预加载并常驻。
+
+### 启用按需加载
+
+模型组件的三个字段控制生命周期:
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false            # 控制器启动时不加载
+  on_demand: true           # 空闲时 / 内存压力下卸载
+  demands:
+    - device: cuda:0
+      memory: 14GB          # 该模型每个设备需要的内存
+```
+
+- `preload`(默认 `true`)—— 控制器启动时加载。设为 `false` 则延迟到首次请求。
+- `on_demand`(默认 `false`)—— 启用自动卸载。接受 `true`(使用默认值)或配置对象(见下方[调优](#按需行为调优))。
+- `demands`(`on_demand: true` 时必需)—— 每个设备的声明内存。驻留管理器用此决定在需要空间时逐出哪个模型。单设备模型也可写成扁平对象:`demands: { device: cuda:0, memory: 14GB }`。
+
+**组合:**
+
+| `preload` | `on_demand` | 行为 |
+|---|---|---|
+| `true`(默认) | `false`(默认) | 启动时加载,永远驻留。**旧版默认。** |
+| `false` | `false` | 首次请求时加载,之后驻留。 |
+| `false` | `true` | 首次请求时加载,空闲时自动卸载。按需加载最常见形式。 |
+| `true` | `true` | 启动时加载,但仍可能因内存压力被卸载。 |
+
+### 工作方式
+
+**启动时:** `preload: true` 的组件加载并在驻留账本中声明内存。`preload: false` 的组件只是在账本中注册并等待。日志行 `Component 'X': model will be loaded on demand` 确认组件处于等待状态。
+
+**首次请求时:** 生命周期管理器先执行准入(检查声明内存是否能放入目标设备,必要时逐出其他按需模型),然后加载模型。耗时记录为 `Component 'X': model loaded in Ys`。后续请求复用驻留的模型。
+
+**空闲时:** 最后一个处理中的请求完成后,启动空闲计时器(默认 **5 分钟**)。计时器触发前若无新请求到达,则卸载模型。每个新请求重置计时器。日志:`idle timeout reached, evicting model` → `model unloaded`。
+
+**内存压力下:** 当组件请求准入而设备没有空间时,驻留管理器在该设备上挑选逐出候选 —— 优先级最低的在前,同级则最久未使用的在前 —— 卸载后再准入新请求。若无可逐出候选,请求会等待(最长 `admission_timeout`),最终以 `InsufficientMemoryError` 失败。
+
+**设备范围:** 仅 cuda 设备被容量追踪。`cpu` 和 `mps` 被视为**无边界(unbounded)** —— 这些设备上按需的空闲卸载仍然有用,但准入从不会因内存阻塞。这符合现实:CPU RAM 压力由 OS 处理,而 Apple Silicon 统一内存并不暴露可用的"free"数值。
+
+### 按需行为调优
+
+`on_demand` 字段也可以是配置对象(全部字段都有默认值):
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false
+  demands:
+    - device: cuda:0
+      memory: 14GB
+  on_demand:
+    priority: normal          # lowest | low | normal | high | highest
+    idle_timeout: 5m          # 此时长空闲后卸载;"0s" 禁用
+    cooldown_period: 30s      # 卸载后防止再被逐出的窗口
+    eviction_grace_period: 10s # 加载后防止被逐出的窗口
+    admission_timeout: 30s    # 此窗口内准入不成功则失败
+```
+
+- **`priority`** —— 决定逐出顺序。内存紧张时,驻留管理器先逐出优先级最低的候选。对延迟敏感的模型用 `high` 或 `highest`;后台/批量作业用 `low` 或 `lowest`。同优先级内按 LRU。
+- **`idle_timeout`** —— 模型可空闲多久后自动卸载。较大值以内存换取更少重新加载。设为 `"0s"` 禁用空闲卸载(仅由内存压力逐出)。
+- **`cooldown_period`** —— 模型卸载后,此窗口内不会被选为逐出候选。防止抖动(卸载→立即重载→再卸载)。
+- **`eviction_grace_period`** —— 模型加载后,此窗口内不会被选为逐出候选。保护刚加载的模型在首次请求前不被赶出。
+- **`admission_timeout`** —— 准入请求的最大等待。若设备在此窗口后仍满(所有候选被使用中、cooldown 或 grace 固定),请求抛出 `InsufficientMemoryError`。
+
+时长字段接受字符串(`"5m"`、`"30s"`、`"500ms"`)或数字秒(`30`、`0.5`)。
+
+### 一块 GPU 多个模型
+
+```yaml
+components:
+  - id: generator
+    type: model
+    task: text-generation
+    model: meta-llama/Llama-2-7b-hf
+    device: cuda
+    preload: false
+    on_demand:
+      priority: high        # 最后被逐出
+      idle_timeout: 10m
+    demands:
+      - device: cuda:0
+        memory: 14GB
+
+  - id: classifier
+    type: model
+    task: text-classification
+    model: distilbert-base-uncased
+    device: cuda
+    preload: false
+    on_demand:
+      priority: low         # 最先被逐出
+      idle_timeout: 2m
+    demands:
+      - device: cuda:0
+        memory: 1GB
+
+  - id: embedder
+    type: model
+    task: text-embedding
+    model: sentence-transformers/all-MiniLM-L6-v2
+    device: cuda
+    preload: true           # 始终驻留
+    demands:
+      - device: cuda:0
+        memory: 500MB
+```
+
+在 16 GB GPU 上,此配置使 embedder 永久驻留(500 MB),按需加载 generator 或 classifier,当两者竞争时,`low` 优先级 classifier 先被卸载。
+
+### 可观察性
+
+按需状态转换以 `INFO` 级别记录:
+
+| 事件 | 日志行 |
+|---|---|
+| 启动,无预加载 | `Component 'X': model will be loaded on demand` |
+| 启动,预加载完成 | `Component 'X': model preloaded in Ys` |
+| 请求后延迟加载 | `Component 'X': model loaded in Ys` |
+| 空闲计时器触发 | `Component 'X': idle timeout reached, evicting model` |
+| 卸载完成 | `Component 'X': model unloaded` |
+| 驻留管理器逐出 | `Evicting candidate 'X' failed: ...`(仅失败时) |
+
+生命周期状态也可通过组件的 `lifecycle_state` 属性以编程方式读取(值为 `UNLOADED` / `LOADING` / `LOADED` / `UNLOADING` / `ERROR` 之一),但主要用于调试 —— 正常运行无需检查。
+
+### 故障排除
+
+**`'demands' is required when 'on_demand' is enabled`** —— 按需加载需要内存提示来决定逐出。为模型使用的每个设备添加 `demands` 条目。
+
+**`InsufficientMemoryError: admission timeout`** —— 设备在 `admission_timeout` 之后仍满。原因与补救:
+- 所有候选都在使用中(counter > 0)。只能等待或增加 `admission_timeout`。
+- 候选处于 `cooldown_period` 或 `eviction_grace_period`。若不担心抖动可缩短这些窗口。
+- 声明的 `memory` 大于单次逐出可释放的量(例如一块 16 GB GPU 上 `cuda:0` 20 GB 的条目)。降低需求,或在 model-compose 之外释放内存。
+
+**模型卸载过于积极** —— 提高 `idle_timeout`,或将组件改为 `preload: true` + `on_demand: false` 使其永不卸载。
+
+**模型过频繁重载(抖动)** —— 提高 `cooldown_period` 和/或 `eviction_grace_period`,或提高此模型的 `priority` 使低优先级候选先被逐出。
+
+**Mac / CPU:按需"工作"但内存未追踪** —— 符合预期。`cpu` 和 `mps` 在驻留账本中被视为无边界(准入不因内存阻塞)。空闲卸载仍然生效 —— 这正是在笔记本上有用的部分。
+
+---
+
 ## 下一步
 
 试试看：

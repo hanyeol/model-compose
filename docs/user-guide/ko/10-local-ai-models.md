@@ -2713,6 +2713,169 @@ component:
 
 ---
 
+## 10.8 온디맨드 모델 로딩
+
+온디맨드 로딩은 모델 컴포넌트를 **첫 사용 시 로드**하고, **유휴 상태가 되거나 다른 모델이 메모리를 필요로 할 때 자동으로 언로드**하는 기능입니다. 선언된 모델이 디바이스 메모리에 동시에 모두 들어가지 않을 때 자연스러운 정책입니다 — 예를 들어 24 GB GPU에서 서로 다른 7B 모델 세 개를 교대로 사용하는 경우.
+
+이 기능은 **컴포넌트별로 opt-in** 입니다. 모델이 아닌 컴포넌트는 영향을 받지 않습니다. 온디맨드를 켜지 않으면 기존처럼 모델은 컨트롤러 시작 시 로드되어 프로세스 수명 동안 상주합니다.
+
+### 사용 시점
+
+다음 중 **하나라도** 해당되면 컴포넌트에 온디맨드를 켜는 것이 좋습니다:
+
+- 여러 대형 모델이 하나의 GPU를 공유하고 동시에 사용되지는 않음
+- 일부 모델은 자주, 다른 일부는 가끔 호출됨 (활성 세트를 위해 메모리 회수)
+- 개발 중 컨트롤러 시작을 빠르게 하고 싶음 (preload 건너뛰기)
+
+항상 뜨거운(hot) 컴포넌트는 **온디맨드를 끄는 게** 맞습니다: 벡터 스토어의 임베딩 모델, 매 요청마다 호출되는 라우팅 분류기 등. 이런 것들은 preload 후 상주시켜야 합니다.
+
+### 온디맨드 활성화
+
+모델 컴포넌트의 세 필드가 수명 주기를 제어합니다:
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false            # 컨트롤러 시작 시 로드하지 않음
+  on_demand: true           # 유휴 시 / 메모리 압력 시 언로드
+  demands:
+    - device: cuda:0
+      memory: 14GB          # 이 모델이 디바이스당 필요한 메모리
+```
+
+- `preload` (기본 `true`) — 컨트롤러 시작 시 로드. `false` 로 설정하면 첫 요청까지 지연.
+- `on_demand` (기본 `false`) — 자동 언로드 활성화. `true` (기본값 사용) 또는 config 객체 (아래 [튜닝](#온디맨드-동작-튜닝) 참조).
+- `demands` (`on_demand: true` 시 필수) — 디바이스별 선언 메모리. Residency 매니저가 공간 확보가 필요할 때 어떤 모델을 evict 할지 결정하는 데 사용. 단일 디바이스 모델은 flat 객체로도 작성 가능: `demands: { device: cuda:0, memory: 14GB }`.
+
+**조합:**
+
+| `preload` | `on_demand` | 동작 |
+|---|---|---|
+| `true` (기본) | `false` (기본) | 시작 시 로드, 영원히 상주. **기존 기본값.** |
+| `false` | `false` | 첫 요청 시 로드, 이후 상주. |
+| `false` | `true` | 첫 요청 시 로드, 유휴 시 자동 언로드. 온디맨드의 가장 일반적인 형태. |
+| `true` | `true` | 시작 시 로드하되, 메모리 압력 시 언로드될 수 있음. |
+
+### 동작 방식
+
+**시작 시:** `preload: true` 인 컴포넌트는 로드하고 선언된 메모리를 residency 장부에 등록합니다. `preload: false` 인 컴포넌트는 장부에만 등록되고 대기합니다. 로그 라인 `Component 'X': model will be loaded on demand` 가 대기 상태를 확인시켜 줍니다.
+
+**첫 요청 시:** Lifecycle 매니저가 요청을 admission (선언된 메모리가 대상 디바이스에 들어가는지 확인, 필요하면 다른 온디맨드 모델을 evict) 후 모델을 로드합니다. 경과 시간은 `Component 'X': model loaded in Ys` 로 로깅. 이후 요청은 상주 모델을 재사용합니다.
+
+**유휴 상태일 때:** 마지막 처리 중 요청이 끝난 후 idle timer 가 시작됩니다 (기본 **5분**). timer 가 발화하기 전 새 요청이 오지 않으면 모델이 언로드됩니다. 새 요청마다 timer 가 리셋됩니다. 로그: `idle timeout reached, evicting model` → `model unloaded`.
+
+**메모리 압력 하에서:** 컴포넌트가 admission 을 요청하는데 디바이스에 공간이 없으면, residency 매니저가 해당 디바이스의 eviction 후보를 선정합니다 — 우선순위 낮은 것부터, 동률이면 가장 오래 사용되지 않은 것부터. 후보를 언로드한 후 새 요청을 admit. 만약 evict 가능한 후보가 없으면 요청이 (`admission_timeout` 까지) 대기하다가 `InsufficientMemoryError` 로 실패.
+
+**디바이스 범위:** cuda 디바이스만 용량 추적됩니다. `cpu` 와 `mps` 는 **무제한(unbounded)** 으로 처리 — 이들 디바이스에서도 온디맨드의 idle unload 는 유용하지만, admission 은 메모리 때문에 블록되지 않습니다. CPU RAM 압력은 OS 가 처리하고, Apple Silicon unified memory 는 쓸만한 "free" 수치를 노출하지 않는 현실을 반영.
+
+### 온디맨드 동작 튜닝
+
+`on_demand` 필드는 config 객체로도 지정 가능합니다 (모든 필드 기본값 있음):
+
+```yaml
+component:
+  type: model
+  task: text-generation
+  model: meta-llama/Llama-2-7b-hf
+  device: cuda
+  preload: false
+  demands:
+    - device: cuda:0
+      memory: 14GB
+  on_demand:
+    priority: normal          # lowest | low | normal | high | highest
+    idle_timeout: 5m          # 이 시간 유휴 후 언로드; "0s" 는 비활성화
+    cooldown_period: 30s      # 언로드 직후 재eviction 방지 창
+    eviction_grace_period: 10s # 로드 직후 eviction 방지 창
+    admission_timeout: 30s    # 이 창 안에 admission 이 안 되면 실패
+```
+
+- **`priority`** — eviction 순서를 결정. 메모리가 부족할 때 residency 매니저가 가장 낮은 우선순위 후보부터 evict. 레이턴시가 중요한 모델은 `high` 또는 `highest`; 백그라운드·배치 작업은 `low` 또는 `lowest`. 같은 우선순위 내에서는 LRU.
+- **`idle_timeout`** — 모델이 유휴 상태로 있을 수 있는 시간. 값을 크게 잡으면 reload 횟수는 줄지만 메모리 점유가 길어짐. `"0s"` 로 설정하면 idle unload 비활성화 (오직 메모리 압력에 의해서만 evict).
+- **`cooldown_period`** — 모델 언로드 후 이 창 동안은 eviction 후보로 선정되지 않음. 쓰레싱 (언로드 → 즉시 reload → 또 언로드) 방지.
+- **`eviction_grace_period`** — 모델 로드 후 이 창 동안은 eviction 후보로 선정되지 않음. 갓 로드된 모델이 첫 요청도 처리하기 전에 쫓겨나지 않게 보호.
+- **`admission_timeout`** — admission 요청 최대 대기. 디바이스가 이 창을 넘어서도 가득 차 있으면 (모든 후보가 사용 중이거나 cooldown/grace 로 보호됨) 요청이 `InsufficientMemoryError` 발생.
+
+시간 필드는 문자열 (`"5m"`, `"30s"`, `"500ms"`) 또는 숫자 초 (`30`, `0.5`) 모두 허용.
+
+### 한 GPU 에 여러 모델
+
+```yaml
+components:
+  - id: generator
+    type: model
+    task: text-generation
+    model: meta-llama/Llama-2-7b-hf
+    device: cuda
+    preload: false
+    on_demand:
+      priority: high        # 가장 나중에 evict
+      idle_timeout: 10m
+    demands:
+      - device: cuda:0
+        memory: 14GB
+
+  - id: classifier
+    type: model
+    task: text-classification
+    model: distilbert-base-uncased
+    device: cuda
+    preload: false
+    on_demand:
+      priority: low         # 가장 먼저 evict
+      idle_timeout: 2m
+    demands:
+      - device: cuda:0
+        memory: 1GB
+
+  - id: embedder
+    type: model
+    task: text-embedding
+    model: sentence-transformers/all-MiniLM-L6-v2
+    device: cuda
+    preload: true           # 항상 상주
+    demands:
+      - device: cuda:0
+        memory: 500MB
+```
+
+16 GB GPU 에서 이 구성은 embedder (500 MB) 를 영구 상주시키고, generator 와 classifier 는 온디맨드로 로드하며, 둘이 경합하면 `low` 우선순위 classifier 가 먼저 언로드됩니다.
+
+### 관찰성
+
+온디맨드 상태 전이는 `INFO` 레벨로 로깅됩니다:
+
+| 이벤트 | 로그 라인 |
+|---|---|
+| 시작, preload 없음 | `Component 'X': model will be loaded on demand` |
+| 시작, preload 완료 | `Component 'X': model preloaded in Ys` |
+| 요청 후 지연 로드 | `Component 'X': model loaded in Ys` |
+| Idle timer 발화 | `Component 'X': idle timeout reached, evicting model` |
+| 언로드 완료 | `Component 'X': model unloaded` |
+| Residency 매니저 eviction 실패 | `Evicting candidate 'X' failed: ...` (실패 시만) |
+
+Lifecycle 상태는 컴포넌트의 `lifecycle_state` 프로퍼티로도 프로그래밍 방식 조회 가능 (`UNLOADED` / `LOADING` / `LOADED` / `UNLOADING` / `ERROR` 중 하나). 다만 디버깅 용도이며, 정상 운영에서는 확인할 필요 없음.
+
+### 문제 해결
+
+**`'demands' is required when 'on_demand' is enabled`** — 온디맨드는 eviction 결정을 위한 메모리 힌트가 필요합니다. 모델이 사용하는 각 디바이스마다 `demands` 항목을 추가하세요.
+
+**`InsufficientMemoryError: admission timeout`** — 디바이스가 `admission_timeout` 을 넘어서도 가득 참. 원인과 대처:
+- 모든 후보가 사용 중 (counter > 0). 기다리거나 `admission_timeout` 을 늘리는 수밖에 없음.
+- 후보들이 `cooldown_period` 또는 `eviction_grace_period` 로 보호 중. 쓰레싱이 문제가 아니라면 해당 창을 줄이세요.
+- 선언 `memory` 가 한 번의 eviction 으로 확보 가능한 양보다 큼 (예: 16 GB GPU 에 20 GB `cuda:0` 요청). 요구량을 낮추거나 외부에서 메모리를 확보하세요.
+
+**모델이 너무 공격적으로 언로드됨** — `idle_timeout` 을 늘리거나, 절대 언로드되면 안 되는 컴포넌트는 `preload: true` + `on_demand: false` 로 전환.
+
+**모델이 너무 자주 reload (쓰레싱)** — `cooldown_period` 와/또는 `eviction_grace_period` 를 늘리거나, 이 모델의 `priority` 를 높여서 낮은 우선순위 후보가 먼저 evict 되도록.
+
+**Mac / CPU: 온디맨드가 "작동"하지만 메모리는 추적 안 됨** — 의도된 동작. `cpu` 와 `mps` 는 residency 장부에서 무제한으로 처리됩니다 (admission 은 메모리 때문에 블록 안 됨). Idle unload 는 여전히 동작 — 랩톱에서는 이것이 유용한 부분.
+
+---
+
 ## 다음 단계
 
 실습해보세요:

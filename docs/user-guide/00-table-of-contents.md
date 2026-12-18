@@ -131,6 +131,7 @@ This document outlines the structure of the model-compose user guide.
 - 10.5 [Using LoRA/PEFT Adapters](./10-local-ai-models.md#105-using-lorapeft-adapters)
 - 10.6 [Model Serving Frameworks](./10-local-ai-models.md#106-model-serving-frameworks)
 - 10.7 [Performance Optimization Tips](./10-local-ai-models.md#107-performance-optimization-tips)
+- 10.8 [On-Demand Model Loading](./10-local-ai-models.md#108-on-demand-model-loading)
 
 ## 11. [Model Training](./11-model-training.md)
 - 11.1 [Training Overview](./11-model-training.md#111-training-overview)

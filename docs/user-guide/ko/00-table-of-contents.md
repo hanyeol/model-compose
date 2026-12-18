@@ -164,6 +164,7 @@
 - 10.5 [LoRA/PEFT 어댑터 사용](./10-local-ai-models.md#105-lorapeft-어댑터-사용)
 - 10.6 [모델 서빙 프레임워크](./10-local-ai-models.md#106-모델-서빙-프레임워크)
 - 10.7 [성능 최적화 팁](./10-local-ai-models.md#107-성능-최적화-팁)
+- 10.8 [온디맨드 모델 로딩](./10-local-ai-models.md#108-온디맨드-모델-로딩)
 
 ## 11. [모델 훈련](./11-model-training.md)
 - 11.1 [훈련 개요](./11-model-training.md#111-훈련-개요)

@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from typing import Optional, Dict, List, Any
+from collections.abc import AsyncIterator
+from abc import abstractmethod
+from mindor.dsl.schema.action import ImageLoaderActionConfig
+from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
+from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.streaming.image import ImageStreamResource
+from mindor.core.utils.iterators import BatchSourceIterator
+from ....action.base import ComponentAction
+from ..base import ComponentActionContext
+
+class ImageLoaderAction(ComponentAction):
+    config: ImageLoaderActionConfig
+
+    async def run(self, context: ComponentActionContext) -> Any:
+        source     = await context.render_variable(self.config.source)
+        format     = await context.render_variable(self.config.format)
+        batch_size = await context.render_variable(self.config.batch_size)
+
+        params = await self._resolve_params(context)
+
+        is_single_input    = not isinstance(source, (list, StreamIterator, AsyncIterator))
+        is_streaming_input = isinstance(source, (StreamIterator, AsyncIterator))
+        is_direct_output   = not self.config.output or self.config.output == "${result}"
+
+        if is_streaming_input:
+            async def _stream_output_generator():
+                async for batch_sources in BatchSourceIterator(source, batch_size=batch_size or 1):
+                    batch_results = await self._load_batch(batch_sources, format, params, context.cancellation_token)
+                    for result in batch_results:
+                        context.register_source("result", result)
+                        yield (await context.render_variable(self.config.output)) if not is_direct_output else result
+
+            if isinstance(source, StreamChunkIterator) and source.is_fragmented:
+                return StreamChunkIterator(_stream_output_generator(), is_fragmented=True)
+
+            return _stream_output_generator()
+        else:
+            results: List[ImageStreamResource] = []
+            async for batch_sources in BatchSourceIterator(source, batch_size=batch_size or 1):
+                batch_results = await self._load_batch(batch_sources, format, params, context.cancellation_token)
+                results.extend(batch_results)
+
+            result = results[0] if is_single_input else results
+            context.register_source("result", result)
+
+            return (await context.render_variable(self.config.output)) if not is_direct_output else result
+
+    async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
+        return {}
+
+    @abstractmethod
+    async def _load_batch(
+        self,
+        sources: List[Any],
+        format: Optional[str],
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken] = None,
+    ) -> List[ImageStreamResource]:
+        """Load one batch of sources into ImageStreamResource entries, one per source."""
+        pass

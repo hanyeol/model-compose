@@ -22,6 +22,7 @@ ActionConfig = Union[
     TextRendererActionConfig,
     SentenceSplitterActionConfig,
     TranscriptCorrectorActionConfig,
+    ImageLoaderActionConfig,
     ImageProcessorActionConfig,
     ImageDrawingActionConfig,
     VectorProcessorActionConfig,

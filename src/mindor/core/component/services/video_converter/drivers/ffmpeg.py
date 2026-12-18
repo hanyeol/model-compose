@@ -47,6 +47,7 @@ class FFmpegVideoConverterAction(VideoConverterAction):
     ) -> VideoStreamResource:
         format = self._resolve_container_format(encoding)
         video, audio = encoding.video, encoding.audio
+        is_gif_format = (format == "gif")
 
         input_path, spooled = await MediaInputPathResolver().resolve(source, streamable_media=[ "video" ])
         is_streamable_output = is_streamable_video_format(format.lower())
@@ -56,7 +57,7 @@ class FFmpegVideoConverterAction(VideoConverterAction):
 
         # GIF output is a palettegen filter_complex graph that the HW decoder
         # can't feed into without extra wiring.
-        if format not in [ "gif" ]:
+        if not is_gif_format:
             hwaccel = await self._resolve_hwaccel(self.owner.config.acceleration, input_path)
         else:
             hwaccel = None

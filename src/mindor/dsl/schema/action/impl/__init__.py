@@ -20,6 +20,7 @@ from .text_converter import *
 from .text_renderer import *
 from .sentence_splitter import *
 from .transcript_corrector import *
+from .image_loader import *
 from .image_processor import *
 from .image_drawing import *
 from .image_compressor import *

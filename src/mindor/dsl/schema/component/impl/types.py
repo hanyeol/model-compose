@@ -24,6 +24,7 @@ class ComponentType(str, Enum):
     TEXT_RENDERER                     = "text-renderer"
     SENTENCE_SPLITTER                 = "sentence-splitter"
     TRANSCRIPT_CORRECTOR              = "transcript-corrector"
+    IMAGE_LOADER                      = "image-loader"
     IMAGE_PROCESSOR                   = "image-processor"
     IMAGE_DRAWING                     = "image-drawing"
     IMAGE_COMPRESSOR                  = "image-compressor"

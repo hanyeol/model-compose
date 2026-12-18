@@ -26,6 +26,7 @@ ComponentConfig = Annotated[
         TextRendererComponentConfig,
         SentenceSplitterComponentConfig,
         TranscriptCorrectorComponentConfig,
+        ImageLoaderComponentConfig,
         ImageProcessorComponentConfig,
         ImageDrawingComponentConfig,
         ImageCompressorComponentConfig,

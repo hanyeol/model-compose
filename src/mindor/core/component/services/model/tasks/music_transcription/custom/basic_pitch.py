@@ -67,10 +67,6 @@ class BasicPitchMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from basic_pitch.inference import predict
-        import soundfile as sf
-        import numpy as np
-
         waveforms = await self._preprocess_audio(audios)
 
         def _transcribe() -> List[Any]:

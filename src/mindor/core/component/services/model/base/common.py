@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from typing import Type, Union, Literal, Optional, Dict, List, Set, Annotated, Mapping, Any
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from enum import Enum
 from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import (
@@ -68,26 +70,36 @@ class ModelTaskDriver(ComponentDriver):
         self._model_provisioner: ModelProvisioner = ModelProvisioner()
         self._device_resolver: DeviceResolver = DeviceResolver()
         self._model_loaded: bool = False
-        self._model_load_lock: asyncio.Lock = asyncio.Lock()
+        self._model_lock: asyncio.Lock = asyncio.Lock()
 
     @property
     def model_loaded(self) -> bool:
         return self._model_loaded
 
     async def load_model(self) -> None:
-        async with self._model_load_lock:
+        async with self._model_lock:
             if not self._model_loaded:
                 await self._load_model()
                 self._model_loaded = True
 
     async def unload_model(self) -> None:
-        async with self._model_load_lock:
+        async with self._model_lock:
             if self._model_loaded:
                 try:
                     await self._unload_model()
                     self._model_loaded = False
                 finally:
                     await self._reclaim_device_memory()
+
+    @asynccontextmanager
+    async def lock_model(self) -> AsyncGenerator[None, None]:
+        # Serializes code that reads or mutates a shared model whose inference
+        # path has side effects — e.g. InsightFace `FaceAnalysis.prepare()`
+        # rebuilds the ONNX sessions on every call, so a concurrent request can
+        # otherwise observe a half-torn-down session. Pure inference drivers
+        # (transformers, diffusers, ultralytics, …) do not need to enter this.
+        async with self._model_lock:
+            yield
 
     async def run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         if not self._model_loaded:
@@ -102,7 +114,7 @@ class ModelTaskDriver(ComponentDriver):
         return await self._run(action, context)
 
     async def _load_model_on_demand(self) -> None:
-        async with self._model_load_lock:
+        async with self._model_lock:
             if not self._model_loaded:
                 logging.info(f"Component '{self.id}': loading model on demand...")
 

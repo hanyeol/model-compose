@@ -64,10 +64,10 @@ class GeneralHuggingfaceTextEmbeddingTaskAction(HuggingfaceTextEmbeddingTaskActi
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[TextEmbedding]:
-        import torch.nn.functional as F
-        import torch
-
         def _embed() -> List[TextEmbedding]:
+            import torch.nn.functional as F
+            import torch
+
             inputs: Dict[str, Tensor] = self.tokenizer(texts, **params["tokenizer"])
             inputs = { key: value.to(self.device) for key, value in inputs.items() }
 

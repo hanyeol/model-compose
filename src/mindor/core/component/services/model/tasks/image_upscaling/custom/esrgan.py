@@ -173,12 +173,12 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[RRDBNet, torch.device]:
-        from basicsr.archs.rrdbnet_arch import RRDBNet
-
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> RRDBNet:
+            from basicsr.archs.rrdbnet_arch import RRDBNet
+
             model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=self.config.scale)
             self._load_model_checkpoint(model, model_path)
 

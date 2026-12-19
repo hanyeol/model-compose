@@ -99,16 +99,6 @@ class MidiDdspMusicGenerationModelGenerateAction(MusicGenerationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from midi_ddsp.data_handling.instrument_name_utils import INST_NAME_TO_ID_DICT
-        from midi_ddsp.utils.midi_synthesis_utils import (
-            note_list_to_sequence,
-            expression_generator_output_to_conditioning_df,
-            batch_conditioning_df_to_audio,
-        )
-        import numpy as np
-        import tensorflow as tf
-        import pretty_midi
-
         def _generate() -> List[PcmStreamResource]:
             results: List[PcmStreamResource] = []
 

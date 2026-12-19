@@ -41,9 +41,9 @@ class KevTypedDecisionTaskAction(TypedDecisionTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
-        from kev.api import SystemOneRequest, to_record, to_answers
-
         def _score() -> List[Dict[str, Any]]:
+            from kev.api import SystemOneRequest, to_record, to_answers
+
             results: List[Dict[str, Any]] = []
 
             for text in texts:

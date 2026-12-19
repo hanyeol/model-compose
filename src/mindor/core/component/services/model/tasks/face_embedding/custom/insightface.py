@@ -36,8 +36,6 @@ class InsightfaceFaceEmbeddingTaskAction(FaceEmbeddingTaskAction):
         self.model: FaceAnalysis = model
         self.ctx_id: int = ctx_id
 
-        self._prepared: bool = False
-
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
@@ -67,17 +65,11 @@ class InsightfaceFaceEmbeddingTaskAction(FaceEmbeddingTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
-        import numpy as np
-        import cv2
-
         def _embed() -> List[Dict[str, Any]]:
-            if not self._prepared:
-                self.model.prepare(
-                    ctx_id=self.ctx_id,
-                    det_size=params["detection_size"],
-                    det_thresh=params["detection_threshold"]
-                )
-                self._prepared = True
+            import numpy as np
+            import cv2
+
+            self.driver.prepare_detector(params["detection_size"], params["detection_threshold"])
 
             results: List[Dict[str, Any]] = []
 
@@ -92,7 +84,8 @@ class InsightfaceFaceEmbeddingTaskAction(FaceEmbeddingTaskAction):
 
             return results
 
-        return await self._run_in_executor(_embed)
+        async with self.driver.lock_model():
+            return await self._run_in_executor(_embed)
 
     def _serialize_embedding_result(self, detections: List[Face], width: int, height: int, params: Dict[str, Any]) -> Dict[str, Any]:
         min_face_size = params["min_face_size"] or 0
@@ -162,6 +155,20 @@ class InsightfaceFaceEmbeddingTaskDriver(ModelTaskDriver):
         self.model: Optional[FaceAnalysis] = None
         self.ctx_id: int = -1
 
+        self._detection_size: Optional[Tuple[int, int]] = None
+        self._detection_threshold: Optional[float] = None
+
+    def prepare_detector(self, detection_size: Tuple[int, int], detection_threshold: float) -> None:
+        # On CPU `FaceAnalysis.prepare()` tears down and rebuilds the ONNX
+        # sessions, so callers skip no-op calls by comparing against the cached
+        # `_detection_*` fields. Must be invoked inside `lock_model()` so
+        # a concurrent request cannot observe a half-torn-down session.
+        if self._detection_size != detection_size or self._detection_threshold != detection_threshold:
+            self.model.prepare(ctx_id=self.ctx_id, det_size=detection_size, det_thresh=detection_threshold)
+
+            self._detection_size = detection_size
+            self._detection_threshold = detection_threshold
+
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
             ("onnxruntime", get_onnxruntime_distributions()),
@@ -176,14 +183,17 @@ class InsightfaceFaceEmbeddingTaskDriver(ModelTaskDriver):
         self.model = None
         self.ctx_id = -1
 
-    async def _load_pretrained_model(self) -> Tuple[FaceAnalysis, int]:
-        from insightface.app import FaceAnalysis
+        self._detection_size = None
+        self._detection_threshold = None
 
+    async def _load_pretrained_model(self) -> Tuple[FaceAnalysis, int]:
         root, name = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
         ctx_id = device.index or 0 if device.type == "cuda" else -1
 
         def _load() -> FaceAnalysis:
+            from insightface.app import FaceAnalysis
+
             providers = resolve_onnx_providers(device)
             allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 

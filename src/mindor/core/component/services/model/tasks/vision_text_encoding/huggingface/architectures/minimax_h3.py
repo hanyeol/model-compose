@@ -61,12 +61,12 @@ class MinimaxH3HuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEnco
         images: List[PILImage.Image],
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
-        import torch
-
         if not text:
             raise ValueError("MiniMax-H3 packs one request into one sequence, so `text` must be non-empty.")
 
         def _encode() -> Dict[str, Any]:
+            import torch
+
             tokenizer = self.processor.tokenizer
 
             token_ids: List[int] = []

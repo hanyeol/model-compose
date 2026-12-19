@@ -133,17 +133,13 @@ class SupertonicTextToSpeechTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
-        from supertonic import TTS
-
-        # supertonic ships its own HF-hub fetch, but we route the download
-        # through _provision_model so revision pinning, cache_dir, etc. come
-        # from the component config. The returned path is a complete snapshot
-        # dir; auto_download=False keeps the library from re-fetching.
-        model_dir = await self._provision_model(self.config.model, prefetch=True)
+        model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            return TTS(model_dir=model_dir, auto_download=False)
+            from supertonic import TTS
+
+            return TTS(model_dir=model_path, auto_download=False)
 
         self.model, self.device = await self._run_in_executor(_load), device
 

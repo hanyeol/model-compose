@@ -56,10 +56,6 @@ class DemucsMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from demucs.apply import apply_model
-        import numpy as np
-        import torch
-
         # Demucs models expect stereo audio at their native sample rate.
         waveforms = await self._preprocess_audio(audios)
 

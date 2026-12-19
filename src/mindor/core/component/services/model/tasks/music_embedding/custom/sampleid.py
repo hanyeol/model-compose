@@ -47,13 +47,13 @@ class SampleidMusicEmbeddingTaskAction(MusicEmbeddingTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[MusicEmbedding]:
-        import numpy as np
-        import torch
-        import torch.nn.functional as F
-
         waveforms = await self._preprocess_audio(audios)
 
         def _embed() -> List[MusicEmbedding]:
+            import numpy as np
+            import torch
+            import torch.nn.functional as F
+
             # sampleid expects (batch, samples). Waveforms may differ in length
             # across the batch — pad on the right with zeros so we can stack.
             max_len = max(waveform.shape[-1] for waveform in waveforms)

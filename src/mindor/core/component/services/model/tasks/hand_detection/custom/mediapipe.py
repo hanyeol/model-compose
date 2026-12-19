@@ -36,12 +36,11 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Dict[str, Any]]:
-        from mediapipe import Image as MPImage, ImageFormat
-        from mediapipe.tasks.python import vision
-        from mediapipe.tasks.python.core.base_options import BaseOptions
-
         def _detect() -> List[Dict[str, Any]]:
             import numpy as np
+            from mediapipe import Image as MPImage, ImageFormat
+            from mediapipe.tasks.python import vision
+            from mediapipe.tasks.python.core.base_options import BaseOptions
 
             options = vision.HandLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=self.model_path),

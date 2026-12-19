@@ -157,12 +157,12 @@ class HatImageUpscalingTaskDriver(ModelTaskDriver):
         self.session = None
 
     async def _load_onnx_session(self) -> ort.InferenceSession:
-        import onnxruntime as ort
-
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load() -> ort.InferenceSession:
+            import onnxruntime as ort
+
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"HAT ONNX providers: {providers}")

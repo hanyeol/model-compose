@@ -207,9 +207,6 @@ class Mdx23cMusicSourceSeparationTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
-        import torch
-        from mdx23c import TFC_TDF_net, load_config
-
         checkpoint_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
@@ -241,6 +238,9 @@ class Mdx23cMusicSourceSeparationTaskDriver(ModelTaskDriver):
         }
 
         def _load() -> Tuple[Any, List[str]]:
+            import torch
+            from mdx23c import TFC_TDF_net, load_config
+
             config = load_config(config_dict)
             model = TFC_TDF_net(config)
 

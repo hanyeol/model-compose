@@ -17,8 +17,8 @@ from ....utils.onnxruntime import resolve_onnx_providers
 from ..common import MusicSourceSeparationTaskAction
 
 if TYPE_CHECKING:
-    import numpy as np
     import onnxruntime as ort
+    import numpy as np
 
 # MDX-Net standard hyperparameters shared by the UVR-MDX-NET voice models.
 _MDX_SAMPLE_RATE = 44100
@@ -253,12 +253,12 @@ class MdxNetMusicSourceSeparationTaskDriver(ModelTaskDriver):
         self.session = None
 
     async def _load_onnx_session(self) -> ort.InferenceSession:
-        import onnxruntime as ort
-
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load() -> ort.InferenceSession:
+            import onnxruntime as ort
+
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"MDX-Net ONNX providers: {providers}")

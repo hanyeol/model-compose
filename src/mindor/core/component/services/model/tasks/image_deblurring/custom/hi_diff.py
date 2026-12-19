@@ -117,7 +117,7 @@ class HiDiffImageDeblurringTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple["torch.nn.Module", "torch.device"]:
-        model_dir = await self._provision_model(self.config.model, prefetch=True)
+        model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         variant = self.config.variant
 
@@ -125,16 +125,16 @@ class HiDiffImageDeblurringTaskDriver(ModelTaskDriver):
             from mindor_hi_diff import build_hi_diff_model
             import torch
 
-            if os.path.isfile(model_dir):
+            if os.path.isfile(model_path):
                 raise ValueError(
                     f"HI-Diff expects a directory containing {', '.join(_HI_DIFF_FILES)}, "
-                    f"got a single file: {model_dir}"
+                    f"got a single file: {model_path}"
                 )
 
             checkpoints: Dict[str, Any] = {}
 
             for key, filename in zip(( "g", "le_dm", "d" ), _HI_DIFF_FILES):
-                path = os.path.join(model_dir, filename)
+                path = os.path.join(model_path, filename)
 
                 if not os.path.isfile(path):
                     raise FileNotFoundError(f"HI-Diff weight missing: {path}")

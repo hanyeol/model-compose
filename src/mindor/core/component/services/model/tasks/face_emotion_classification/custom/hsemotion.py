@@ -14,8 +14,8 @@ from ....utils.onnxruntime import resolve_onnx_providers
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
-    import numpy as np
     import onnxruntime as ort
+    import numpy as np
 
 # AffectNet 8-class label order used by HSEmotion's `enet_b0_8_best_afew` checkpoint.
 # The ONNX graph outputs logits in this exact index order.
@@ -118,12 +118,12 @@ class HSEmotionFaceEmotionClassificationTaskDriver(ModelTaskDriver):
         self.session = None
 
     async def _load_onnx_session(self) -> ort.InferenceSession:
-        import onnxruntime as ort
-
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load() -> ort.InferenceSession:
+            import onnxruntime as ort
+
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"HSEmotion providers: {providers}")

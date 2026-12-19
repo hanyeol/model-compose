@@ -617,10 +617,9 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
         self.handler = None
 
     async def _load_generation_handler(self, model_path: str) -> AceStepHandler:
-        from acestep.handler import AceStepHandler
-        import torch
-
         def _load() -> AceStepHandler:
+            from acestep.handler import AceStepHandler
+
             handler = AceStepHandler()
             handler.initialize_service(
                 project_root=model_path,
@@ -636,10 +635,9 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _load_llm_handler(self, model_path: str) -> LLMHandler:
-        from acestep.llm_inference import LLMHandler
-        import torch
-
         def _load() -> LLMHandler:
+            from acestep.llm_inference import LLMHandler
+
             if self.config.precision is not None:
                 dtype = self._resolve_torch_dtype(self.config.precision)
             else:

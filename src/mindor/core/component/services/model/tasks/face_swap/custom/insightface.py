@@ -61,15 +61,11 @@ class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Face:
-        import numpy as np
-        import cv2
-
         def _prepare_source_face() -> Face:
-            self.detector.prepare(
-                ctx_id=self.ctx_id,
-                det_size=params["detection_size"],
-                det_thresh=params["detection_threshold"]
-            )
+            import numpy as np
+            import cv2
+
+            self.driver.prepare_detector(params["detection_size"], params["detection_threshold"])
 
             image_cv = cv2.cvtColor(np.array(image.convert("RGB")), cv2.COLOR_RGB2BGR)
             faces = self.detector.get(image_cv)
@@ -79,7 +75,8 @@ class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
 
             return max(faces, key=lambda face: face.det_score)
 
-        return await self._run_in_executor(_prepare_source_face)
+        async with self.driver.lock_model():
+            return await self._run_in_executor(_prepare_source_face)
 
     async def _swap_batch(
         self,
@@ -92,11 +89,7 @@ class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
             import numpy as np
             import cv2
 
-            self.detector.prepare(
-                ctx_id=self.ctx_id,
-                det_size=params["detection_size"],
-                det_thresh=params["detection_threshold"]
-            )
+            self.driver.prepare_detector(params["detection_size"], params["detection_threshold"])
 
             results: List[PILImage.Image] = []
 
@@ -126,7 +119,8 @@ class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
 
             return results
 
-        return await self._run_in_executor(_swap)
+        async with self.driver.lock_model():
+            return await self._run_in_executor(_swap)
 
 class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):
@@ -135,6 +129,20 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
         self.model: Optional[INSwapper] = None
         self.detector: Optional[FaceAnalysis] = None
         self.ctx_id: int = -1
+
+        self._detection_size: Optional[Tuple[int, int]] = None
+        self._detection_threshold: Optional[float] = None
+
+    def prepare_detector(self, detection_size: Tuple[int, int], detection_threshold: float) -> None:
+        # On CPU `FaceAnalysis.prepare()` tears down and rebuilds the ONNX
+        # sessions, so callers skip no-op calls by comparing against the cached
+        # `_detection_*` fields. Must be invoked inside `lock_model()` so
+        # a concurrent request cannot observe a half-torn-down session.
+        if self._detection_size != detection_size or self._detection_threshold != detection_threshold:
+            self.detector.prepare(ctx_id=self.ctx_id, det_size=detection_size, det_thresh=detection_threshold)
+
+            self._detection_size = detection_size
+            self._detection_threshold = detection_threshold
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
@@ -151,15 +159,18 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
         self.detector = None
         self.ctx_id   = -1
 
-    async def _load_pretrained_model(self) -> Tuple[INSwapper, FaceAnalysis, int]:
-        from insightface.app import FaceAnalysis
-        from insightface.model_zoo import get_model
+        self._detection_size = None
+        self._detection_threshold = None
 
+    async def _load_pretrained_model(self) -> Tuple[INSwapper, FaceAnalysis, int]:
         root, name = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
         ctx_id = device.index or 0 if device.type == "cuda" else -1
 
         def _load() -> Tuple[INSwapper, FaceAnalysis]:
+            from insightface.app import FaceAnalysis
+            from insightface.model_zoo import get_model
+
             providers = resolve_onnx_providers(device)
             allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 

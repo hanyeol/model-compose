@@ -36,8 +36,6 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
         self.model: FaceAnalysis = model
         self.ctx_id: int = ctx_id
 
-        self._prepared: bool = False
-
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
@@ -66,14 +64,8 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
             import numpy as np
             import cv2
 
-            if not self._prepared:
-                # InsightFace treats `min_confidence` as the detector threshold.
-                self.model.prepare(
-                    ctx_id=self.ctx_id,
-                    det_size=params["detection_size"],
-                    det_thresh=params["min_confidence"]
-                )
-                self._prepared = True
+            # InsightFace treats `min_confidence` as the detector threshold.
+            self.driver.prepare_detector(params["detection_size"], params["min_confidence"])
 
             results: List[Dict[str, Any]] = []
 
@@ -88,7 +80,8 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
 
             return results
 
-        return await self._run_in_executor(_detect)
+        async with self.driver.lock_model():
+            return await self._run_in_executor(_detect)
 
     def _serialize_detection_result(
         self,
@@ -174,6 +167,20 @@ class InsightfaceFaceDetectionTaskDriver(ModelTaskDriver):
         self.model: Optional[FaceAnalysis] = None
         self.ctx_id: int = -1
 
+        self._detection_size: Optional[Tuple[int, int]] = None
+        self._detection_threshold: Optional[float] = None
+
+    def prepare_detector(self, detection_size: Tuple[int, int], detection_threshold: float) -> None:
+        # On CPU `FaceAnalysis.prepare()` tears down and rebuilds the ONNX
+        # sessions, so callers skip no-op calls by comparing against the cached
+        # `_detection_*` fields. Must be invoked inside `lock_model()` so
+        # a concurrent request cannot observe a half-torn-down session.
+        if self._detection_size != detection_size or self._detection_threshold != detection_threshold:
+            self.model.prepare(ctx_id=self.ctx_id, det_size=detection_size, det_thresh=detection_threshold)
+
+            self._detection_size = detection_size
+            self._detection_threshold = detection_threshold
+
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
             ("onnxruntime", get_onnxruntime_distributions()),
@@ -188,14 +195,17 @@ class InsightfaceFaceDetectionTaskDriver(ModelTaskDriver):
         self.model = None
         self.ctx_id = -1
 
-    async def _load_pretrained_model(self) -> Tuple[FaceAnalysis, int]:
-        from insightface.app import FaceAnalysis
+        self._detection_size = None
+        self._detection_threshold = None
 
+    async def _load_pretrained_model(self) -> Tuple[FaceAnalysis, int]:
         root, name = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
         ctx_id = device.index or 0 if device.type == "cuda" else -1
 
         def _load() -> FaceAnalysis:
+            from insightface.app import FaceAnalysis
+
             providers = resolve_onnx_providers(device)
             allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 

@@ -62,8 +62,9 @@ if sys.platform == "win32":
 
 def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
     """Pick an onnxruntime provider list for `device` (None or DeviceSpec(None,...) = auto), always ending in CPU as fallback."""
-    global _preloaded_dlls
     import onnxruntime as ort
+
+    global _preloaded_dlls
 
     available = set(ort.get_available_providers())
     cpu_provider = _DEVICE_TYPE_PROVIDER_MAP["cpu"]

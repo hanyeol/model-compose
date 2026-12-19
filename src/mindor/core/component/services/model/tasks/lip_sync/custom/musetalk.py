@@ -470,11 +470,11 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
         # face-parse-bisent) plus the torchvision ResNet18 weights inside the
         # `models/` directory upstream expects. Mirrors Sonic's pattern of
         # feeding upstream code its own expected relative paths.
-        from huggingface_hub import snapshot_download
-
         models_dir = self._resolve_models_dir()
 
         def _download_checkpoints() -> None:
+            from huggingface_hub import snapshot_download
+
             for subdir, repo_id in _EXTRA_HF_SNAPSHOTS.items():
                 model_dir = models_dir / subdir
 

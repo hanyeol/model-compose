@@ -103,29 +103,28 @@ class GVHMRHumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
         frame_rate: Optional[float],
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
-        from gvhmr.utils.geo.hmr_cam import get_bbx_xys_from_xyxy, estimate_K, create_camera_sensor
-        from gvhmr.utils.geo_transform import compute_cam_angvel
-        from gvhmr.network.hmr2.utils.preproc import crop_and_resize, IMAGE_MEAN, IMAGE_STD
-        import numpy as np
-        import torch
-
         # GVHMR's network consumes the whole clip at once, so collect any
         # streaming sources up front before entering the sync executor path.
         frames = await frames.collect()
         tracks = await tracks.collect()
 
-        frames_np = np.stack([ np.array(frame.convert("RGB")) for frame in frames ], axis=0)
-        frame_count, height, width, _ = frames_np.shape
+        def _recover() -> Tuple[Dict[str, Any], List[float], int, int]:
+            from gvhmr.utils.geo.hmr_cam import estimate_K, create_camera_sensor, get_bbx_xys_from_xyxy
+            from gvhmr.utils.geo_transform import compute_cam_angvel
+            from gvhmr.network.hmr2.utils.preproc import crop_and_resize, IMAGE_MEAN, IMAGE_STD
+            import numpy as np
+            import torch
 
-        if timestamps is None:
-            timestamps = [ index / frame_rate for index in range(frame_count) ]
-        else:
-            timestamps = [ float(ts) for ts in timestamps ]
+            frames_np = np.stack([ np.array(frame.convert("RGB")) for frame in frames ], axis=0)
+            frame_count, height, width, _ = frames_np.shape
 
-        bbx_xyxy, kp2d = self._tracks_to_arrays(tracks, frame_count, params["track_id"])
-        bbx_xys = get_bbx_xys_from_xyxy(torch.from_numpy(bbx_xyxy).float(), base_enlarge=1.2)
+            if timestamps is None:
+                timestamps_ = [ index / frame_rate for index in range(frame_count) ]
+            else:
+                timestamps_ = [ float(timestamp) for timestamp in timestamps ]
 
-        def _recover() -> Dict[str, Any]:
+            bbx_xyxy, kp2d = self._tracks_to_arrays(tracks, frame_count, params["track_id"])
+            bbx_xys = get_bbx_xys_from_xyxy(torch.from_numpy(bbx_xyxy).float(), base_enlarge=1.2)
             imgs_tensor = self._crop_frames_for_vit(frames_np, bbx_xys, crop_and_resize, IMAGE_MEAN, IMAGE_STD)
 
             with torch.no_grad():
@@ -152,9 +151,11 @@ class GVHMRHumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
             }
 
             with torch.no_grad():
-                return self.pipeline["model"].predict(data, static_cam=params["static_camera"])
+                prediction = self.pipeline["model"].predict(data, static_cam=params["static_camera"])
 
-        prediction = await self._run_in_executor(_recover)
+            return prediction, timestamps_, width, height
+
+        prediction, timestamps, width, height = await self._run_in_executor(_recover)
 
         return self._serialize(prediction, timestamps, (width, height), params)
 

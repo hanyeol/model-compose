@@ -72,9 +72,9 @@ class MinimaxMusic3MusicGenerationModelGenerateAction(MinimaxMusic3MusicGenerati
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        import torch
-
         def _generate() -> List[PcmStreamResource]:
+            import torch
+
             results: List[PcmStreamResource] = []
 
             for prompt, lyrics in inputs:

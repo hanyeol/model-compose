@@ -170,9 +170,6 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
-        from wan.configs import WAN_CONFIGS
-        import wan
-
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
@@ -188,16 +185,15 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
             )
 
         device_id = device.index if device.index is not None else 0
-        task = _WAN_I2V_TASKS[self.config.preset]
-
-        # Wan2.2's 24 GB recipe needs all three: `offload_model`, `t5_cpu`,
-        # `convert_model_dtype`. Drop any and a 24 GB board OOMs.
         cpu_offload = bool(self.config.cpu_offload)
 
         def _load() -> Any:
+            from wan.configs import WAN_CONFIGS
+            import wan
+
             if self.config.preset == WanImageToVideoPreset.I2V_A14B:
                 return wan.WanI2V(
-                    config=WAN_CONFIGS[task],
+                    config=WAN_CONFIGS[_WAN_I2V_TASKS[self.config.preset]],
                     checkpoint_dir=model_path,
                     device_id=device_id,
                     t5_cpu=cpu_offload,

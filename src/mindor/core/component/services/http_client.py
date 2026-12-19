@@ -140,7 +140,7 @@ class HttpClientAction(ComponentAction):
                 finally:
                     await response.close()
 
-            return StreamChunkIterator(_stream_chunk_generator(), is_fragmented=self.config.stream_fragmented)
+            return StreamChunkIterator(_stream_chunk_generator(), is_fragmented=self.config.stream_fragmented, resource=response)
 
         context.register_source("response", response)
 
@@ -158,7 +158,7 @@ class HttpClientAction(ComponentAction):
                     finally:
                         await result.close()
 
-                return StreamChunkIterator(_stream_chunk_generator(), is_fragmented=self.config.completion.stream_fragmented)
+                return StreamChunkIterator(_stream_chunk_generator(), is_fragmented=self.config.completion.stream_fragmented, resource=result)
 
             context.register_source("result", result)
 

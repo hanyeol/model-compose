@@ -49,7 +49,8 @@ class Model3DConverterAction(ComponentAction):
             return (await context.render_variable(self.config.output)) if not is_direct_output else result
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        format = await context.render_scalar(self.config.format, str, "glb")
+        format      = await context.render_scalar(self.config.format, str, "glb")
+        min_opacity = await context.render_scalar(self.config.min_opacity, float, 0.0)
 
         try:
             format = Model3DFormat(format)
@@ -58,6 +59,7 @@ class Model3DConverterAction(ComponentAction):
 
         return {
             "format": format,
+            "min_opacity": min_opacity,
         }
 
     @abstractmethod

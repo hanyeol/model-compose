@@ -29,15 +29,16 @@ class NativeModel3DConverterAction(Model3DConverterAction):
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Model3DStreamResource]:
         return await asyncio.gather(*[
-            self._convert(model, params["format"], cancellation_token) for model in models
+            self._convert(model, params, cancellation_token) for model in models
         ])
 
     async def _convert(
         self,
         source: MediaSource,
-        format: Model3DFormat,
+        params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Model3DStreamResource:
+        format = params["format"]
         input_path, spooled = await MediaInputPathResolver().resolve(source, default_format=source.format)
         input_format = source.format or (get_file_extension(input_path) if input_path else None)
 
@@ -63,6 +64,7 @@ class NativeModel3DConverterAction(Model3DConverterAction):
                     os.remove(input_path)
                 except FileNotFoundError:
                     pass
+
             raise ValueError(
                 f"model-3d-converter cannot cross-convert between point cloud and mesh formats "
                 f"('{input_format}' -> '{format.value}'). Mesh ↔ point cloud requires reconstruction "
@@ -75,7 +77,7 @@ class NativeModel3DConverterAction(Model3DConverterAction):
             if input_is_point_cloud:
                 await asyncio.to_thread(self._export_point_cloud, input_path, input_format, output_path, format.value)
             else:
-                await asyncio.to_thread(self._export_mesh, input_path, input_format, output_path, format.value)
+                await asyncio.to_thread(self._export_mesh, input_path, input_format, output_path, format.value, params)
         finally:
             if spooled:
                 try:
@@ -90,7 +92,14 @@ class NativeModel3DConverterAction(Model3DConverterAction):
             format=format.value
         )
 
-    def _export_mesh(self, input_path: str, input_format: str, output_path: str, output_format: str) -> None:
+    def _export_mesh(
+        self,
+        input_path: str,
+        input_format: str,
+        output_path: str,
+        output_format: str,
+        params: Dict[str, Any]
+    ) -> None:
         import trimesh
 
         # cascadio only registers its `step`/`stp` loaders in trimesh when it is
@@ -98,13 +107,15 @@ class NativeModel3DConverterAction(Model3DConverterAction):
         if input_format in ("step", "stp"):
             import cascadio  # noqa: F401  # pyright: ignore[reportMissingImports]
 
-        if input_format == "ifc":
-            scene_or_mesh = self._tessellate_ifc(input_path)
+        if input_format == "ply" and self._is_gaussian_splat_ply(input_path):
+            scene_or_mesh = self._load_gaussian_splat_ply(input_path, params["min_opacity"])
+        elif input_format == "ifc":
+            scene_or_mesh = self._load_ifc(input_path)
         else:
             scene_or_mesh = trimesh.load(
                 input_path,
                 file_type=input_format,
-                force="mesh" if output_format in ("stl", "ply") else None,
+                force="mesh" if output_format in ( "stl", ) else None,
             )
 
         export_params: Dict[str, Any] = { "file_type": output_format }
@@ -120,9 +131,105 @@ class NativeModel3DConverterAction(Model3DConverterAction):
                 f"Supported formats depend on the input mesh type; original error: {error}"
             ) from error
 
+    def _export_point_cloud(
+        self,
+        input_path: str,
+        input_format: str,
+        output_path: str,
+        output_format: str
+    ) -> None:
+        """Convert between LAS/LAZ/E57 point cloud formats via an intermediate dict.
+
+        The intermediate dict carries only the common fields that survive every pair
+        of {LAS, LAZ, E57}:
+        - ``xyz``       (N, 3) float64, required
+        - ``rgb``       (N, 3) uint16, optional
+        - ``intensity`` (N,)   uint16, optional
+
+        Format-specific attributes are not preserved across the LAS↔E57 boundary:
+        LAS classification/GPS time are dropped when writing E57, and E57
+        scanner/pose metadata is dropped when writing LAS.
+        """
+        points = self._read_point_cloud(input_path, input_format)
+
+        logging.debug(
+            "Decoded point cloud from '%s' (format=%s): %d points, fields=%s",
+            input_path, input_format, len(points["xyz"]), sorted(points.keys()),
+        )
+
+        self._write_point_cloud(points, output_path, output_format)
+
+        logging.debug("Encoded point cloud to '%s' (format=%s)", output_path, output_format)
+
     @staticmethod
-    def _tessellate_ifc(input_path: str) -> trimesh.Trimesh:
-        """Tessellate an IFC file into a single flat `trimesh.Trimesh`.
+    def _load_gaussian_splat_ply(path: str, min_opacity: float) -> trimesh.PointCloud:
+        """Load a 3D Gaussian Splatting PLY into a colored `trimesh.PointCloud`.
+
+        Color is reconstructed from SH DC coefficients (SH C0 = 1 / (2 * sqrt(pi)))
+        and alpha from the logit `opacity`. Per-splat scale/rotation cannot be carried
+        by a GLB point cloud, so this is a visualization-friendly approximation of the
+        splat rather than a lossless conversion.
+        """
+        from plyfile import PlyData
+        import numpy as np
+        import trimesh
+
+        ply = PlyData.read(path)
+        vertex = ply["vertex"]
+
+        xyz = np.column_stack([
+            np.asarray(vertex["x"], dtype=np.float32),
+            np.asarray(vertex["y"], dtype=np.float32),
+            np.asarray(vertex["z"], dtype=np.float32),
+        ])
+        f_dc = np.column_stack([
+            np.asarray(vertex["f_dc_0"], dtype=np.float32),
+            np.asarray(vertex["f_dc_1"], dtype=np.float32),
+            np.asarray(vertex["f_dc_2"], dtype=np.float32),
+        ])
+        opacity = np.asarray(vertex["opacity"], dtype=np.float32)
+
+        rgb = np.clip(0.5 + 0.28209479177387814 * f_dc, 0.0, 1.0)
+        alpha = 1.0 / (1.0 + np.exp(-opacity))
+
+        if min_opacity > 0.0:
+            mask = alpha >= min_opacity
+            xyz, rgb, alpha = xyz[mask], rgb[mask], alpha[mask]
+
+        rgba = np.empty((len(xyz), 4), dtype=np.uint8)
+        rgba[:, :3] = (rgb * 255.0).astype(np.uint8)
+        rgba[:, 3] = (alpha * 255.0).astype(np.uint8)
+
+        return trimesh.PointCloud(vertices=xyz, colors=rgba)
+
+    @staticmethod
+    def _is_gaussian_splat_ply(path: str) -> bool:
+        """Return True if a PLY file is a 3D Gaussian Splatting file.
+
+        3DGS files store color as SH DC coefficients (`f_dc_0..2`) and opacity as a
+        logit, rather than the usual `red/green/blue` properties; trimesh ignores
+        these custom fields so we detect them upfront and take a dedicated path.
+        """
+        with open(path, "rb") as file:
+            for _ in range(256):
+                line = file.readline()
+
+                if not line:
+                    break
+
+                text = line.decode("ascii", errors="replace")
+
+                if "f_dc_0" in text:
+                    return True
+
+                if text.startswith("end_header"):
+                    break
+
+        return False
+
+    @staticmethod
+    def _load_ifc(input_path: str) -> trimesh.Trimesh:
+        """Load an IFC file as a single flat tessellated `trimesh.Trimesh`.
 
         BIM semantics (element classification, property sets, spatial hierarchy)
         are discarded; only the aggregated world-space triangulated geometry
@@ -161,30 +268,6 @@ class NativeModel3DConverterAction(Model3DConverterAction):
             faces=np.vstack(face_batches),
             process=False,
         )
-
-    def _export_point_cloud(self, input_path: str, input_format: str, output_path: str, output_format: str) -> None:
-        """Convert between LAS/LAZ/E57 point cloud formats via an intermediate dict.
-
-        The intermediate dict carries only the common fields that survive every pair
-        of {LAS, LAZ, E57}:
-        - ``xyz``       (N, 3) float64, required
-        - ``rgb``       (N, 3) uint16, optional
-        - ``intensity`` (N,)   uint16, optional
-
-        Format-specific attributes are not preserved across the LAS↔E57 boundary:
-        LAS classification/GPS time are dropped when writing E57, and E57
-        scanner/pose metadata is dropped when writing LAS.
-        """
-        points = self._read_point_cloud(input_path, input_format)
-
-        logging.debug(
-            "Decoded point cloud from '%s' (format=%s): %d points, fields=%s",
-            input_path, input_format, len(points["xyz"]), sorted(points.keys()),
-        )
-
-        self._write_point_cloud(points, output_path, output_format)
-
-        logging.debug("Encoded point cloud to '%s' (format=%s)", output_path, output_format)
 
     @staticmethod
     def _read_point_cloud(path: str, format: str) -> Dict[str, Any]:
@@ -321,7 +404,15 @@ class NativeModel3DConverterDriver(Model3DConverterDriver):
         super().__init__(owner, daemon)
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        return [ "trimesh", "cascadio", "laspy[lazrs]", "pye57", "ifcopenshell", "numpy" ]
+        return [
+            "trimesh",
+            "cascadio",
+            "laspy[lazrs]",
+            "pye57",
+            "ifcopenshell",
+            "plyfile",
+            "numpy"
+        ]
 
     async def _run(self, action: Model3DConverterActionConfig, context: ComponentActionContext) -> Any:
         return await NativeModel3DConverterAction(

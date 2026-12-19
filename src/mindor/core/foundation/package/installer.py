@@ -56,11 +56,14 @@ async def install_package(
     filesystems that don't support hardlinks (RunPod MooseFS volumes)
     override uv's default with `UV_LINK_MODE=copy` in the environment.
 
-    `--break-system-packages` is always passed because containerized
-    runtimes (RunPod, Docker) often sit on a PEP 668 "externally managed"
-    system Python; both uv and pip would otherwise refuse to install
-    anything. The flag is a no-op in venvs and on non-marked interpreters,
-    so it is safe to pass unconditionally.
+    `--break-system-packages` is passed because containerized runtimes
+    (RunPod, Docker) often sit on a PEP 668 "externally managed" system
+    Python; both uv and pip would otherwise refuse to install anything.
+    The flag is a no-op in venvs and on non-marked interpreters, so it
+    is safe to pass whenever the target pip supports it. pip added the
+    flag in 23.0.1, so older pips (Ubuntu 22.04's stock venv ships 22.0.2)
+    would reject it as an unknown option (hanyeol/model-compose#178) —
+    skip it there. uv has always supported the flag.
     """
     install_spec, extra_options = _resolve_install_spec(package_spec, repository)
     pip_options = extra_options + (pip_options or [])
@@ -75,10 +78,11 @@ async def install_package(
             install_spec,
         ] + pip_options
     else:
+        supports_break_system_packages = Version(version("pip")) >= Version("23.0.1")
         command = [
             sys.executable, "-m", "pip", "install",
             "--upgrade",
-            "--break-system-packages",
+            *([ "--break-system-packages" ] if supports_break_system_packages else []),
             install_spec,
         ] + pip_options
 

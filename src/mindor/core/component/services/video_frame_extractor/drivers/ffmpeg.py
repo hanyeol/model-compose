@@ -15,6 +15,7 @@ from mindor.core.utils.ffmpeg.codecs import get_alpha_input_decoder
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
+from mindor.core.utils.ffmpeg.version import resolve_vfr_sync_args
 from mindor.core.utils.shell import run_subprocess, stream_subprocess
 from mindor.core.logger import logging
 from ....action.media import MediaInputPathResolver
@@ -89,6 +90,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Union[List[Dict[str, Any]], AsyncIterator[Dict[str, Any]]]:
+        sync_args = await resolve_vfr_sync_args()
         input_path, spooled = await MediaInputPathResolver().resolve(video, streamable_media=[ "video" ])
 
         # webm/mkv can carry VP8/VP9 side-data alpha; the ffprobe check + the
@@ -118,7 +120,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         command = self._build_command(
             video, input_path, start_time, end_time, frame_interval, frame_rate,
             keyframe_only, max_frame_count, width, height, scale_mode,
-            alpha_decoder, hwaccel,
+            alpha_decoder, hwaccel, sync_args=sync_args,
         )
 
         logging.debug(
@@ -160,6 +162,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         scale_mode: VideoScaleMode,
         alpha_decoder: Optional[str],
         hwaccel: Optional[HWAccel],
+        sync_args: List[str],
     ) -> List[str]:
         command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner", "-nostats", "-loglevel", "info" ]
 
@@ -221,7 +224,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
         filters.append("showinfo")
 
-        command.extend([ "-vf", ",".join(filters), "-vsync", "vfr" ])
+        command.extend([ "-vf", ",".join(filters), *sync_args ])
 
         if max_frame_count is not None:
             command.extend([ "-frames:v", str(max_frame_count) ])

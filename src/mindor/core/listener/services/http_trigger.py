@@ -94,9 +94,11 @@ class HttpTriggerListener(ListenerService):
 
     async def _setup(self) -> None:
         from fastapi import FastAPI, APIRouter, Request
+        from fastapi.responses import Response
 
         # FastAPI resolves postponed handler annotations in the module globals.
         globals()["Request"] = Request
+        globals()["Response"] = Response
 
         self.app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
         self.router = APIRouter()

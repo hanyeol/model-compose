@@ -54,7 +54,6 @@ class StreamingModelPool:
         try:
             yield model
         finally:
-            self._reset_streaming_cache(model)
             await self._queue.put(model)
 
     async def close(self) -> None:
@@ -76,17 +75,6 @@ class StreamingModelPool:
                 model = await self._run_in_executor(self._loader)
                 self._all.append(model)
                 await self._queue.put(model)
-
-    @staticmethod
-    def _reset_streaming_cache(model: Any) -> None:
-        # PESTO's streaming mode wires CachedConv1d modules that stash a persistent
-        # padding tensor per batch slot. Zero it so the next stream starts clean.
-        for module in model.modules():
-            cache = getattr(module, "cache", None)
-            pad = getattr(cache, "pad", None) if cache is not None else None
-
-            if pad is not None and hasattr(pad, "zero_"):
-                pad.zero_()
 
 class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
     config: PestoMusicPitchEstimationModelActionConfig
@@ -116,147 +104,18 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         if streaming:
             return [ self._stream_frames(audio, params, cancellation_token) for audio in audios ]
 
-        if self.streaming_pool is not None:
-            return [ await self._collect_streamed_frames(audio, params, cancellation_token) for audio in audios ]
-
-        return await self._collect_frames(audios, params)
+        return [ await self._collect_frames(audio, params, cancellation_token) for audio in audios ]
 
     async def _collect_frames(
-        self,
-        audios: List[MediaSource],
-        params: Dict[str, Any],
-    ) -> List[Dict[str, Any]]:
-        import numpy as np
-
-        waveforms: List[Tuple[np.ndarray, int]] = []
-
-        for audio in audios:
-            buffer = await AudioBufferStreamer(
-                audio,
-                sample_rate=self.owner.config.sample_rate,
-                channel="mono"
-            ).collect()
-            waveforms.append((buffer.waveform, buffer.sample_rate))
-
-        model = self.offline_model
-        model.reduction = params["reduction"]
-
-        def _infer() -> List[Dict[str, Any]]:
-            import numpy as np
-            import torch
-
-            results: List[Dict[str, Any]] = []
-
-            with torch.inference_mode():
-                for waveform, sample_rate in waveforms:
-                    waveform_tensor = torch.from_numpy(np.ascontiguousarray(waveform, dtype=np.float32)).to(self.device)
-
-                    if self.owner.config.precision == ModelPrecision.FLOAT16:
-                        waveform_tensor = waveform_tensor.half()
-
-                    prediction_chunks: List[torch.Tensor] = []
-                    confidence_chunks: List[torch.Tensor] = []
-                    volume_chunks: List[torch.Tensor] = []
-                    activation_chunks: List[torch.Tensor] = []
-
-                    for chunk in waveform_tensor.chunk(chunks=max(1, params["num_chunks"])):
-                        predictions, confidence, volume, *activations = model(
-                            chunk,
-                            sr=sample_rate,
-                            convert_to_freq=params["pitch_unit"] == PitchUnit.HZ,
-                            return_activations=params["return_activations"],
-                        )
-                        prediction_chunks.append(predictions)
-                        confidence_chunks.append(confidence)
-                        volume_chunks.append(volume)
-                        activation_chunks.extend(activations)
-
-                    predictions = torch.cat(prediction_chunks, dim=-1)
-                    confidence  = torch.cat(confidence_chunks, dim=-1)
-                    volume      = torch.cat(volume_chunks, dim=-1)
-                    activations = torch.cat(activation_chunks, dim=-2) if params["return_activations"] else None
-
-                    frame_rate = 1000.0 / model.hop_size
-                    timesteps = torch.arange(predictions.size(-1), dtype=torch.float32) / frame_rate
-
-                    results.append(self._build_estimation_result(timesteps, predictions, confidence, volume, activations, sample_rate, frame_rate, params))
-
-            return results
-
-        return await self._run_in_executor(_infer)
-
-    async def _stream_frames(
         self,
         audio: MediaSource,
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
-    ) -> AsyncIterator[Dict[str, Any]]:
-        import torch
+    ) -> Dict[str, Any]:
+        if self.streaming_pool is not None:
+            return await self._collect_streamed_frames(audio, params, cancellation_token)
 
-        async with self.streaming_pool.acquire() as model:
-            streamer = AudioBufferStreamer(
-                audio,
-                frame_size=self.owner.config.streaming.chunk_size,
-                hop_size=self.owner.config.streaming.chunk_size,
-                channel="mono",
-                sample_rate=self.owner.config.sample_rate,
-                pad_final=True,
-            )
-
-            frame_rate = 1000.0 / model.hop_size
-            time_offset = 0.0
-            frame_count = 0
-
-            model.reduction = params["reduction"]
-
-            async for buffer in streamer:
-                if cancellation_token is not None and cancellation_token.is_cancelled():
-                    break
-
-                def _infer(waveform=buffer.waveform):
-                    import numpy as np
-                    import torch
-
-                    waveform_tensor = torch.from_numpy(np.ascontiguousarray(waveform, dtype=np.float32)).unsqueeze(0).to(self.device)
-
-                    if self.owner.config.precision == ModelPrecision.FLOAT16:
-                        waveform_tensor = waveform_tensor.half()
-
-                    with torch.inference_mode():
-                        return model(
-                            waveform_tensor,
-                            convert_to_freq=params["pitch_unit"] == PitchUnit.HZ,
-                            return_activations=params["return_activations"],
-                        )
-
-                predictions, confidence, volume, *activations = await self._run_in_executor(_infer)
-                chunk_frame_count = predictions.size(-1)
-
-                for index in range(chunk_frame_count):
-                    frame: Dict[str, Any] = {
-                        "type":       "frame",
-                        "time":       time_offset + index / frame_rate,
-                        "pitch":      float(predictions[0, index].cpu()),
-                        "confidence": float(confidence[0, index].cpu()),
-                        "volume":     float(volume[0, index].cpu()),
-                    }
-
-                    if activations:
-                        frame["activations"] = activations[0][0, index].cpu().tolist()
-
-                    yield frame
-
-                time_offset += chunk_frame_count / frame_rate
-                frame_count += chunk_frame_count
-
-        if params["return_metadata"]:
-            yield {
-                "type":        "metadata",
-                "sample_rate": self.owner.config.sample_rate,
-                "frame_rate":  frame_rate,
-                "duration":    time_offset,
-                "frame_count": frame_count,
-            }
+        return await self._collect_offline_frames(audio, params)
 
     async def _collect_streamed_frames(
         self,
@@ -280,6 +139,142 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
             result["duration"]    = len(frames) / frame_rate
 
         return result
+
+    async def _collect_offline_frames(
+        self,
+        audio: MediaSource,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        buffer = await AudioBufferStreamer(
+            audio,
+            sample_rate=self.owner.config.sample_rate,
+            channel="mono"
+        ).collect()
+
+        model = self.offline_model
+        model.reduction = params["reduction"]
+
+        def _infer() -> Dict[str, Any]:
+            import numpy as np
+            import torch
+
+            waveform_tensor = torch.from_numpy(np.ascontiguousarray(buffer.waveform, dtype=np.float32)).to(self.device)
+
+            if self.owner.config.precision == ModelPrecision.FLOAT16:
+                waveform_tensor = waveform_tensor.half()
+
+            prediction_chunks: List[torch.Tensor] = []
+            confidence_chunks: List[torch.Tensor] = []
+            volume_chunks: List[torch.Tensor] = []
+            activation_chunks: List[torch.Tensor] = []
+
+            with torch.inference_mode():
+                for chunk in waveform_tensor.chunk(chunks=max(1, params["num_chunks"])):
+                    predictions, confidence, volume, *activations = model(
+                        chunk,
+                        sr=buffer.sample_rate,
+                        convert_to_freq=params["pitch_unit"] == PitchUnit.HZ,
+                        return_activations=params["return_activations"],
+                    )
+                    prediction_chunks.append(predictions)
+                    confidence_chunks.append(confidence)
+                    volume_chunks.append(volume)
+                    activation_chunks.extend(activations)
+
+            predictions = torch.cat(prediction_chunks, dim=-1)
+            confidence  = torch.cat(confidence_chunks, dim=-1)
+            volume      = torch.cat(volume_chunks, dim=-1)
+            activations = torch.cat(activation_chunks, dim=-2) if params["return_activations"] else None
+
+            frame_rate = 1000.0 / model.hop_size
+            timesteps = torch.arange(predictions.size(-1), dtype=torch.float32) / frame_rate
+
+            return self._build_estimation_result(timesteps, predictions, confidence, volume, activations, buffer.sample_rate, frame_rate, params)
+
+        return await self._run_in_executor(_infer)
+
+    async def _stream_frames(
+        self,
+        audio: MediaSource,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> AsyncIterator[Dict[str, Any]]:
+        import torch
+
+        async with self.streaming_pool.acquire() as model:
+            try:
+                streamer = AudioBufferStreamer(
+                    audio,
+                    frame_size=self.owner.config.streaming.chunk_size,
+                    hop_size=self.owner.config.streaming.chunk_size,
+                    channel="mono",
+                    sample_rate=self.owner.config.sample_rate,
+                    pad_final=True,
+                )
+
+                frame_rate = 1000.0 / model.hop_size
+                time_offset = 0.0
+                frame_count = 0
+
+                model.reduction = params["reduction"]
+
+                async for buffer in streamer:
+                    if cancellation_token is not None and cancellation_token.is_cancelled():
+                        break
+
+                    def _infer(waveform=buffer.waveform):
+                        import numpy as np
+                        import torch
+
+                        waveform_tensor = torch.from_numpy(np.ascontiguousarray(waveform, dtype=np.float32)).unsqueeze(0).to(self.device)
+
+                        if self.owner.config.precision == ModelPrecision.FLOAT16:
+                            waveform_tensor = waveform_tensor.half()
+
+                        with torch.inference_mode():
+                            return model(
+                                waveform_tensor,
+                                convert_to_freq=params["pitch_unit"] == PitchUnit.HZ,
+                                return_activations=params["return_activations"],
+                            )
+
+                    predictions, confidence, volume, *activations = await self._run_in_executor(_infer)
+                    chunk_frame_count = predictions.size(-1)
+
+                    for index in range(chunk_frame_count):
+                        frame: Dict[str, Any] = {
+                            "type":       "frame",
+                            "time":       time_offset + index / frame_rate,
+                            "pitch":      float(predictions[0, index].cpu()),
+                            "confidence": float(confidence[0, index].cpu()),
+                            "volume":     float(volume[0, index].cpu()),
+                        }
+
+                        if activations:
+                            frame["activations"] = activations[0][0, index].cpu().tolist()
+
+                        yield frame
+
+                    time_offset += chunk_frame_count / frame_rate
+                    frame_count += chunk_frame_count
+            finally:
+                # PESTO's streaming mode wires CachedConv1d modules that stash a persistent
+                # padding tensor per batch slot. Zero it so the next stream starts clean.
+                for module in model.modules():
+                    cache = getattr(module, "cache", None)
+                    pad = getattr(cache, "pad", None) if cache is not None else None
+
+                    if pad is not None and hasattr(pad, "zero_"):
+                        pad.zero_()
+
+        if params["return_metadata"]:
+            yield {
+                "type":        "metadata",
+                "sample_rate": self.owner.config.sample_rate,
+                "frame_rate":  frame_rate,
+                "duration":    time_offset,
+                "frame_count": frame_count,
+            }
 
     def _build_estimation_result(
         self,

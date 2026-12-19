@@ -3,7 +3,8 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, List, Union
 from collections.abc import AsyncIterator
-from .resources import StreamResource
+from .resources import StreamResource, read_stream_to_bytes
+from .file import FileStreamResource
 import asyncio, io
 
 if TYPE_CHECKING:
@@ -104,23 +105,30 @@ class ImageStreamResource(StreamResource):
         return _PIL_FORMAT_MAP.get(format, "PNG")
 
 async def load_image_from_stream(stream: StreamResource) -> PILImage.Image:
+    if isinstance(stream, FileStreamResource):
+        async with stream:
+            return await load_image_from_file(stream.path)
+
+    return await load_image_from_bytes(await read_stream_to_bytes(stream))
+
+async def load_image_from_file(path: str) -> PILImage.Image:
     from PIL import Image as PILImage
 
-    data = bytearray()
+    def _load() -> PILImage.Image:
+        image = PILImage.open(path)
+        image.load()
 
-    async with stream:
-        async for chunk in stream:
-            data.extend(chunk)
+        return image
 
-    return await asyncio.to_thread(PILImage.open, io.BytesIO(data))
+    return await asyncio.to_thread(_load)
 
 async def load_image_from_bytes(data: bytes) -> PILImage.Image:
     from PIL import Image as PILImage
 
-    def _open():
+    def _load() -> PILImage.Image:
         image = PILImage.open(io.BytesIO(data))
         image.load()
 
         return image
 
-    return await asyncio.to_thread(_open)
+    return await asyncio.to_thread(_load)

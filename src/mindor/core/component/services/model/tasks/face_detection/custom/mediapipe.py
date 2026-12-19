@@ -16,9 +16,16 @@ if TYPE_CHECKING:
 
 class BlazeFaceFaceDetectionTaskAction(FaceDetectionTaskAction):
     config: BlazeFaceFaceDetectionModelActionConfig
+    driver: BlazeFaceFaceDetectionTaskDriver
 
-    def __init__(self, owner: ComponentService, config: BlazeFaceFaceDetectionModelActionConfig, model_path: str):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: BlazeFaceFaceDetectionModelActionConfig,
+        driver: BlazeFaceFaceDetectionTaskDriver,
+        model_path: str
+    ):
+        super().__init__(owner, config, driver)
 
         self.model_path: str = model_path
 
@@ -127,5 +134,6 @@ class BlazeFaceFaceDetectionTaskDriver(ModelTaskDriver):
         return await BlazeFaceFaceDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model_path
         ).run(context)

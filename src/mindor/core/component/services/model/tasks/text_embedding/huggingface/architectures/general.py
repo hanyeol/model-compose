@@ -6,7 +6,7 @@ from mindor.dsl.schema.action import ModelActionConfig, TextEmbeddingModelAction
 from mindor.dsl.schema.component import HuggingfaceTextEmbeddingModelArchitecture
 from mindor.core.foundation.cancellation import CancellationToken
 from .....base import ModelTaskType, ModelDriverType, register_model_task_driver
-from .....base import ComponentActionContext
+from .....base import ComponentActionContext, ModelTaskDriver
 from .....base.huggingface.language import HuggingfaceLanguageModelTaskDriver
 from ..base import HuggingfaceTextEmbeddingTaskAction
 from ...common import TextEmbedding
@@ -26,17 +26,19 @@ _PROJECTED_TEXT_ARCHITECTURES = {
 
 class GeneralHuggingfaceTextEmbeddingTaskAction(HuggingfaceTextEmbeddingTaskAction):
     config: TextEmbeddingModelActionConfig
+    driver: GeneralHuggingfaceTextEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
+        driver: GeneralHuggingfaceTextEmbeddingTaskDriver,
         architecture: HuggingfaceTextEmbeddingModelArchitecture,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.architecture: HuggingfaceTextEmbeddingModelArchitecture = architecture
         self.model: PreTrainedModel = model
@@ -128,6 +130,7 @@ class GeneralHuggingfaceTextEmbeddingTaskDriver(HuggingfaceLanguageModelTaskDriv
         return await GeneralHuggingfaceTextEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.config.architecture,
             self.model,
             self.tokenizer,

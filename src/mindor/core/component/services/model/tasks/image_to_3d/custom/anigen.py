@@ -34,16 +34,18 @@ _SLAT_FLOW_SUBDIR = {
 
 class AniGenImageTo3DTaskAction(ImageTo3DTaskAction):
     config: AniGenImageTo3DModelActionConfig
+    driver: AniGenImageTo3DTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: AniGenImageTo3DModelActionConfig,
+        driver: AniGenImageTo3DTaskDriver,
         pipeline: Any,
         model_path: str,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.model_path: str = model_path
@@ -305,6 +307,7 @@ class AniGenImageTo3DTaskDriver(ModelTaskDriver):
         return await AniGenImageTo3DTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.model_path,
             self.device,

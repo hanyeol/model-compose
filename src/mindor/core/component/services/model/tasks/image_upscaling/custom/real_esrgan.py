@@ -19,15 +19,17 @@ if TYPE_CHECKING:
 
 class RealEsrganImageUpscalingTaskAction(ImageUpscalingTaskAction):
     config: RealEsrganImageUpscalingModelActionConfig
+    driver: RealEsrganImageUpscalingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: RealEsrganImageUpscalingModelActionConfig,
+        driver: RealEsrganImageUpscalingTaskDriver,
         model: RealESRGAN,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: RealESRGAN = model
 
@@ -124,6 +126,7 @@ class RealEsrganImageUpscalingTaskDriver(ModelTaskDriver):
         return await RealEsrganImageUpscalingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

@@ -101,15 +101,17 @@ class LightAsdModel:
 
 class LightAsdActiveSpeakerDetectionTaskAction(ActiveSpeakerDetectionTaskAction):
     config: LightAsdActiveSpeakerDetectionModelActionConfig
+    driver: LightAsdActiveSpeakerDetectionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: LightAsdActiveSpeakerDetectionModelActionConfig,
+        driver: LightAsdActiveSpeakerDetectionTaskDriver,
         model: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Any = model
         self.device: torch.device = device
@@ -749,6 +751,7 @@ class LightAsdActiveSpeakerDetectionTaskDriver(ModelTaskDriver):
         return await LightAsdActiveSpeakerDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

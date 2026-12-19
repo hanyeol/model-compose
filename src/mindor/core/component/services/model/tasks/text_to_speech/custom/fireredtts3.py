@@ -81,9 +81,18 @@ _FIREREDTTS3_DIALECT_MAP: Dict[str, str] = {
 
 class FireRedTextToSpeechTaskAction(TextToSpeechTaskAction):
     config: Any
+    driver: FireRedTextToSpeechTaskDriver
 
-    def __init__(self, owner: ComponentService, config: Any, model: Any, sample_rate: int, device: Optional[torch.device]):
-        super().__init__(owner, config, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: Any,
+        driver: FireRedTextToSpeechTaskDriver,
+        model: Any,
+        sample_rate: int,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, device)
 
         self.model = model
         self.sample_rate = sample_rate
@@ -165,8 +174,17 @@ class FireRedTextToSpeechTaskAction(TextToSpeechTaskAction):
 class FireRedTextToSpeechCloneTaskAction(FireRedTextToSpeechTaskAction):
     config: FireRedTextToSpeechModelCloneActionConfig
 
-    def __init__(self, owner: ComponentService, config: FireRedTextToSpeechModelCloneActionConfig, model: Any, sample_rate: int, device: Optional[torch.device], preset: FireRedTextToSpeechPreset):
-        super().__init__(owner, config, model, sample_rate, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: FireRedTextToSpeechModelCloneActionConfig,
+        driver: FireRedTextToSpeechTaskDriver,
+        model: Any,
+        sample_rate: int,
+        device: Optional[torch.device],
+        preset: FireRedTextToSpeechPreset
+    ):
+        super().__init__(owner, config, driver, model, sample_rate, device)
 
         self.preset = preset
 
@@ -352,6 +370,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
             return await FireRedTextToSpeechCloneTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.sample_rate,
                 self.device,
@@ -365,6 +384,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
             return await FireRedTextToSpeechDesignTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.sample_rate,
                 self.device
@@ -377,6 +397,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
             return await FireRedTextToSpeechEditTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.sample_rate,
                 self.device

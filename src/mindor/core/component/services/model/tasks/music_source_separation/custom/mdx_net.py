@@ -32,17 +32,19 @@ _MDX_DEFAULT_STEMS = [ _MDX_STEM_NAME, _MDX_INSTRUMENTAL_STEM_NAME ]
 
 class MdxNetMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
     config: MdxNetMusicSourceSeparationModelActionConfig
+    driver: MdxNetMusicSourceSeparationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MdxNetMusicSourceSeparationModelActionConfig,
+        driver: MdxNetMusicSourceSeparationTaskDriver,
         session: ort.InferenceSession,
     ):
         # mdx_net runs entirely on numpy + onnxruntime, so the torch-typed
         # `device` slot that base `MusicSourceSeparationTaskAction` carries
         # for its demucs/mdx23c/roformer siblings stays `None` here.
-        super().__init__(owner, config, device=None)
+        super().__init__(owner, config, driver, device=None)
 
         self.session: ort.InferenceSession = session
 
@@ -269,5 +271,6 @@ class MdxNetMusicSourceSeparationTaskDriver(ModelTaskDriver):
         return await MdxNetMusicSourceSeparationTaskAction(
             self.owner,
             action,
+            self,
             self.session
         ).run(context)

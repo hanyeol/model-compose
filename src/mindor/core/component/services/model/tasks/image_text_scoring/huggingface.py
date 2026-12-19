@@ -8,7 +8,7 @@ from mindor.core.foundation.variable.image import ImageArrayValue, collect_image
 from mindor.core.foundation.variable.text import TextArrayValue, collect_texts
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import ImageTextScore, ImageTextScoringTaskAction
 from PIL import Image as PILImage
@@ -21,16 +21,18 @@ if TYPE_CHECKING:
 
 class HuggingfaceImageTextScoringTaskAction(ImageTextScoringTaskAction):
     config: ImageTextScoringModelActionConfig
+    driver: HuggingfaceImageTextScoringTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: ImageTextScoringModelActionConfig,
+        driver: HuggingfaceImageTextScoringTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -197,6 +199,7 @@ class HuggingfaceImageTextScoringTaskDriver(HuggingfaceMultimodalModelTaskDriver
         return await HuggingfaceImageTextScoringTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

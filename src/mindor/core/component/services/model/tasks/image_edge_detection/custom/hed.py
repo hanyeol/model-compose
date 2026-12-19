@@ -23,15 +23,17 @@ if TYPE_CHECKING:
 
 class HedImageEdgeDetectionTaskAction(ImageEdgeDetectionTaskAction):
     config: HedImageEdgeDetectionModelActionConfig
+    driver: HedImageEdgeDetectionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HedImageEdgeDetectionModelActionConfig,
+        driver: HedImageEdgeDetectionTaskDriver,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
 
@@ -210,6 +212,7 @@ class HedImageEdgeDetectionTaskDriver(ModelTaskDriver):
         return await HedImageEdgeDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

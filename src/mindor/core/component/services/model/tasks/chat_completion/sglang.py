@@ -9,7 +9,7 @@ from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ..text_generation.sglang import SglangTextGenerationTaskAction, SglangTextGenerationTaskDriver
 from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
@@ -21,19 +21,21 @@ if TYPE_CHECKING:
 
 class SglangChatCompletionTaskAction(SglangTextGenerationTaskAction):
     config: HuggingfaceChatCompletionModelActionConfig
+    driver: SglangChatCompletionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceChatCompletionModelActionConfig,
+        driver: SglangChatCompletionTaskDriver,
         engine: Engine,
         tokenizer: PreTrainedTokenizerBase,
         tools: Optional[List[ModelTool]] = None,
         chat_template: Optional[str] = None,
         tool_call_parser: Optional[ToolCallParserConfig] = None,
-        reasoning_parser: Optional[ReasoningParserConfig] = None,
+        reasoning_parser: Optional[ReasoningParserConfig] = None
     ):
-        super().__init__(owner, config, engine)
+        super().__init__(owner, config, driver, engine)
 
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
         self.tools: Optional[List[ModelTool]] = tools
@@ -104,6 +106,7 @@ class SglangChatCompletionTaskDriver(SglangTextGenerationTaskDriver):
         return await SglangChatCompletionTaskAction(
             self.owner,
             action,
+            self,
             self.engine,
             self.tokenizer,
             self.config.tools,

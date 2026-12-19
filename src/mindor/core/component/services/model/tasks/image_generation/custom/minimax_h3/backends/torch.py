@@ -16,6 +16,7 @@ class MinimaxH3TorchImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver
             return await MinimaxH3ImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline,
                 self.device
             ).run(context)
@@ -24,6 +25,7 @@ class MinimaxH3TorchImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver
             return await MinimaxH3ImageGenerationEditAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline,
                 self.device
             ).run(context)

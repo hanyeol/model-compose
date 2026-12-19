@@ -34,18 +34,20 @@ _QWEN_IMAGE_EDIT_PROMPT_TEMPLATE_START_INDEX = 64
 
 class QwenImageEditHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEncodingTaskAction):
     config: QwenImageEditHuggingfaceVisionTextEncodingModelActionConfig
+    driver: QwenImageEditHuggingfaceVisionTextEncodingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: QwenImageEditHuggingfaceVisionTextEncodingModelActionConfig,
+        driver: QwenImageEditHuggingfaceVisionTextEncodingTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
         prompt_template: str,
-        prompt_template_start_index: int,
+        prompt_template_start_index: int
     ):
-        super().__init__(owner, config, model, processor, device)
+        super().__init__(owner, config, driver, model, processor, device)
 
         self.prompt_template: str = prompt_template
         self.prompt_template_start_index: int = prompt_template_start_index
@@ -193,6 +195,7 @@ class QwenImageEditHuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionText
         return await QwenImageEditHuggingfaceVisionTextEncodingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

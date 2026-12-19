@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     import torch
 
 class SdxlHuggingfaceImageGenerationTaskAction(HuggingfaceImageGenerationTaskAction):
+    driver: SdxlHuggingfaceImageGenerationTaskDriver
+
     async def _resolve_pipeline_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_pipeline_params(context)
 
@@ -197,6 +199,7 @@ class SdxlHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBaseDri
             return await SdxlHuggingfaceImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipelines.get(action.method),
                 self.device,
                 self._get_controlnet_count()
@@ -206,6 +209,7 @@ class SdxlHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBaseDri
             return await SdxlHuggingfaceImageGenerationInpaintAction(
                 self.owner,
                 action,
+                self,
                 self.pipelines.get(action.method),
                 self.device,
                 self._get_controlnet_count()

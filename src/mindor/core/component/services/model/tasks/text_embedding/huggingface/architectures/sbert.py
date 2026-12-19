@@ -5,7 +5,7 @@ from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, TextEmbeddingModelActionConfig
 from mindor.dsl.schema.component import DeviceMode
 from mindor.core.foundation.cancellation import CancellationToken
-from .....base import ComponentActionContext
+from .....base import ComponentActionContext, ModelTaskDriver
 from .....base.huggingface.language import HuggingfaceLanguageModelTaskDriver
 from ..base import HuggingfaceTextEmbeddingTaskAction
 from ...common import TextEmbedding
@@ -17,15 +17,17 @@ if TYPE_CHECKING:
 
 class SbertHuggingfaceTextEmbeddingTaskAction(HuggingfaceTextEmbeddingTaskAction):
     config: TextEmbeddingModelActionConfig
+    driver: SbertHuggingfaceTextEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
+        driver: SbertHuggingfaceTextEmbeddingTaskDriver,
         model: SentenceTransformer,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: SentenceTransformer = model
 
@@ -92,6 +94,7 @@ class SbertHuggingfaceTextEmbeddingTaskDriver(HuggingfaceLanguageModelTaskDriver
         return await SbertHuggingfaceTextEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device,
         ).run(context)

@@ -29,16 +29,18 @@ class WithTokenizer(Protocol):
 
 class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
     config: ImageTextToTextModelActionConfig
+    driver: HuggingfaceImageTextToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: ImageTextToTextModelActionConfig,
+        driver: HuggingfaceImageTextToTextTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Union[PreTrainedModel, GenerationMixin] = model
         self.processor: Union[ProcessorMixin, WithTokenizer] = processor
@@ -338,6 +340,7 @@ class HuggingfaceImageTextToTextTaskDriver(HuggingfaceMultimodalModelTaskDriver)
         return await HuggingfaceImageTextToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device

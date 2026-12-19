@@ -19,15 +19,17 @@ if TYPE_CHECKING:
 
 class SwinIRImageUpscalingTaskAction(ImageUpscalingTaskAction):
     config: SwinIRImageUpscalingModelActionConfig
+    driver: SwinIRImageUpscalingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: SwinIRImageUpscalingModelActionConfig,
+        driver: SwinIRImageUpscalingTaskDriver,
         model: SwinIR,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: SwinIR = model
 
@@ -218,6 +220,7 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
         return await SwinIRImageUpscalingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

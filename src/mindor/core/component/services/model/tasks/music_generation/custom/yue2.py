@@ -31,9 +31,16 @@ _YUE2_SAMPLE_RATE = 48000
 
 class Yue2MusicGenerationTaskAction(MusicGenerationTaskAction):
     config: CommonYue2MusicGenerationModelActionConfig
+    driver: Yue2MusicGenerationTaskDriver
 
-    def __init__(self, owner: ComponentService, config: CommonYue2MusicGenerationModelActionConfig, pipeline: YuE2Pipeline):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonYue2MusicGenerationModelActionConfig,
+        driver: Yue2MusicGenerationTaskDriver,
+        pipeline: YuE2Pipeline
+    ):
+        super().__init__(owner, config, driver)
 
         self.pipeline: YuE2Pipeline = pipeline
 
@@ -481,6 +488,7 @@ class Yue2MusicGenerationTaskDriver(ModelTaskDriver):
             return await Yue2MusicGenerationModelGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline
             ).run(context)
 
@@ -488,6 +496,7 @@ class Yue2MusicGenerationTaskDriver(ModelTaskDriver):
             return await Yue2MusicGenerationModelCoverAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline
             ).run(context)
 
@@ -495,6 +504,7 @@ class Yue2MusicGenerationTaskDriver(ModelTaskDriver):
             return await Yue2MusicGenerationModelScoreAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline
             ).run(context)
 

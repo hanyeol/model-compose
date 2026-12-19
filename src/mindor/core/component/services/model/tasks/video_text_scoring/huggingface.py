@@ -22,16 +22,18 @@ if TYPE_CHECKING:
 
 class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
     config: VideoTextScoringModelActionConfig
+    driver: HuggingfaceVideoTextScoringTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VideoTextScoringModelActionConfig,
+        driver: HuggingfaceVideoTextScoringTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -207,6 +209,7 @@ class HuggingfaceVideoTextScoringTaskDriver(HuggingfaceMultimodalModelTaskDriver
         return await HuggingfaceVideoTextScoringTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

@@ -10,7 +10,7 @@ from mindor.core.foundation.streaming.audio import AudioBufferStreamer
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import AudioTextAlignmentTaskAction
 import asyncio
@@ -25,16 +25,18 @@ _DEFAULT_SAMPLE_RATE = 16000
 
 class HuggingfaceAudioTextAlignmentTaskAction(AudioTextAlignmentTaskAction):
     config: AudioTextAlignmentModelActionConfig
+    driver: HuggingfaceAudioTextAlignmentTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: AudioTextAlignmentModelActionConfig,
+        driver: HuggingfaceAudioTextAlignmentTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -286,6 +288,7 @@ class HuggingfaceAudioTextAlignmentTaskDriver(HuggingfaceMultimodalModelTaskDriv
         return await HuggingfaceAudioTextAlignmentTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device

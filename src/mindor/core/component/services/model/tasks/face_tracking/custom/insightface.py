@@ -33,9 +33,17 @@ if TYPE_CHECKING:
 
 class InsightfaceFaceTrackingTaskAction(FaceTrackingTaskAction):
     config: InsightfaceFaceTrackingModelActionConfig
+    driver: InsightfaceFaceTrackingTaskDriver
 
-    def __init__(self, owner: ComponentService, config: InsightfaceFaceTrackingModelActionConfig, model: FaceAnalysis, ctx_id: int):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: InsightfaceFaceTrackingModelActionConfig,
+        driver: InsightfaceFaceTrackingTaskDriver,
+        model: FaceAnalysis,
+        ctx_id: int
+    ):
+        super().__init__(owner, config, driver)
 
         self.model: FaceAnalysis = model
         self.ctx_id: int = ctx_id
@@ -1334,6 +1342,7 @@ class InsightfaceFaceTrackingTaskDriver(ModelTaskDriver):
         return await InsightfaceFaceTrackingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.ctx_id
         ).run(context)

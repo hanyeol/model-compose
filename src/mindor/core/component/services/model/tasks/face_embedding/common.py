@@ -9,7 +9,7 @@ from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChu
 from mindor.core.foundation.variable.atomic import AtomicList
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
-from ...base import ComponentActionContext, ModelTaskComponentAction
+from ...base import ComponentActionContext, ModelTaskComponentAction, ModelTaskDriver
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
@@ -27,9 +27,10 @@ class FaceEmbeddingTaskAction(ModelTaskComponentAction):
         self,
         owner: ComponentService,
         config: FaceEmbeddingModelActionConfig,
+        driver: ModelTaskDriver,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.device: Optional[torch.device] = device
 

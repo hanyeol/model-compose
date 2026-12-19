@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     import torch
 
 class Flux2HuggingfaceImageGenerationTaskAction(HuggingfaceImageGenerationTaskAction):
+    driver: Flux2HuggingfaceImageGenerationTaskDriver
+
     async def _resolve_pipeline_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_pipeline_params(context)
 
@@ -99,6 +101,7 @@ class Flux2HuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerationBaseDr
             return await Flux2HuggingfaceImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipelines.get(action.method),
                 self.device,
                 self._get_controlnet_count()

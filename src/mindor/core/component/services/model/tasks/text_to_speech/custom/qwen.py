@@ -37,9 +37,17 @@ _QWEN_LANGUAGE_MAP: dict[str, str] = {
 
 class QwenTextToSpeechTaskAction(TextToSpeechTaskAction):
     config: CommonTextToSpeechModelActionConfig
+    driver: QwenTextToSpeechTaskDriver
 
-    def __init__(self, owner: ComponentService, config: CommonTextToSpeechModelActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonTextToSpeechModelActionConfig,
+        driver: QwenTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, device)
 
         self.model = model
 
@@ -97,8 +105,15 @@ class QwenTextToSpeechTaskAction(TextToSpeechTaskAction):
 class QwenTextToSpeechGenerateTaskAction(QwenTextToSpeechTaskAction):
     config: QwenTextToSpeechModelGenerateActionConfig
 
-    def __init__(self, owner: ComponentService, config: QwenTextToSpeechModelGenerateActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, model, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: QwenTextToSpeechModelGenerateActionConfig,
+        driver: QwenTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, model, device)
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -124,8 +139,15 @@ class QwenTextToSpeechGenerateTaskAction(QwenTextToSpeechTaskAction):
 class QwenTextToSpeechCloneTaskAction(QwenTextToSpeechTaskAction):
     config: QwenTextToSpeechModelCloneActionConfig
 
-    def __init__(self, owner: ComponentService, config: QwenTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, model, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: QwenTextToSpeechModelCloneActionConfig,
+        driver: QwenTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, model, device)
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -171,8 +193,15 @@ class QwenTextToSpeechCloneTaskAction(QwenTextToSpeechTaskAction):
 class QwenTextToSpeechDesignTaskAction(QwenTextToSpeechTaskAction):
     config: QwenTextToSpeechModelDesignActionConfig
 
-    def __init__(self, owner: ComponentService, config: QwenTextToSpeechModelDesignActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, model, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: QwenTextToSpeechModelDesignActionConfig,
+        driver: QwenTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, model, device)
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -242,6 +271,7 @@ class QwenTextToSpeechTaskDriver(ModelTaskDriver):
             return await QwenTextToSpeechGenerateTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.device
             ).run(context)
@@ -250,6 +280,7 @@ class QwenTextToSpeechTaskDriver(ModelTaskDriver):
             return await QwenTextToSpeechCloneTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.device
             ).run(context)
@@ -258,6 +289,7 @@ class QwenTextToSpeechTaskDriver(ModelTaskDriver):
             return await QwenTextToSpeechDesignTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.device
             ).run(context)

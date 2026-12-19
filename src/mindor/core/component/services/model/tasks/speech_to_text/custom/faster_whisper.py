@@ -25,15 +25,17 @@ if TYPE_CHECKING:
 
 class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
     config: FasterWhisperSpeechToTextModelActionConfig
+    driver: FasterWhisperSpeechToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: FasterWhisperSpeechToTextModelActionConfig,
+        driver: FasterWhisperSpeechToTextTaskDriver,
         model: WhisperModel,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: WhisperModel = model
 
@@ -263,6 +265,7 @@ class FasterWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         return await FasterWhisperSpeechToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

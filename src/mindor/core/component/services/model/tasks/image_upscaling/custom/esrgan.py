@@ -19,15 +19,17 @@ if TYPE_CHECKING:
 
 class EsrganImageUpscalingTaskAction(ImageUpscalingTaskAction):
     config: EsrganImageUpscalingModelActionConfig
+    driver: EsrganImageUpscalingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: EsrganImageUpscalingModelActionConfig,
+        driver: EsrganImageUpscalingTaskDriver,
         model: RRDBNet,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: RRDBNet = model
 
@@ -193,6 +195,7 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
         return await EsrganImageUpscalingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

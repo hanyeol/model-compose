@@ -54,6 +54,7 @@ class RoFormerMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
         self,
         owner: ComponentService,
         config: RoFormerModelActionConfig,
+        driver: ModelTaskDriver,
         model: torch.nn.Module,
         sample_rate: int,
         stereo: bool,
@@ -62,7 +63,7 @@ class RoFormerMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(owner, config, device, precision)
+        super().__init__(owner, config, driver, device, precision)
 
         self.model: torch.nn.Module = model
         self.sample_rate: int = sample_rate
@@ -432,6 +433,7 @@ class RoFormerMusicSourceSeparationTaskDriver(ModelTaskDriver):
         return await RoFormerMusicSourceSeparationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self._get_sample_rate(),
             self.config.params.stereo,

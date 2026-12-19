@@ -49,16 +49,18 @@ _UNET_SUBDIR: Dict[MuseTalkPreset, str] = {
 
 class MuseTalkLipSyncTaskAction(LipSyncTaskAction):
     config: MuseTalkLipSyncModelActionConfig
+    driver: MuseTalkLipSyncTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MuseTalkLipSyncModelActionConfig,
+        driver: MuseTalkLipSyncTaskDriver,
         pipeline: Any,
         preset: MuseTalkPreset,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.preset: MuseTalkPreset = preset
@@ -495,6 +497,7 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
         return await MuseTalkLipSyncTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.config.preset,
             self.device

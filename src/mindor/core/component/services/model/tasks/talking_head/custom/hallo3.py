@@ -23,16 +23,18 @@ if TYPE_CHECKING:
 
 class Hallo3TalkingHeadTaskAction(TalkingHeadTaskAction):
     config: Hallo3TalkingHeadModelActionConfig
+    driver: Hallo3TalkingHeadTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Hallo3TalkingHeadModelActionConfig,
+        driver: Hallo3TalkingHeadTaskDriver,
         generator: Any,
         repo_root: str,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.generator: Any = generator
         self.repo_root: str = repo_root
@@ -216,6 +218,7 @@ class Hallo3TalkingHeadTaskDriver(ModelTaskDriver):
         return await Hallo3TalkingHeadTaskAction(
             self.owner,
             action,
+            self,
             self.generator,
             self.repo_root,
             self.device,

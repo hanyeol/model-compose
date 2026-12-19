@@ -10,7 +10,7 @@ from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common impor
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import LlamaCppModelTaskDriver, ComponentActionContext
+from ...base import LlamaCppModelTaskDriver, ComponentActionContext, ModelTaskDriver
 from .common import TextGenerationTaskAction
 import asyncio, codecs, json, re
 
@@ -78,14 +78,16 @@ class SequenceState:
 
 class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
     config: HuggingfaceTextGenerationModelActionConfig
+    driver: LlamaCppTextGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceTextGenerationModelActionConfig,
-        model: Llama,
+        driver: LlamaCppTextGenerationTaskDriver,
+        model: Llama
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Llama = model
 
@@ -479,5 +481,6 @@ class LlamaCppTextGenerationTaskDriver(LlamaCppModelTaskDriver):
         return await LlamaCppTextGenerationTaskAction(
             self.owner,
             action,
+            self,
             self.model
         ).run(context)

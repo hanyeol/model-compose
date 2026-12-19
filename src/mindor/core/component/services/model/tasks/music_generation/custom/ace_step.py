@@ -33,16 +33,18 @@ if TYPE_CHECKING:
 
 class AceStepMusicGenerationTaskAction(MusicGenerationTaskAction):
     config: CommonAceStepMusicGenerationModelActionConfig
+    driver: AceStepMusicGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: CommonAceStepMusicGenerationModelActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.handler: AceStepHandler = handler
         self.llm_handler: Optional[LLMHandler] = llm_handler
@@ -165,11 +167,12 @@ class AceStepMusicGenerationModelGenerateAction(AceStepMusicGenerationTaskAction
         self,
         owner: ComponentService,
         config: AceStepMusicGenerationModelGenerateActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config, handler, llm_handler, thinking_scope)
+        super().__init__(owner, config, driver, handler, llm_handler, thinking_scope)
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         prompt          = await context.render_text(self.config.prompt)
@@ -216,11 +219,12 @@ class AceStepMusicGenerationModelCoverAction(AceStepMusicGenerationTaskAction):
         self,
         owner: ComponentService,
         config: AceStepMusicGenerationModelCoverActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config, handler, llm_handler, thinking_scope)
+        super().__init__(owner, config, driver, handler, llm_handler, thinking_scope)
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         source          = await context.render_audio(self.config.source)
@@ -275,11 +279,12 @@ class AceStepMusicGenerationModelRewriteAction(AceStepMusicGenerationTaskAction)
         self,
         owner: ComponentService,
         config: AceStepMusicGenerationModelRewriteActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config, handler, llm_handler, thinking_scope)
+        super().__init__(owner, config, driver, handler, llm_handler, thinking_scope)
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         source          = await context.render_audio(self.config.source)
@@ -346,11 +351,12 @@ class AceStepMusicGenerationModelExtendAction(AceStepMusicGenerationTaskAction):
         self,
         owner: ComponentService,
         config: AceStepMusicGenerationModelExtendActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config, handler, llm_handler, thinking_scope)
+        super().__init__(owner, config, driver, handler, llm_handler, thinking_scope)
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         source          = await context.render_audio(self.config.source)
@@ -405,11 +411,12 @@ class AceStepMusicGenerationModelLayerAction(AceStepMusicGenerationTaskAction):
         self,
         owner: ComponentService,
         config: AceStepMusicGenerationModelLayerActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config, handler, llm_handler, thinking_scope)
+        super().__init__(owner, config, driver, handler, llm_handler, thinking_scope)
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         source          = await context.render_audio(self.config.source)
@@ -483,11 +490,12 @@ class AceStepMusicGenerationModelAccompanyAction(AceStepMusicGenerationTaskActio
         self,
         owner: ComponentService,
         config: AceStepMusicGenerationModelAccompanyActionConfig,
+        driver: AceStepMusicGenerationTaskDriver,
         handler: AceStepHandler,
         llm_handler: Optional[LLMHandler],
         thinking_scope: List[str],
     ):
-        super().__init__(owner, config, handler, llm_handler, thinking_scope)
+        super().__init__(owner, config, driver, handler, llm_handler, thinking_scope)
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         vocal           = await context.render_audio(self.config.vocal)
@@ -661,6 +669,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
             return await AceStepMusicGenerationModelGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.handler,
                 self.llm_handler,
                 thinking_scope
@@ -670,6 +679,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
             return await AceStepMusicGenerationModelCoverAction(
                 self.owner,
                 action,
+                self,
                 self.handler,
                 self.llm_handler,
                 thinking_scope
@@ -679,6 +689,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
             return await AceStepMusicGenerationModelRewriteAction(
                 self.owner,
                 action,
+                self,
                 self.handler,
                 self.llm_handler,
                 thinking_scope
@@ -688,6 +699,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
             return await AceStepMusicGenerationModelExtendAction(
                 self.owner,
                 action,
+                self,
                 self.handler,
                 self.llm_handler,
                 thinking_scope
@@ -697,6 +709,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
             return await AceStepMusicGenerationModelLayerAction(
                 self.owner,
                 action,
+                self,
                 self.handler,
                 self.llm_handler,
                 thinking_scope
@@ -706,6 +719,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
             return await AceStepMusicGenerationModelAccompanyAction(
                 self.owner,
                 action,
+                self,
                 self.handler,
                 self.llm_handler,
                 thinking_scope

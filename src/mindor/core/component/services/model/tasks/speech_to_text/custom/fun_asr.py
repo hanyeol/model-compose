@@ -57,16 +57,18 @@ _LANGUAGE_CODE_MAP: Dict[str, str] = {
 
 class FunAsrSpeechToTextTaskAction(SpeechToTextTaskAction):
     config: FunAsrSpeechToTextModelActionConfig
+    driver: FunAsrSpeechToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: FunAsrSpeechToTextModelActionConfig,
+        driver: FunAsrSpeechToTextTaskDriver,
         model: Any,
         inverse_text_normalization: bool,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
         self.inverse_text_normalization: bool = inverse_text_normalization
@@ -263,6 +265,7 @@ class FunAsrSpeechToTextTaskDriver(ModelTaskDriver):
         return await FunAsrSpeechToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.config.inverse_text_normalization,
             self.device

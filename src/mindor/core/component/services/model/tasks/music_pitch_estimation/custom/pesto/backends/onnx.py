@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Tuple, List, Dict, Any, Callable
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from mindor.dsl.schema.component import ModelComponentConfig, PestoMusicPitchEstimationModelComponentConfig
+from mindor.dsl.schema.component import PestoMusicPitchEstimationModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, PestoMusicPitchEstimationModelActionConfig, PitchUnit
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
@@ -89,23 +89,23 @@ class OnnxSessionPool:
 
 class PestoOnnxMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
     config: PestoMusicPitchEstimationModelActionConfig
+    driver: PestoOnnxMusicPitchEstimationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: PestoMusicPitchEstimationModelActionConfig,
+        driver: PestoOnnxMusicPitchEstimationTaskDriver,
         session_pool: OnnxSessionPool,
         input_names: Tuple[str, str],
         cache_size: int,
-        component_config: PestoMusicPitchEstimationModelComponentConfig,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.session_pool: OnnxSessionPool = session_pool
         self.input_names: Tuple[str, str] = input_names
         self.cache_size: int = cache_size
-        self.component_config: PestoMusicPitchEstimationModelComponentConfig = component_config
 
     async def _estimate_batch(
         self,
@@ -134,8 +134,8 @@ class PestoOnnxMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         result: Dict[str, Any] = { "frames": PitchContour(frames) }
 
         if params["return_metadata"]:
-            frame_rate = self.component_config.sample_rate / self.component_config.streaming.chunk_size
-            result["sample_rate"] = self.component_config.sample_rate
+            frame_rate = self.owner.config.sample_rate / self.owner.config.streaming.chunk_size
+            result["sample_rate"] = self.owner.config.sample_rate
             result["frame_rate"]  = frame_rate
             result["duration"]    = len(frames) / frame_rate
             result["pitch_unit"]  = params["pitch_unit"].value
@@ -150,8 +150,8 @@ class PestoOnnxMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
     ) -> AsyncIterator[Dict[str, Any]]:
         import numpy as np
 
-        sample_rate = self.component_config.sample_rate
-        chunk_size = self.component_config.streaming.chunk_size
+        sample_rate = self.owner.config.sample_rate
+        chunk_size = self.owner.config.streaming.chunk_size
         frame_rate = sample_rate / chunk_size
         audio_name, cache_name = self.input_names
 
@@ -278,9 +278,9 @@ class PestoOnnxMusicPitchEstimationTaskDriver(ModelTaskDriver):
         return await PestoOnnxMusicPitchEstimationTaskAction(
             self.owner,
             action,
+            self,
             self.session_pool,
             self.input_names,
             self.cache_size,
-            self.config,
             None,
         ).run(context)

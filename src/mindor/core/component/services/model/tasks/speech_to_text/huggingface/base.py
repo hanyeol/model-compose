@@ -8,7 +8,7 @@ from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.audio import AudioBufferStreamer
 from mindor.core.foundation.streaming.media import MediaSource
-from ....base import ComponentActionContext
+from ....base import ComponentActionContext, ModelTaskDriver
 from ....base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from ....base.huggingface.cancellation import create_cancellation_criteria
 from ..common import SpeechToTextTaskAction
@@ -26,11 +26,12 @@ class HuggingfaceSpeechToTextTaskAction(SpeechToTextTaskAction):
         self,
         owner: ComponentService,
         config: HuggingfaceSpeechToTextModelActionConfig,
+        driver: ModelTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor

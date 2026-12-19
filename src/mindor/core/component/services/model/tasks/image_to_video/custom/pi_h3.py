@@ -67,17 +67,19 @@ _PI_H3_VAE_COMPONENT_NAMES: Tuple[str, ...] = (
 
 class PiH3ImageToVideoTaskAction(ImageToVideoTaskAction):
     config: PiH3ImageToVideoModelActionConfig
+    driver: PiH3ImageToVideoTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: PiH3ImageToVideoModelActionConfig,
+        driver: PiH3ImageToVideoTaskDriver,
         pipeline: Any,
         dwd: bool,
         step_count: int,
-        color_encoder: Optional[Any],
+        color_encoder: Optional[Any]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.dwd: bool = dwd
@@ -554,6 +556,7 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
         return await PiH3ImageToVideoTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.config.dwd,
             self.config.step_count,

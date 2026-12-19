@@ -46,16 +46,18 @@ _ECHOMIMIC_MODULES: Dict[EchoMimicPreset, str] = {
 
 class EchoMimicTalkingHeadTaskAction(TalkingHeadTaskAction):
     config: EchoMimicTalkingHeadModelActionConfig
+    driver: EchoMimicTalkingHeadTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: EchoMimicTalkingHeadModelActionConfig,
+        driver: EchoMimicTalkingHeadTaskDriver,
         pipeline: Any,
         preset: EchoMimicPreset,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.preset: EchoMimicPreset = preset
@@ -390,6 +392,7 @@ class EchoMimicTalkingHeadTaskDriver(ModelTaskDriver):
         return await EchoMimicTalkingHeadTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.config.preset,
             self.device,

@@ -39,15 +39,17 @@ _CHECKPOINT_FILENAMES: Dict[Wav2LipPreset, str] = {
 
 class Wav2LipLipSyncTaskAction(LipSyncTaskAction):
     config: Wav2LipLipSyncModelActionConfig
+    driver: Wav2LipLipSyncTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Wav2LipLipSyncModelActionConfig,
+        driver: Wav2LipLipSyncTaskDriver,
         model: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Any = model
         self.device: torch.device = device
@@ -495,6 +497,7 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
         return await Wav2LipLipSyncTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

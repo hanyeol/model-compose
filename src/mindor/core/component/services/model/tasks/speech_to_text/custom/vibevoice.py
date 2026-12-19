@@ -29,17 +29,19 @@ _DEFAULT_MAX_TOTAL_TOKENS = 32768
 
 class VibeVoiceSpeechToTextTaskAction(SpeechToTextTaskAction):
     config: VibeVoiceSpeechToTextModelActionConfig
+    driver: VibeVoiceSpeechToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VibeVoiceSpeechToTextModelActionConfig,
+        driver: VibeVoiceSpeechToTextTaskDriver,
         model: Any,
         processor: Any,
         streaming_info: Optional[Dict[str, float]],
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
         self.processor: Any = processor
@@ -398,6 +400,7 @@ class VibeVoiceSpeechToTextTaskDriver(ModelTaskDriver):
         return await VibeVoiceSpeechToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.streaming_info,

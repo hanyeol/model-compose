@@ -6,7 +6,7 @@ from mindor.dsl.schema.action import ModelActionConfig, TextEmbeddingModelAction
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import LlamaCppModelTaskDriver, ComponentActionContext
+from ...base import LlamaCppModelTaskDriver, ComponentActionContext, ModelTaskDriver
 from .common import TextEmbedding, TextEmbeddingTaskAction
 
 if TYPE_CHECKING:
@@ -15,14 +15,16 @@ if TYPE_CHECKING:
 
 class LlamaCppTextEmbeddingTaskAction(TextEmbeddingTaskAction):
     config: TextEmbeddingModelActionConfig
+    driver: LlamaCppTextEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
-        model: Llama,
+        driver: LlamaCppTextEmbeddingTaskDriver,
+        model: Llama
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Llama = model
 
@@ -78,5 +80,6 @@ class LlamaCppTextEmbeddingTaskDriver(LlamaCppModelTaskDriver):
         return await LlamaCppTextEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.model
         ).run(context)

@@ -19,15 +19,17 @@ if TYPE_CHECKING:
 
 class PyannoteVoiceEmbeddingTaskAction(VoiceEmbeddingTaskAction):
     config: VoiceEmbeddingModelActionConfig
+    driver: PyannoteVoiceEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VoiceEmbeddingModelActionConfig,
+        driver: PyannoteVoiceEmbeddingTaskDriver,
         inference: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.inference: Any = inference
         self.device: Optional[torch.device] = device
@@ -141,6 +143,7 @@ class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
         return await PyannoteVoiceEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.inference,
             self.device
         ).run(context)

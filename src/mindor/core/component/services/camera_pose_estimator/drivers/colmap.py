@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
-from mindor.dsl.schema.component import CameraPoseEstimatorComponentConfig, ColmapMatcherType
+from mindor.dsl.schema.component import ColmapMatcherType
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import CameraPoseEstimatorActionConfig, ColmapCameraPoseEstimatorActionConfig
 from mindor.core.foundation.variable.image import ImageArrayValue
@@ -26,11 +26,8 @@ class ColmapCameraPoseEstimatorAction(CameraPoseEstimatorAction):
         self,
         owner: ComponentService,
         config: ColmapCameraPoseEstimatorActionConfig,
-        component_config: CameraPoseEstimatorComponentConfig,
     ):
         super().__init__(owner, config)
-
-        self.component_config: CameraPoseEstimatorComponentConfig = component_config
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -43,11 +40,11 @@ class ColmapCameraPoseEstimatorAction(CameraPoseEstimatorAction):
         # COLMAP camera model names are UPPER_SNAKE (e.g. `OPENCV_FISHEYE`);
         # the DSL enum values are lowercase kebab (`opencv-fisheye`).
         params.update({
-            "camera_model":    self.component_config.camera_model.value.replace("-", "_").upper(),
-            "single_camera":   self.component_config.single_camera,
-            "matcher":         self.component_config.matcher.value,
-            "use_gpu":         self.component_config.use_gpu,
-            "thread_count":    self.component_config.thread_count,
+            "camera_model":    self.owner.config.camera_model.value.replace("-", "_").upper(),
+            "single_camera":   self.owner.config.single_camera,
+            "matcher":         self.owner.config.matcher.value,
+            "use_gpu":         self.owner.config.use_gpu,
+            "thread_count":    self.owner.config.thread_count,
             "return_cameras":  return_cameras,
             "return_poses":    return_poses,
             "return_points":   return_points,
@@ -421,5 +418,4 @@ class ColmapCameraPoseEstimatorDriver(CameraPoseEstimatorDriver):
         return await ColmapCameraPoseEstimatorAction(
             self.owner,
             action,
-            self.config
         ).run(context)

@@ -8,7 +8,7 @@ from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common impor
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import SglangModelTaskDriver, ComponentActionContext
+from ...base import SglangModelTaskDriver, ComponentActionContext, ModelTaskDriver
 from .common import TextGenerationTaskAction
 import asyncio, ulid, json
 
@@ -20,14 +20,16 @@ _STREAM_QUEUE_SIZE = 32
 
 class SglangTextGenerationTaskAction(TextGenerationTaskAction):
     config: HuggingfaceTextGenerationModelActionConfig
+    driver: SglangTextGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceTextGenerationModelActionConfig,
-        engine: Engine,
+        driver: SglangTextGenerationTaskDriver,
+        engine: Engine
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.engine: Engine = engine
 
@@ -254,5 +256,6 @@ class SglangTextGenerationTaskDriver(SglangModelTaskDriver):
         return await SglangTextGenerationTaskAction(
             self.owner,
             action,
+            self,
             self.engine
         ).run(context)

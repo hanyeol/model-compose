@@ -33,16 +33,18 @@ _SUPERTONIC_DEFAULT_LANGUAGE = "en"
 
 class SupertonicTextToSpeechGenerateTaskAction(TextToSpeechTaskAction):
     config: SupertonicTextToSpeechModelGenerateActionConfig
+    driver: SupertonicTextToSpeechTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: SupertonicTextToSpeechModelGenerateActionConfig,
+        driver: SupertonicTextToSpeechTaskDriver,
         model: Any,
         voice_style_resolver: Callable[[str], Any],
-        device: Optional[torch.device],
+        device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model = model
         self.voice_style_resolver = voice_style_resolver
@@ -171,6 +173,7 @@ class SupertonicTextToSpeechTaskDriver(ModelTaskDriver):
             return await SupertonicTextToSpeechGenerateTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self._resolve_voice_style,
                 self.device

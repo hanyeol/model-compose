@@ -6,7 +6,7 @@ from mindor.dsl.schema.action import ModelActionConfig, ImageEmbeddingModelActio
 from mindor.dsl.schema.component import HuggingfaceImageEmbeddingModelArchitecture
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import ImageEmbedding, ImageEmbeddingTaskAction
 from PIL import Image as PILImage
@@ -20,17 +20,19 @@ if TYPE_CHECKING:
 
 class HuggingfaceImageEmbeddingTaskAction(ImageEmbeddingTaskAction):
     config: ImageEmbeddingModelActionConfig
+    driver: HuggingfaceImageEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: ImageEmbeddingModelActionConfig,
+        driver: HuggingfaceImageEmbeddingTaskDriver,
         architecture: HuggingfaceImageEmbeddingModelArchitecture,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.architecture: HuggingfaceImageEmbeddingModelArchitecture = architecture
         self.model: PreTrainedModel = model
@@ -155,6 +157,7 @@ class HuggingfaceImageEmbeddingTaskDriver(HuggingfaceMultimodalModelTaskDriver):
         return await HuggingfaceImageEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.config.architecture,
             self.model,
             self.processor,

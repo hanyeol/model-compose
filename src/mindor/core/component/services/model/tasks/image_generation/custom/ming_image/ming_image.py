@@ -29,17 +29,19 @@ if TYPE_CHECKING:
 
 class MingImageImageGenerationTaskAction(ImageGenerationTaskAction):
     config: MingImageImageGenerationModelActionConfig
+    driver: MingImageImageGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MingImageImageGenerationModelActionConfig,
+        driver: MingImageImageGenerationTaskDriver,
         model: Any,
         processor: Any,
         profile: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
         self.processor: Any = processor
@@ -503,6 +505,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             return await MingImageImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.processor,
                 self.profile,
@@ -513,6 +516,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             return await MingImageImageGenerationEditAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.processor,
                 self.profile,
@@ -523,6 +527,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             return await MingImageImageGenerationDecomposeAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.processor,
                 self.profile,

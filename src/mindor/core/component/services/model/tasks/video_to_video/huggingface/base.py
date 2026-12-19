@@ -22,15 +22,17 @@ class PipelineCancelled(Exception):
 
 class HuggingfaceVideoToVideoTaskAction(VideoToVideoTaskAction):
     config: HuggingfaceVideoToVideoModelActionConfig
+    driver: HuggingfaceVideoToVideoBaseDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceVideoToVideoModelActionConfig,
+        driver: HuggingfaceVideoToVideoBaseDriver,
         pipeline: DiffusionPipeline,
-        device: Optional[torch.device],
+        device: Optional[torch.device]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: DiffusionPipeline = pipeline
         self.device: Optional[torch.device] = device

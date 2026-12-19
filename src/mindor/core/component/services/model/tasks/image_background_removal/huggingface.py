@@ -7,7 +7,7 @@ from mindor.dsl.schema.component import HuggingfaceImageBackgroundRemovalModelAr
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import ImageBackgroundRemovalTaskAction
 from PIL import Image as PILImage
@@ -22,15 +22,17 @@ _IMAGENET_STD  = (0.229, 0.224, 0.225)
 
 class HuggingfaceImageBackgroundRemovalTaskAction(ImageBackgroundRemovalTaskAction):
     config: HuggingfaceImageBackgroundRemovalModelActionConfig
+    driver: HuggingfaceImageBackgroundRemovalTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceImageBackgroundRemovalModelActionConfig,
+        driver: HuggingfaceImageBackgroundRemovalTaskDriver,
         model: PreTrainedModel,
         device: torch.device,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: PreTrainedModel = model
 
@@ -112,6 +114,7 @@ class HuggingfaceImageBackgroundRemovalTaskDriver(HuggingfaceMultimodalModelTask
         return await HuggingfaceImageBackgroundRemovalTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

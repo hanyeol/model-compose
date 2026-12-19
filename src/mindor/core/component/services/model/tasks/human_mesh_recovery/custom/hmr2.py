@@ -33,17 +33,19 @@ class HMR2HumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
     ``rescale_factor`` times its own size.
     """
     config: HMR2HumanMeshRecoveryModelActionConfig
+    driver: HMR2HumanMeshRecoveryTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HMR2HumanMeshRecoveryModelActionConfig,
+        driver: HMR2HumanMeshRecoveryTaskDriver,
         model: Any,
         model_cfg: Any,
         detector: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Any = model
         self.model_cfg: Any = model_cfg
@@ -355,6 +357,7 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
         return await HMR2HumanMeshRecoveryTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.model_cfg,
             self.detector,

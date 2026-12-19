@@ -8,7 +8,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.streamer import SyncGeneratorStreamer
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.language import HuggingfaceLanguageModelTaskDriver
 from ...base.huggingface.streamer import BatchTextIteratorStreamer
 from .common import TextToTextTaskAction
@@ -23,16 +23,18 @@ if TYPE_CHECKING:
 
 class HuggingfaceTextToTextTaskAction(TextToTextTaskAction):
     config: TextToTextModelActionConfig
+    driver: HuggingfaceTextToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextToTextModelActionConfig,
+        driver: HuggingfaceTextToTextTaskDriver,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Union[PreTrainedModel, GenerationMixin] = model
         self.tokenizer: PreTrainedTokenizer = tokenizer
@@ -192,6 +194,7 @@ class HuggingfaceTextToTextTaskDriver(HuggingfaceLanguageModelTaskDriver):
         return await HuggingfaceTextToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.tokenizer,
             self.device

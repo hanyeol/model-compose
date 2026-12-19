@@ -11,5 +11,6 @@ class MinimaxH3TorchTextToVideoTaskDriver(MinimaxH3TextToVideoBaseDriver):
         return await MinimaxH3TextToVideoTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline
         ).run(context)

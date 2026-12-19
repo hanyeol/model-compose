@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 class MinimaxH3HuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEncodingTaskAction):
     config: MinimaxH3HuggingfaceVisionTextEncodingModelActionConfig
+    driver: MinimaxH3HuggingfaceVisionTextEncodingTaskDriver
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -176,6 +177,7 @@ class MinimaxH3HuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionTextEnco
         return await MinimaxH3HuggingfaceVisionTextEncodingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

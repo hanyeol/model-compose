@@ -30,16 +30,18 @@ _DEFAULT_UNET_CONFIGS: Dict[LatentSyncPreset, str] = {
 
 class LatentSyncLipSyncTaskAction(LipSyncTaskAction):
     config: LatentSyncLipSyncModelActionConfig
+    driver: LatentSyncLipSyncTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: LatentSyncLipSyncModelActionConfig,
+        driver: LatentSyncLipSyncTaskDriver,
         pipeline: Any,
         unet_config: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.unet_config: Any = unet_config
@@ -272,6 +274,7 @@ class LatentSyncLipSyncTaskDriver(ModelTaskDriver):
         return await LatentSyncLipSyncTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.unet_config,
             self.device

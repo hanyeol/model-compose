@@ -26,15 +26,17 @@ _SAMPLEID_SAMPLE_RATE = 16000
 
 class SampleidMusicEmbeddingTaskAction(MusicEmbeddingTaskAction):
     config: MusicEmbeddingModelActionConfig
+    driver: SampleidMusicEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MusicEmbeddingModelActionConfig,
+        driver: SampleidMusicEmbeddingTaskDriver,
         model: SampleID,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: SampleID = model
         self.device: Optional[torch.device] = device
@@ -148,6 +150,7 @@ class SampleidMusicEmbeddingTaskDriver(ModelTaskDriver):
         return await SampleidMusicEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device,
         ).run(context)

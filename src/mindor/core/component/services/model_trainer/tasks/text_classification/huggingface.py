@@ -33,13 +33,13 @@ class HuggingfaceTextClassificationModelTrainerTaskAction(TextClassificationMode
             TrainingArguments,
         )
 
-        if self.trainer_config.quantization is not None:
-            quantization_config = self._build_quantization_config(self.trainer_config.quantization)
+        if self.owner.config.quantization is not None:
+            quantization_config = self._build_quantization_config(self.owner.config.quantization)
         else:
             quantization_config = None
 
-        if self.trainer_config.lora is not None:
-            lora_config = self._build_lora_config(self.trainer_config.lora, task_type_hint="SEQ_CLS")
+        if self.owner.config.lora is not None:
+            lora_config = self._build_lora_config(self.owner.config.lora, task_type_hint="SEQ_CLS")
         else:
             lora_config = None
 
@@ -51,7 +51,7 @@ class HuggingfaceTextClassificationModelTrainerTaskAction(TextClassificationMode
         model_params: Dict[str, Any] = {
             "num_labels":          num_labels,
             "quantization_config": quantization_config,
-            "device_map":          self.trainer_config.device,
+            "device_map":          self.owner.config.device,
             "torch_dtype":         self._get_model_dtype(),
         }
 
@@ -170,6 +170,5 @@ class HuggingfaceTextClassificationTrainerTaskDriver(HuggingfaceModelTrainerTask
         return await HuggingfaceTextClassificationModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

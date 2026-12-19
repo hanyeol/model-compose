@@ -21,9 +21,18 @@ if TYPE_CHECKING:
 
 class InsightfaceFaceSwapTaskAction(FaceSwapTaskAction):
     config: InsightfaceFaceSwapModelActionConfig
+    driver: InsightfaceFaceSwapTaskDriver
 
-    def __init__(self, owner: ComponentService, config: InsightfaceFaceSwapModelActionConfig, model: INSwapper, detector: FaceAnalysis, ctx_id: int):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: InsightfaceFaceSwapModelActionConfig,
+        driver: InsightfaceFaceSwapTaskDriver,
+        model: INSwapper,
+        detector: FaceAnalysis,
+        ctx_id: int
+    ):
+        super().__init__(owner, config, driver)
 
         self.model: INSwapper = model
         self.detector: FaceAnalysis = detector
@@ -236,6 +245,7 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
         return await InsightfaceFaceSwapTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.detector,
             self.ctx_id

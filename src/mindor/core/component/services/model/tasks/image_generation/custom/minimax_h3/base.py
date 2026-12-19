@@ -60,15 +60,17 @@ _MINIMAX_H3_IMAGE_SAMPLE_STEPS = 6
 
 class MinimaxH3ImageGenerationTaskAction(ImageGenerationTaskAction):
     config: MinimaxH3ImageGenerationModelActionConfig
+    driver: MinimaxH3ImageGenerationBaseDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MinimaxH3ImageGenerationModelActionConfig,
+        driver: MinimaxH3ImageGenerationBaseDriver,
         pipeline: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.pipeline: Any = pipeline
 

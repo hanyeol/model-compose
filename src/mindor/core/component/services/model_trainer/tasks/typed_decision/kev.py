@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 class KevTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAction):
     config: TypedDecisionModelTrainerActionConfig
-    trainer_config: KevTypedDecisionModelTrainerComponentConfig
 
     def _train(
         self,
@@ -28,11 +27,11 @@ class KevTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAction
     ) -> Dict[str, Any]:
         from kev_trainer import KevTrainerConfig, train
 
-        model_repository = getattr(self.trainer_config.model, "repository", None)
-        model_local_path = getattr(self.trainer_config.model, "path", None)
+        model_repository = getattr(self.owner.config.model, "repository", None)
+        model_local_path = getattr(self.owner.config.model, "path", None)
         model_id = model_repository or model_local_path or self.model_path
 
-        lora_rank = self.trainer_config.lora.rank if self.trainer_config.lora is not None else 8
+        lora_rank = self.owner.config.lora.rank if self.owner.config.lora is not None else 8
 
         config = KevTrainerConfig(
             model_id=model_id,
@@ -49,13 +48,13 @@ class KevTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAction
             warmup_steps=training_arguments["warmup_steps"],
             seed=training_arguments["seed"],
             lora_rank=lora_rank,
-            max_state_length=self.trainer_config.max_state_length,
-            max_branch_length=self.trainer_config.max_branch_length,
+            max_state_length=self.owner.config.max_state_length,
+            max_branch_length=self.owner.config.max_branch_length,
             bf16=training_arguments["bf16"],
             fp16=training_arguments["fp16"],
             gradient_checkpointing=training_arguments["gradient_checkpointing"],
             logging_steps=training_arguments["logging_steps"],
-            device=self.trainer_config.device,
+            device=self.owner.config.device,
         )
 
         return train(train_dataset, config, eval_dataset=eval_dataset)
@@ -103,6 +102,5 @@ class KevTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
         return await KevTypedDecisionModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

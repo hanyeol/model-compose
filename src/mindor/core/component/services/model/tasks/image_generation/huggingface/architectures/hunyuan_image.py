@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     import torch
 
 class HunyuanImageHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerationTaskAction):
+    driver: HunyuanImageHuggingfaceImageGenerationTaskDriver
+
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:
         prompt          = await context.render_text(self.config.prompt)
         negative_prompt = await context.render_variable(self.config.negative_prompt)
@@ -93,6 +95,7 @@ class HunyuanImageHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGeneratio
             return await HunyuanImageHuggingfaceImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipelines.get(action.method),
                 self.device,
                 self._get_controlnet_count()

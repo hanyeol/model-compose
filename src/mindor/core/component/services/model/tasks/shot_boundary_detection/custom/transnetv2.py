@@ -22,9 +22,16 @@ if TYPE_CHECKING:
 
 class TransNetV2ShotBoundaryDetectionTaskAction(ShotBoundaryDetectionTaskAction):
     config: TransNetV2ShotBoundaryDetectionModelActionConfig
+    driver: TransNetV2ShotBoundaryDetectionTaskDriver
 
-    def __init__(self, owner: ComponentService, config: TransNetV2ShotBoundaryDetectionModelActionConfig, model: TransNetV2):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: TransNetV2ShotBoundaryDetectionModelActionConfig,
+        driver: TransNetV2ShotBoundaryDetectionTaskDriver,
+        model: TransNetV2
+    ):
+        super().__init__(owner, config, driver)
 
         self.model: TransNetV2 = model
 
@@ -206,5 +213,6 @@ class TransNetV2ShotBoundaryDetectionTaskDriver(ModelTaskDriver):
         return await TransNetV2ShotBoundaryDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model
         ).run(context)

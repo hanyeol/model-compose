@@ -27,15 +27,17 @@ _MISC_FILTER_FILES = {
 
 class MiscFilterImageDeblurringTaskAction(ImageDeblurringTaskAction):
     config: MiscFilterImageDeblurringModelActionConfig
+    driver: MiscFilterImageDeblurringTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MiscFilterImageDeblurringModelActionConfig,
+        driver: MiscFilterImageDeblurringTaskDriver,
         model: "torch.nn.Module",
         device: Optional["torch.device"],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: "torch.nn.Module" = model
 
@@ -160,6 +162,7 @@ class MiscFilterImageDeblurringTaskDriver(ModelTaskDriver):
         return await MiscFilterImageDeblurringTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

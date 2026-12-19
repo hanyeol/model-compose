@@ -40,15 +40,17 @@ _KOKORO_DEFAULT_LANG_CODE = "a"
 
 class KokoroTextToSpeechGenerateTaskAction(TextToSpeechTaskAction):
     config: KokoroTextToSpeechModelGenerateActionConfig
+    driver: KokoroTextToSpeechTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: KokoroTextToSpeechModelGenerateActionConfig,
+        driver: KokoroTextToSpeechTaskDriver,
         pipeline_provider: Callable[[str], Any],
-        device: Optional[torch.device],
+        device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.pipeline_provider = pipeline_provider
 
@@ -169,6 +171,7 @@ class KokoroTextToSpeechTaskDriver(ModelTaskDriver):
             return await KokoroTextToSpeechGenerateTaskAction(
                 self.owner,
                 action,
+                self,
                 self._get_or_create_pipeline,
                 self.device
             ).run(context)

@@ -30,16 +30,18 @@ class Pixal3DMultiViewImageTo3DTaskAction(ImageTo3DTaskAction):
     element rather than iterating its views.
     """
     config: Pixal3DMultiViewImageTo3DModelActionConfig
+    driver: Pixal3DMultiViewImageTo3DTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Pixal3DMultiViewImageTo3DModelActionConfig,
+        driver: Pixal3DMultiViewImageTo3DTaskDriver,
         pipeline: Any,
         pipeline_type: str,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.pipeline_type: str = pipeline_type
@@ -313,6 +315,7 @@ class Pixal3DMultiViewImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
         return await Pixal3DMultiViewImageTo3DTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.pipeline_type,
             self.device,

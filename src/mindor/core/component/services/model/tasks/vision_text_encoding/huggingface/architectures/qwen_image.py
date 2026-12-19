@@ -34,18 +34,20 @@ _QWEN_IMAGE_TI2I_IMAGE_PLACEHOLDER = "<image1><|vision_start|><|image_pad|><|vis
 
 class QwenImageHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEncodingTaskAction):
     config: QwenImageHuggingfaceVisionTextEncodingModelActionConfig
+    driver: QwenImageHuggingfaceVisionTextEncodingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: QwenImageHuggingfaceVisionTextEncodingModelActionConfig,
+        driver: QwenImageHuggingfaceVisionTextEncodingTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
         drop_index: int,
-        image_token_id: int,
+        image_token_id: int
     ):
-        super().__init__(owner, config, model, processor, device)
+        super().__init__(owner, config, driver, model, processor, device)
 
         self.drop_index: int = drop_index
         self.image_token_id: int = image_token_id
@@ -291,6 +293,7 @@ class QwenImageHuggingfaceVisionTextEncodingTaskDriver(HuggingfaceVisionTextEnco
         return await QwenImageHuggingfaceVisionTextEncodingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

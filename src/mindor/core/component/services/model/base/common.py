@@ -13,6 +13,7 @@ from mindor.dsl.schema.component import (
     ModelPrecision,
 )
 from mindor.dsl.schema.action import ModelActionConfig
+from mindor.dsl.schema.action.impl.common import CommonActionConfig
 from mindor.core.foundation.package.torch import is_torch_installed, empty_torch_cache
 from mindor.core.foundation.package.libc import malloc_trim
 from mindor.core.component.base import ComponentDriver, ComponentService
@@ -28,6 +29,11 @@ if TYPE_CHECKING:
     import torch
 
 class ModelTaskComponentAction(ComponentAction):
+    def __init__(self, owner: ComponentService, config: CommonActionConfig, driver: ModelTaskDriver):
+        super().__init__(owner, config)
+
+        self.driver: ModelTaskDriver = driver
+
     def _autocast_context(
         self,
         device: Optional[torch.device],

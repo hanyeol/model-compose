@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Tuple, Type, Optional, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, LdsrImageUpscalingModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
-from ....base import ComponentActionContext
+from ....base import ComponentActionContext, ModelTaskDriver
 from ....base.huggingface.diffusion import HuggingfaceDiffusionPipelineTaskDriver
 from ..common import ImageUpscalingTaskAction
 from PIL import Image as PILImage
@@ -16,15 +16,17 @@ if TYPE_CHECKING:
 
 class LdsrImageUpscalingTaskAction(ImageUpscalingTaskAction):
     config: LdsrImageUpscalingModelActionConfig
+    driver: LdsrImageUpscalingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: LdsrImageUpscalingModelActionConfig,
+        driver: LdsrImageUpscalingTaskDriver,
         pipeline: LDMSuperResolutionPipeline,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.pipeline: LDMSuperResolutionPipeline = pipeline
 
@@ -94,6 +96,7 @@ class LdsrImageUpscalingTaskDriver(HuggingfaceDiffusionPipelineTaskDriver[None])
         return await LdsrImageUpscalingTaskAction(
             self.owner,
             action,
+            self,
             self.pipelines[None],
             self.device
         ).run(context)

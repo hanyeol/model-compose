@@ -36,15 +36,17 @@ _IMAGENET_STD: Tuple[float, float, float]  = (0.229, 0.224, 0.225)
 
 class HSEmotionFaceEmotionClassificationTaskAction(FaceEmotionClassificationTaskAction):
     config: HSEmotionFaceEmotionClassificationModelActionConfig
+    driver: HSEmotionFaceEmotionClassificationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HSEmotionFaceEmotionClassificationModelActionConfig,
+        driver: HSEmotionFaceEmotionClassificationTaskDriver,
         session: ort.InferenceSession,
-        labels: List[str],
+        labels: List[str]
     ):
-        super().__init__(owner, config, labels)
+        super().__init__(owner, config, driver, labels)
 
         self.session: ort.InferenceSession = session
 
@@ -134,6 +136,7 @@ class HSEmotionFaceEmotionClassificationTaskDriver(ModelTaskDriver):
         return await HSEmotionFaceEmotionClassificationTaskAction(
             self.owner,
             action,
+            self,
             self.session,
             self.labels
         ).run(context)

@@ -6,7 +6,7 @@ from mindor.dsl.schema.action import ModelActionConfig, TextEmbeddingModelAction
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import SglangModelTaskDriver, ComponentActionContext
+from ...base import SglangModelTaskDriver, ComponentActionContext, ModelTaskDriver
 from .common import TextEmbedding, TextEmbeddingTaskAction
 import math, ulid
 
@@ -16,14 +16,16 @@ if TYPE_CHECKING:
 
 class SglangTextEmbeddingTaskAction(TextEmbeddingTaskAction):
     config: TextEmbeddingModelActionConfig
+    driver: SglangTextEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
-        engine: Engine,
+        driver: SglangTextEmbeddingTaskDriver,
+        engine: Engine
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.engine: Engine = engine
 
@@ -91,5 +93,6 @@ class SglangTextEmbeddingTaskDriver(SglangModelTaskDriver):
         return await SglangTextEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.engine
         ).run(context)

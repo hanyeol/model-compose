@@ -18,9 +18,16 @@ if TYPE_CHECKING:
 
 class HatImageUpscalingTaskAction(ImageUpscalingTaskAction):
     config: HatImageUpscalingModelActionConfig
+    driver: HatImageUpscalingTaskDriver
 
-    def __init__(self, owner: ComponentService, config: HatImageUpscalingModelActionConfig, session: ort.InferenceSession):
-        super().__init__(owner, config, device=None)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: HatImageUpscalingModelActionConfig,
+        driver: HatImageUpscalingTaskDriver,
+        session: ort.InferenceSession
+    ):
+        super().__init__(owner, config, driver, device=None)
 
         self.session: ort.InferenceSession = session
 
@@ -168,5 +175,6 @@ class HatImageUpscalingTaskDriver(ModelTaskDriver):
         return await HatImageUpscalingTaskAction(
             self.owner,
             action,
+            self,
             self.session
         ).run(context)

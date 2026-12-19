@@ -10,7 +10,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
 from mindor.core.utils.image import compose_with_alpha, has_alpha
 from mindor.core.logger import logging
-from ...base import ComponentActionContext, ModelTaskComponentAction
+from ...base import ComponentActionContext, ModelTaskComponentAction, ModelTaskDriver
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
@@ -29,9 +29,10 @@ class ImageUpscalingTaskAction(ModelTaskComponentAction):
         self,
         owner: ComponentService,
         config: ImageUpscalingModelActionConfig,
+        driver: ModelTaskDriver,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.device: Optional[torch.device] = device
 

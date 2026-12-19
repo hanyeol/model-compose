@@ -7,7 +7,7 @@ from mindor.dsl.schema.component import ModelSubmoduleConfig, DiffusionCpuOffloa
 from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
-from ....base import ComponentActionContext
+from ....base import ComponentActionContext, ModelTaskDriver
 from ....base.huggingface.diffusion import HuggingfaceDiffusionPipelineTaskDriver
 from ..common import ImageGenerationTaskAction
 from PIL import Image as PILImage
@@ -24,6 +24,7 @@ class PipelineCancelled(Exception):
 
 class HuggingfaceImageGenerationTaskAction(ImageGenerationTaskAction):
     config: HuggingfaceImageGenerationModelActionConfig
+    driver: HuggingfaceImageGenerationBaseDriver
 
     _pipeline_call_params_cache: Dict[Type, frozenset] = {}
 
@@ -31,11 +32,12 @@ class HuggingfaceImageGenerationTaskAction(ImageGenerationTaskAction):
         self,
         owner: ComponentService,
         config: HuggingfaceImageGenerationModelActionConfig,
+        driver: HuggingfaceImageGenerationBaseDriver,
         pipeline: DiffusionPipeline,
         device: Optional[torch.device],
         controlnet_count: int = 0,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.pipeline: DiffusionPipeline = pipeline
         self.controlnet_count: int = controlnet_count

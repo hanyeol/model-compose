@@ -21,16 +21,18 @@ if TYPE_CHECKING:
 
 class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
     config: YoloPoseDetectionModelActionConfig
+    driver: YoloPoseDetectionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: YoloPoseDetectionModelActionConfig,
+        driver: YoloPoseDetectionTaskDriver,
         model: YOLO,
         device: Optional[torch.device],
-        half_precision: bool = False,
+        half_precision: bool = False
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: YOLO = model
         self.device: Optional[torch.device] = device
@@ -170,6 +172,7 @@ class YoloPoseDetectionTaskDriver(ModelTaskDriver):
         return await YoloPoseDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device,
             bool(self.config.precision == ModelPrecision.FLOAT16)

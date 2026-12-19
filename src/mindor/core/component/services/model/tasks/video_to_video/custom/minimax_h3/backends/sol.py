@@ -277,12 +277,14 @@ class MinimaxH3SolVideoToVideoTaskDriver(MinimaxH3VideoToVideoBaseDriver):
         return await MinimaxH3SolVideoToVideoTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.sol_attn_processor
         ).run(context)
 
 class MinimaxH3SolVideoToVideoTaskAction(MinimaxH3VideoToVideoTaskAction):
     config: MinimaxH3VideoToVideoModelActionConfig
+    driver: MinimaxH3SolVideoToVideoTaskDriver
 
     """Sol-backend action that resets the processor's step counter per batch item
     and streams the current denoising step into it via ``callback_on_step_end``."""
@@ -291,10 +293,11 @@ class MinimaxH3SolVideoToVideoTaskAction(MinimaxH3VideoToVideoTaskAction):
         self,
         owner: ComponentService,
         config: MinimaxH3VideoToVideoModelActionConfig,
+        driver: MinimaxH3SolVideoToVideoTaskDriver,
         pipeline: Any,
-        sol_attn_processor: SolAttnMinimaxH3Processor,
+        sol_attn_processor: SolAttnMinimaxH3Processor
     ):
-        super().__init__(owner, config, pipeline)
+        super().__init__(owner, config, driver, pipeline)
 
         self.sol_attn_processor: SolAttnMinimaxH3Processor = sol_attn_processor
 

@@ -9,7 +9,7 @@ from mindor.dsl.schema.common.model.tool import ModelTool
 from mindor.dsl.schema.component.impl.model.tasks.chat_completion.impl.common import ToolCallParserConfig, ReasoningParserConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ..text_generation.llamacpp import LlamaCppTextGenerationTaskAction, LlamaCppTextGenerationTaskDriver
 from .common import ChatChoicesBuilder, ToolCallParser, ReasoningParser
 from .huggingface import HuggingfaceToolBuilder
@@ -20,18 +20,20 @@ if TYPE_CHECKING:
 
 class LlamaCppChatCompletionTaskAction(LlamaCppTextGenerationTaskAction):
     config: HuggingfaceChatCompletionModelActionConfig
+    driver: LlamaCppChatCompletionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceChatCompletionModelActionConfig,
+        driver: LlamaCppChatCompletionTaskDriver,
         model: Llama,
         tools: Optional[List[ModelTool]] = None,
         chat_template: Optional[str] = None,
         tool_call_parser: Optional[ToolCallParserConfig] = None,
-        reasoning_parser: Optional[ReasoningParserConfig] = None,
+        reasoning_parser: Optional[ReasoningParserConfig] = None
     ):
-        super().__init__(owner, config, model)
+        super().__init__(owner, config, driver, model)
 
         self.tools: Optional[List[ModelTool]] = tools
         self.chat_template: Optional[str] = chat_template
@@ -147,6 +149,7 @@ class LlamaCppChatCompletionTaskDriver(LlamaCppTextGenerationTaskDriver):
         return await LlamaCppChatCompletionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.config.tools,
             self.config.chat_template,

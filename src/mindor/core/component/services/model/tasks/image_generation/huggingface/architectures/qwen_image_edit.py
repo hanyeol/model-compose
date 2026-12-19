@@ -10,7 +10,7 @@ from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
-from .....base import ComponentActionContext, ComponentService
+from .....base import ComponentActionContext, ComponentService, ModelTaskDriver
 from ..base import HuggingfaceImageGenerationTaskAction, HuggingfaceImageGenerationBaseDriver
 from PIL import Image as PILImage
 
@@ -19,17 +19,20 @@ if TYPE_CHECKING:
     import torch
 
 class QwenImageEditHuggingfaceImageGenerationGenerateAction(HuggingfaceImageGenerationTaskAction):
+    driver: QwenImageEditHuggingfaceImageGenerationTaskDriver
+
     def __init__(
         self,
         owner: ComponentService,
         config,
+        driver: QwenImageEditHuggingfaceImageGenerationTaskDriver,
         pipeline,
         device,
         controlnet_count: int = 0,
         text_encoder_component: Optional[ComponentService] = None,
         text_encoder_call: Optional[ComponentRunConfig] = None,
     ):
-        super().__init__(owner, config, pipeline, device, controlnet_count)
+        super().__init__(owner, config, driver, pipeline, device, controlnet_count)
 
         self.text_encoder_component: Optional[ComponentService] = text_encoder_component
         self.text_encoder_call: Optional[ComponentRunConfig] = text_encoder_call
@@ -214,6 +217,7 @@ class QwenImageEditHuggingfaceImageGenerationTaskDriver(HuggingfaceImageGenerati
             return await QwenImageEditHuggingfaceImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipelines.get(action.method),
                 self.device,
                 self._get_controlnet_count(),

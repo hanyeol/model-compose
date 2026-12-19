@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from transformers import PreTrainedModel, ProcessorMixin
 
 class WhisperHuggingfaceSpeechToTextTaskAction(HuggingfaceSpeechToTextTaskAction):
+    driver: WhisperHuggingfaceSpeechToTextTaskDriver
+
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
@@ -230,6 +232,7 @@ class WhisperHuggingfaceSpeechToTextTaskDriver(HuggingfaceSpeechToTextBaseDriver
         return await WhisperHuggingfaceSpeechToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

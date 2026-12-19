@@ -15,7 +15,6 @@ if TYPE_CHECKING:
 
 class ClefTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAction):
     config: TypedDecisionModelTrainerActionConfig
-    trainer_config: ClefTypedDecisionModelTrainerComponentConfig
 
     def _train(
         self,
@@ -50,10 +49,10 @@ class ClefTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskActio
             logging_steps=training_arguments["logging_steps"],
             eval_steps=training_arguments["eval_steps"],
             save_steps=training_arguments["save_steps"],
-            choice_loss_weight=self.trainer_config.choice_loss_weight,
-            noul_loss_weight=self.trainer_config.noul_loss_weight,
-            score_loss_weight=self.trainer_config.score_loss_weight,
-            device=self.trainer_config.device,
+            choice_loss_weight=self.owner.config.choice_loss_weight,
+            noul_loss_weight=self.owner.config.noul_loss_weight,
+            score_loss_weight=self.owner.config.score_loss_weight,
+            device=self.owner.config.device,
         )
 
         return train(train_dataset, config, eval_dataset=eval_dataset)
@@ -86,6 +85,5 @@ class ClefTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
         return await ClefTypedDecisionModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

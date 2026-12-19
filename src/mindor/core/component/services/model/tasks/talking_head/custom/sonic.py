@@ -26,15 +26,17 @@ if TYPE_CHECKING:
 
 class SonicTalkingHeadTaskAction(TalkingHeadTaskAction):
     config: SonicTalkingHeadModelActionConfig
+    driver: SonicTalkingHeadTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: SonicTalkingHeadModelActionConfig,
+        driver: SonicTalkingHeadTaskDriver,
         pipeline: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -266,6 +268,7 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
         return await SonicTalkingHeadTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.device
         ).run(context)

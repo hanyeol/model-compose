@@ -46,15 +46,17 @@ _EXPRESSION_CONTROL_KEYS = (
 
 class MidiDdspMusicGenerationModelGenerateAction(MusicGenerationTaskAction):
     config: MidiDdspMusicGenerationModelGenerateActionConfig
+    driver: MidiDdspMusicGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MidiDdspMusicGenerationModelGenerateActionConfig,
+        driver: MidiDdspMusicGenerationTaskDriver,
         synthesis_generator: SynthesisGenerator,
         expression_generator: ExpressionGenerator,
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.synthesis_generator  = synthesis_generator
         self.expression_generator = expression_generator
@@ -308,6 +310,7 @@ class MidiDdspMusicGenerationTaskDriver(ModelTaskDriver):
             return await MidiDdspMusicGenerationModelGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.synthesis_generator,
                 self.expression_generator,
             ).run(context)

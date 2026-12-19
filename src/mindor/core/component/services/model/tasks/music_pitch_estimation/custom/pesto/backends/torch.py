@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Union, Optional, Tuple, List, Dict, Any, Callable
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from mindor.dsl.schema.component import ModelComponentConfig, PestoMusicPitchEstimationModelComponentConfig, ModelPrecision, ModelProvider
+from mindor.dsl.schema.component import PestoMusicPitchEstimationModelComponentConfig, ModelPrecision, ModelProvider
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, PestoMusicPitchEstimationModelActionConfig, PitchUnit
 from mindor.core.foundation.package.torch import torch_requirements
@@ -90,21 +90,21 @@ class StreamingModelPool:
 
 class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
     config: PestoMusicPitchEstimationModelActionConfig
+    driver: PestoTorchMusicPitchEstimationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: PestoMusicPitchEstimationModelActionConfig,
+        driver: PestoTorchMusicPitchEstimationTaskDriver,
         offline_model: Optional[PESTO],
         streaming_pool: Optional[StreamingModelPool],
-        component_config: PestoMusicPitchEstimationModelComponentConfig,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.offline_model: Optional[PESTO] = offline_model
         self.streaming_pool: Optional[StreamingModelPool] = streaming_pool
-        self.component_config: PestoMusicPitchEstimationModelComponentConfig = component_config
 
     async def _estimate_batch(
         self,
@@ -133,7 +133,7 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         for audio in audios:
             buffer = await AudioBufferStreamer(
                 audio,
-                sample_rate=self.component_config.sample_rate,
+                sample_rate=self.owner.config.sample_rate,
                 channel="mono"
             ).collect()
             waveforms.append((buffer.waveform, buffer.sample_rate))
@@ -151,7 +151,7 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
                 for waveform, sample_rate in waveforms:
                     waveform_tensor = torch.from_numpy(np.ascontiguousarray(waveform, dtype=np.float32)).to(self.device)
 
-                    if self.component_config.precision == ModelPrecision.FLOAT16:
+                    if self.owner.config.precision == ModelPrecision.FLOAT16:
                         waveform_tensor = waveform_tensor.half()
 
                     prediction_chunks: List[torch.Tensor] = []
@@ -196,10 +196,10 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         async with self.streaming_pool.acquire() as model:
             streamer = AudioBufferStreamer(
                 audio,
-                frame_size=self.component_config.streaming.chunk_size,
-                hop_size=self.component_config.streaming.chunk_size,
+                frame_size=self.owner.config.streaming.chunk_size,
+                hop_size=self.owner.config.streaming.chunk_size,
                 channel="mono",
-                sample_rate=self.component_config.sample_rate,
+                sample_rate=self.owner.config.sample_rate,
                 pad_final=True,
             )
 
@@ -219,7 +219,7 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
 
                     waveform_tensor = torch.from_numpy(np.ascontiguousarray(waveform, dtype=np.float32)).unsqueeze(0).to(self.device)
 
-                    if self.component_config.precision == ModelPrecision.FLOAT16:
+                    if self.owner.config.precision == ModelPrecision.FLOAT16:
                         waveform_tensor = waveform_tensor.half()
 
                     with torch.inference_mode():
@@ -252,7 +252,7 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         if params["return_metadata"]:
             yield {
                 "type":        "metadata",
-                "sample_rate": self.component_config.sample_rate,
+                "sample_rate": self.owner.config.sample_rate,
                 "frame_rate":  frame_rate,
                 "duration":    time_offset,
                 "frame_count": frame_count,
@@ -273,9 +273,9 @@ class PestoTorchMusicPitchEstimationTaskAction(MusicPitchEstimationTaskAction):
         result: Dict[str, Any] = { "frames": PitchContour(frames) }
 
         if params["return_metadata"]:
-            frame_rate = self.component_config.sample_rate / self.component_config.streaming.chunk_size
+            frame_rate = self.owner.config.sample_rate / self.owner.config.streaming.chunk_size
             result["pitch_unit"]  = params["pitch_unit"].value
-            result["sample_rate"] = self.component_config.sample_rate
+            result["sample_rate"] = self.owner.config.sample_rate
             result["frame_rate"]  = frame_rate
             result["duration"]    = len(frames) / frame_rate
 
@@ -417,8 +417,8 @@ class PestoTorchMusicPitchEstimationTaskDriver(ModelTaskDriver):
         return await PestoTorchMusicPitchEstimationTaskAction(
             self.owner,
             action,
+            self,
             self.offline_model,
             self.streaming_pool,
-            self.config,
             self.device,
         ).run(context)

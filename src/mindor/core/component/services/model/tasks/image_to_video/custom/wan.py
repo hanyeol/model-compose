@@ -23,9 +23,18 @@ _WAN_I2V_TASKS: Dict[WanImageToVideoPreset, str] = {
 
 class WanImageToVideoTaskAction(ImageToVideoTaskAction):
     config: WanImageToVideoModelActionConfig
+    driver: WanImageToVideoTaskDriver
 
-    def __init__(self, owner: ComponentService, config: WanImageToVideoModelActionConfig, pipeline: Any, preset: WanImageToVideoPreset, cpu_offload: bool):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: WanImageToVideoModelActionConfig,
+        driver: WanImageToVideoTaskDriver,
+        pipeline: Any,
+        preset: WanImageToVideoPreset,
+        cpu_offload: bool
+    ):
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.preset: WanImageToVideoPreset = preset
@@ -214,6 +223,7 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
         return await WanImageToVideoTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.config.preset,
             self.config.cpu_offload

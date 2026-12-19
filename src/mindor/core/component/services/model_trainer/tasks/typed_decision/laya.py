@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 
 class LayaTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAction):
     config: TypedDecisionModelTrainerActionConfig
-    trainer_config: LayaTypedDecisionModelTrainerComponentConfig
 
     def _train(
         self,
@@ -34,8 +33,8 @@ class LayaTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskActio
         # repo suffix, so joining the preset to `model_path` works either way.
         # When the user supplies their own `model` without a preset, we pass
         # `model_path` as-is and let the checkpoint stand on its own.
-        if self.trainer_config.preset is not None and self.trainer_config.preset != LayaTrainerPreset.ENGLISH:
-            model_dir = os.path.join(self.model_path, self.trainer_config.preset.value)
+        if self.owner.config.preset is not None and self.owner.config.preset != LayaTrainerPreset.ENGLISH:
+            model_dir = os.path.join(self.model_path, self.owner.config.preset.value)
         else:
             model_dir = self.model_path
 
@@ -55,10 +54,10 @@ class LayaTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskActio
             head_learning_rate=training_arguments["learning_rate"],
             weight_decay=training_arguments["weight_decay"],
             max_grad_norm=training_arguments["max_grad_norm"],
-            freeze_encoder=self.trainer_config.freeze_encoder,
+            freeze_encoder=self.owner.config.freeze_encoder,
             gradient_checkpointing=training_arguments["gradient_checkpointing"],
             seed=training_arguments["seed"],
-            device=self.trainer_config.device,
+            device=self.owner.config.device,
             logging_steps=training_arguments["logging_steps"],
         )
 
@@ -92,6 +91,5 @@ class LayaTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
         return await LayaTypedDecisionModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

@@ -30,17 +30,19 @@ _SADTALKER_PRESET_SIZE: Dict[SadTalkerPreset, int] = {
 
 class SadTalkerTalkingHeadTaskAction(TalkingHeadTaskAction):
     config: SadTalkerTalkingHeadModelActionConfig
+    driver: SadTalkerTalkingHeadTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: SadTalkerTalkingHeadModelActionConfig,
+        driver: SadTalkerTalkingHeadTaskDriver,
         pipeline: Dict[str, Any],
         preset: SadTalkerPreset,
         preprocess: SadTalkerPreprocess,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Dict[str, Any] = pipeline
         self.preset: SadTalkerPreset = preset
@@ -379,6 +381,7 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
         return await SadTalkerTalkingHeadTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.config.preset,
             self.config.preprocess,

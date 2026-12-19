@@ -61,14 +61,16 @@ _MINIMAX_H3_MAX_FRAMES = 345
 
 class MinimaxH3VideoToVideoTaskAction(VideoToVideoTaskAction):
     config: MinimaxH3VideoToVideoModelActionConfig
+    driver: MinimaxH3VideoToVideoBaseDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: MinimaxH3VideoToVideoModelActionConfig,
-        pipeline: Any,
+        driver: MinimaxH3VideoToVideoBaseDriver,
+        pipeline: Any
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
 

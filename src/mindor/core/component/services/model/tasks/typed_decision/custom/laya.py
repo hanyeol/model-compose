@@ -17,16 +17,18 @@ if TYPE_CHECKING:
 
 class LayaTypedDecisionTaskAction(TypedDecisionTaskAction):
     config: TypedDecisionModelActionConfig
+    driver: LayaTypedDecisionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TypedDecisionModelActionConfig,
+        driver: LayaTypedDecisionTaskDriver,
         agent: LayaAgent,
         max_seq_length: Optional[int],
-        max_head_length: Optional[int],
+        max_head_length: Optional[int]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.agent: LayaAgent = agent
         self.max_seq_length: Optional[int] = max_seq_length
@@ -175,6 +177,7 @@ class LayaTypedDecisionTaskDriver(ModelTaskDriver):
         return await LayaTypedDecisionTaskAction(
             self.owner,
             action,
+            self,
             self.agent,
             self.config.max_seq_length,
             self.config.max_head_length,

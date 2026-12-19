@@ -9,7 +9,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.streamer import SyncGeneratorStreamer
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from ...base.huggingface.streamer import BatchTextIteratorStreamer
 from ...base.huggingface.cancellation import create_cancellation_criteria
@@ -29,16 +29,18 @@ class WithTokenizer(Protocol):
 
 class HuggingfaceImageToTextTaskAction(ImageToTextTaskAction):
     config: HuggingfaceImageToTextModelActionConfig
+    driver: HuggingfaceImageToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceImageToTextModelActionConfig,
+        driver: HuggingfaceImageToTextTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Union[PreTrainedModel, GenerationMixin] = model
         self.processor: Union[ProcessorMixin, WithTokenizer] = processor
@@ -280,6 +282,7 @@ class HuggingfaceImageToTextTaskDriver(HuggingfaceMultimodalModelTaskDriver):
         return await HuggingfaceImageToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device

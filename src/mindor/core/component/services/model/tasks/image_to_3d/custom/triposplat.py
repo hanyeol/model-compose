@@ -28,16 +28,18 @@ class TripoSplatImageTo3DTaskAction(ImageTo3DTaskAction):
     automatically.
     """
     config: TripoSplatImageTo3DModelActionConfig
+    driver: TripoSplatImageTo3DTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TripoSplatImageTo3DModelActionConfig,
+        driver: TripoSplatImageTo3DTaskDriver,
         pipeline: Any,
         device: torch.device,
-        cpu_offload: bool,
+        cpu_offload: bool
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -218,6 +220,7 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
         return await TripoSplatImageTo3DTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.device,
             bool(self.config.cpu_offload),

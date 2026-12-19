@@ -54,16 +54,18 @@ _MIDI_TEMPO = 120.0
 
 class GameMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
     config: GameMusicTranscriptionModelActionConfig
+    driver: GameMusicTranscriptionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: GameMusicTranscriptionModelActionConfig,
+        driver: GameMusicTranscriptionTaskDriver,
         sessions: Dict[str, Any],
         model_config: Dict[str, Any],
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.sessions: Dict[str, Any] = sessions
         self.model_config: Dict[str, Any] = model_config
@@ -454,6 +456,7 @@ class GameMusicTranscriptionTaskDriver(ModelTaskDriver):
         return await GameMusicTranscriptionTaskAction(
             self.owner,
             action,
+            self,
             self.sessions,
             self.model_config,
             None,

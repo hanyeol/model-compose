@@ -10,7 +10,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.audio import AudioBufferStreamer
 from mindor.core.foundation.streaming.media import MediaSource
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import SpeakerDiarizationTaskAction
 
@@ -22,16 +22,18 @@ if TYPE_CHECKING:
 
 class HuggingfaceSpeakerDiarizationTaskAction(SpeakerDiarizationTaskAction):
     config: HuggingfaceSpeakerDiarizationModelActionConfig
+    driver: HuggingfaceSpeakerDiarizationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceSpeakerDiarizationModelActionConfig,
+        driver: HuggingfaceSpeakerDiarizationTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
         device: torch.device,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -182,6 +184,7 @@ class HuggingfaceSpeakerDiarizationTaskDriver(HuggingfaceMultimodalModelTaskDriv
         return await HuggingfaceSpeakerDiarizationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device

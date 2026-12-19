@@ -24,16 +24,18 @@ _TADA_CODEC_REPO = "HumeAI/tada-codec"
 
 class TadaTextToSpeechCloneTaskAction(TextToSpeechTaskAction):
     config: TadaTextToSpeechModelCloneActionConfig
+    driver: TadaTextToSpeechTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TadaTextToSpeechModelCloneActionConfig,
+        driver: TadaTextToSpeechTaskDriver,
         model: Any,
         encoder: Any,
-        device: Optional[torch.device],
+        device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model = model
         self.encoder = encoder
@@ -189,6 +191,7 @@ class TadaTextToSpeechTaskDriver(ModelTaskDriver):
             return await TadaTextToSpeechCloneTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.encoder,
                 self.device

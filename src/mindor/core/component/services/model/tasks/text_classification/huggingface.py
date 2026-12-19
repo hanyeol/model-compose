@@ -12,7 +12,7 @@ from mindor.dsl.schema.action import ModelActionConfig, TextClassificationModelA
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.language import HuggingfaceLanguageModelTaskDriver
 from .common import TextClassificationTaskAction
 
@@ -24,17 +24,19 @@ if TYPE_CHECKING:
 
 class HuggingfaceTextClassificationTaskAction(TextClassificationTaskAction):
     config: TextClassificationModelActionConfig
+    driver: HuggingfaceTextClassificationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextClassificationModelActionConfig,
+        driver: HuggingfaceTextClassificationTaskDriver,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
         device: torch.device,
         labels: Optional[List[str]]
     ):
-        super().__init__(owner, config, labels)
+        super().__init__(owner, config, driver, labels)
 
         self.model: PreTrainedModel = model
         self.tokenizer: PreTrainedTokenizer = tokenizer
@@ -133,6 +135,7 @@ class HuggingfaceTextClassificationTaskDriver(HuggingfaceLanguageModelTaskDriver
         return await HuggingfaceTextClassificationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.tokenizer,
             self.device,

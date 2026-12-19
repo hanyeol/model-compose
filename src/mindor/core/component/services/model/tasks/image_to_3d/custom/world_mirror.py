@@ -32,15 +32,17 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
     input array is treated as one rig, not iterated view-by-view.
     """
     config: WorldMirrorImageTo3DModelActionConfig
+    driver: WorldMirrorImageTo3DTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: WorldMirrorImageTo3DModelActionConfig,
+        driver: WorldMirrorImageTo3DTaskDriver,
         pipeline: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -387,6 +389,7 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         return await WorldMirrorImageTo3DTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.device,
         ).run(context)

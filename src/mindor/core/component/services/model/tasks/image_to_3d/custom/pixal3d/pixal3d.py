@@ -21,17 +21,19 @@ _MOGE_MODEL_REPO = "Ruicheng/moge-2-vitl"
 
 class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
     config: Pixal3DImageTo3DModelActionConfig
+    driver: Pixal3DImageTo3DTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Pixal3DImageTo3DModelActionConfig,
+        driver: Pixal3DImageTo3DTaskDriver,
         pipeline: Any,
         moge_model: Any,
         pipeline_type: str,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.moge_model: Any = moge_model
@@ -289,6 +291,7 @@ class Pixal3DImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
         return await Pixal3DImageTo3DTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.moge_model,
             self.pipeline_type,

@@ -39,15 +39,17 @@ class GVHMRHumanMeshRecoveryTaskAction(HumanMeshRecoveryTaskAction):
     equivalent to delegate to.
     """
     config: GVHMRHumanMeshRecoveryModelActionConfig
+    driver: GVHMRHumanMeshRecoveryTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: GVHMRHumanMeshRecoveryModelActionConfig,
+        driver: GVHMRHumanMeshRecoveryTaskDriver,
         pipeline: Dict[str, Any],
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Dict[str, Any] = pipeline
         self.device: torch.device = device
@@ -476,6 +478,7 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
         return await GVHMRHumanMeshRecoveryTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.device,
         ).run(context)

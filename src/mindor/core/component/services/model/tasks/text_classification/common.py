@@ -8,7 +8,7 @@ from mindor.dsl.schema.action import TextClassificationModelActionConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
-from ...base import ComponentActionContext, ModelTaskComponentAction
+from ...base import ComponentActionContext, ModelTaskComponentAction, ModelTaskDriver
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
@@ -20,9 +20,10 @@ class TextClassificationTaskAction(ModelTaskComponentAction):
         self,
         owner: ComponentService,
         config: TextClassificationModelActionConfig,
+        driver: ModelTaskDriver,
         labels: Optional[List[str]]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.labels: Optional[List[str]] = labels
 

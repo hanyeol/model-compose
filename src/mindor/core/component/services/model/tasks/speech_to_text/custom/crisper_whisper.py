@@ -28,15 +28,17 @@ _MODEL_SHORTHANDS = {
 
 class CrisperWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
     config: CrisperWhisperSpeechToTextModelActionConfig
+    driver: CrisperWhisperSpeechToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: CrisperWhisperSpeechToTextModelActionConfig,
+        driver: CrisperWhisperSpeechToTextTaskDriver,
         model: CrisperWhisperModel,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: CrisperWhisperModel = model
 
@@ -341,6 +343,7 @@ class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         return await CrisperWhisperSpeechToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

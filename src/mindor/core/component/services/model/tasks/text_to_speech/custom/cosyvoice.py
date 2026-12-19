@@ -26,9 +26,18 @@ if TYPE_CHECKING:
 
 class CosyvoiceTextToSpeechTaskAction(TextToSpeechTaskAction):
     config: CommonTextToSpeechModelActionConfig
+    driver: CosyvoiceTextToSpeechTaskDriver
 
-    def __init__(self, owner: ComponentService, config: CommonTextToSpeechModelActionConfig, model: Any, sample_rate: int, device: Optional[torch.device]):
-        super().__init__(owner, config, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonTextToSpeechModelActionConfig,
+        driver: CosyvoiceTextToSpeechTaskDriver,
+        model: Any,
+        sample_rate: int,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, device)
 
         self.model = model
         self.sample_rate = sample_rate
@@ -334,6 +343,7 @@ class CosyvoiceTextToSpeechTaskDriver(ModelTaskDriver):
             return await CosyvoiceTextToSpeechGenerateTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.sample_rate,
                 self.device
@@ -343,6 +353,7 @@ class CosyvoiceTextToSpeechTaskDriver(ModelTaskDriver):
             return await CosyvoiceTextToSpeechCloneTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.sample_rate,
                 self.device
@@ -352,6 +363,7 @@ class CosyvoiceTextToSpeechTaskDriver(ModelTaskDriver):
             return await CosyvoiceTextToSpeechDesignTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.sample_rate,
                 self.device

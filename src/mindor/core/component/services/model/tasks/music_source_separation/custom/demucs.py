@@ -20,18 +20,20 @@ if TYPE_CHECKING:
 
 class DemucsMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
     config: DemucsMusicSourceSeparationModelActionConfig
+    driver: DemucsMusicSourceSeparationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: DemucsMusicSourceSeparationModelActionConfig,
+        driver: DemucsMusicSourceSeparationTaskDriver,
         model: Any,
         sample_rate: int,
         sources: List[str],
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(owner, config, device, precision)
+        super().__init__(owner, config, driver, device, precision)
 
         self.model: Any = model
         self.sample_rate: int = sample_rate
@@ -203,6 +205,7 @@ class DemucsMusicSourceSeparationTaskDriver(ModelTaskDriver):
         return await DemucsMusicSourceSeparationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.sample_rate,
             self.sources,

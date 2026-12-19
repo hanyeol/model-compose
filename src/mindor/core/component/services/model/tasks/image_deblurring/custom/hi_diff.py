@@ -22,15 +22,17 @@ _HI_DIFF_FILES = ( "net_g.pth", "net_le_dm.pth", "net_d.pth" )
 
 class HiDiffImageDeblurringTaskAction(ImageDeblurringTaskAction):
     config: HiDiffImageDeblurringModelActionConfig
+    driver: HiDiffImageDeblurringTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HiDiffImageDeblurringModelActionConfig,
+        driver: HiDiffImageDeblurringTaskDriver,
         model: "torch.nn.Module",
         device: Optional["torch.device"],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: "torch.nn.Module" = model
 
@@ -149,6 +151,7 @@ class HiDiffImageDeblurringTaskDriver(ModelTaskDriver):
         return await HiDiffImageDeblurringTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

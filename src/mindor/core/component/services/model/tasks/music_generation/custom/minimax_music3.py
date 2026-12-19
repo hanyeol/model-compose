@@ -25,9 +25,18 @@ if TYPE_CHECKING:
 
 class MinimaxMusic3MusicGenerationTaskAction(MusicGenerationTaskAction):
     config: CommonMinimaxMusic3MusicGenerationModelActionConfig
+    driver: MinimaxMusic3MusicGenerationTaskDriver
 
-    def __init__(self, owner: ComponentService, config: CommonMinimaxMusic3MusicGenerationModelActionConfig, pipeline: MiniMaxMusic3ModularPipeline, device: torch.device, sampling_rate: int):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonMinimaxMusic3MusicGenerationModelActionConfig,
+        driver: MinimaxMusic3MusicGenerationTaskDriver,
+        pipeline: MiniMaxMusic3ModularPipeline,
+        device: torch.device,
+        sampling_rate: int
+    ):
+        super().__init__(owner, config, driver)
 
         self.pipeline: MiniMaxMusic3ModularPipeline = pipeline
         self.device: torch.device = device
@@ -174,6 +183,7 @@ class MinimaxMusic3MusicGenerationTaskDriver(ModelTaskDriver):
             return await MinimaxMusic3MusicGenerationModelGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline,
                 self.pipeline.device,
                 self.sampling_rate

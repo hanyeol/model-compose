@@ -35,14 +35,17 @@ _PIANO_TRANSCRIPTION_CHECKPOINT_URL = "https://zenodo.org/record/4034264/files/C
 _PIANO_TRANSCRIPTION_SAMPLE_RATE = 16000
 
 class PianoTranscriptionTaskActionImpl(MusicTranscriptionTaskAction):
+    driver: PianoTranscriptionMusicTranscriptionTaskDriver
+
     def __init__(
         self,
         owner: ComponentService,
         config: PianoTranscriptionMusicTranscriptionModelActionConfig,
+        driver: PianoTranscriptionMusicTranscriptionTaskDriver,
         transcriptor: PianoTranscription,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.transcriptor: PianoTranscription = transcriptor
 
@@ -222,7 +225,9 @@ class PianoTranscriptionMusicTranscriptionTaskDriver(ModelTaskDriver):
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await PianoTranscriptionTaskActionImpl(
+            self.owner,
             action,
+            self,
             self.transcriptor,
             self.device,
         ).run(context)

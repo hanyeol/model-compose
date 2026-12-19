@@ -40,18 +40,20 @@ class SamAudioVisualPrompt:
 
 class SamAudioAudioSourceSeparationTaskAction(AudioSourceSeparationTaskAction):
     config: SamAudioAudioSourceSeparationModelActionConfig
+    driver: SamAudioAudioSourceSeparationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: SamAudioAudioSourceSeparationModelActionConfig,
+        driver: SamAudioAudioSourceSeparationTaskDriver,
         model: SAMAudio,
         processor: SAMAudioProcessor,
         sample_rate: int,
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(owner, config, device, precision)
+        super().__init__(owner, config, driver, device, precision)
 
         self.model: SAMAudio = model
         self.processor: SAMAudioProcessor = processor
@@ -321,6 +323,7 @@ class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
         return await SamAudioAudioSourceSeparationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.sample_rate,

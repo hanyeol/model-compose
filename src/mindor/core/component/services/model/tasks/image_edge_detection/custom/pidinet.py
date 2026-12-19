@@ -23,15 +23,17 @@ if TYPE_CHECKING:
 
 class PidinetImageEdgeDetectionTaskAction(ImageEdgeDetectionTaskAction):
     config: PidinetImageEdgeDetectionModelActionConfig
+    driver: PidinetImageEdgeDetectionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: PidinetImageEdgeDetectionModelActionConfig,
+        driver: PidinetImageEdgeDetectionTaskDriver,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
 
@@ -392,6 +394,7 @@ class PidinetImageEdgeDetectionTaskDriver(ModelTaskDriver):
         return await PidinetImageEdgeDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

@@ -16,15 +16,17 @@ if TYPE_CHECKING:
 
 class D3TypedDecisionTaskAction(TypedDecisionTaskAction):
     config: TypedDecisionModelActionConfig
+    driver: D3TypedDecisionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TypedDecisionModelActionConfig,
+        driver: D3TypedDecisionTaskDriver,
         model: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Any = model
         self.device: torch.device = device
@@ -137,6 +139,7 @@ class D3TypedDecisionTaskDriver(ModelTaskDriver):
         return await D3TypedDecisionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device,
         ).run(context)

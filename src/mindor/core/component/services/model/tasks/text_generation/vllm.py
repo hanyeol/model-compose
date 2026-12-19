@@ -8,7 +8,7 @@ from mindor.dsl.schema.action.impl.model.tasks.text_generation.impl.common impor
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import VllmModelTaskDriver, ComponentActionContext
+from ...base import VllmModelTaskDriver, ComponentActionContext, ModelTaskDriver
 from .common import TextGenerationTaskAction
 import asyncio, ulid
 
@@ -21,15 +21,17 @@ _STREAM_QUEUE_SIZE = 32
 
 class VllmTextGenerationTaskAction(TextGenerationTaskAction):
     config: HuggingfaceTextGenerationModelActionConfig
+    driver: VllmTextGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceTextGenerationModelActionConfig,
+        driver: VllmTextGenerationTaskDriver,
         engine: AsyncLLMEngine,
-        stream_interval: int = 1,
+        stream_interval: int = 1
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.engine: AsyncLLMEngine = engine
         self.stream_interval: int = max(1, stream_interval)
@@ -300,6 +302,7 @@ class VllmTextGenerationTaskDriver(VllmModelTaskDriver):
         return await VllmTextGenerationTaskAction(
             self.owner,
             action,
+            self,
             self.engine,
             self.engine_args.stream_interval or 1,
         ).run(context)

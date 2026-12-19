@@ -29,14 +29,16 @@ _VIRTUOSO_NET_CHECKPOINT_FILENAME = "checkpoint_best.pt"
 
 class VirtuosoNetMusicPerformanceModelRenderAction(MusicPerformanceTaskAction):
     config: VirtuosoNetMusicPerformanceModelRenderActionConfig
+    driver: VirtuosoNetMusicPerformanceTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VirtuosoNetMusicPerformanceModelRenderActionConfig,
+        driver: VirtuosoNetMusicPerformanceTaskDriver,
         inference_model: InferenceModel,
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.inference_model: InferenceModel = inference_model
 
@@ -233,6 +235,7 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
             return await VirtuosoNetMusicPerformanceModelRenderAction(
                 self.owner,
                 action,
+                self,
                 self.inference_model,
             ).run(context)
 

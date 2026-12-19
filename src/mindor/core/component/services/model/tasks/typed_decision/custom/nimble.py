@@ -22,9 +22,16 @@ if TYPE_CHECKING:
 
 class NimbleTypedDecisionTaskAction(TypedDecisionTaskAction):
     config: TypedDecisionModelActionConfig
+    driver: NimbleTypedDecisionTaskDriver
 
-    def __init__(self, owner: ComponentService, config: TypedDecisionModelActionConfig, scorer: NimbleScorer):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: TypedDecisionModelActionConfig,
+        driver: NimbleTypedDecisionTaskDriver,
+        scorer: NimbleScorer
+    ):
+        super().__init__(owner, config, driver)
 
         self.scorer: NimbleScorer = scorer
 
@@ -194,5 +201,6 @@ class NimbleTypedDecisionTaskDriver(ModelTaskDriver):
         return await NimbleTypedDecisionTaskAction(
             self.owner,
             action,
+            self,
             self.scorer
         ).run(context)

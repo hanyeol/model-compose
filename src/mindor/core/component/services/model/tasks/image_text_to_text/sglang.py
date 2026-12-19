@@ -22,15 +22,17 @@ _STREAM_QUEUE_SIZE = 32
 
 class SglangImageTextToTextTaskAction(ImageTextToTextTaskAction):
     config: ImageTextToTextModelActionConfig
+    driver: SglangImageTextToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: ImageTextToTextModelActionConfig,
+        driver: SglangImageTextToTextTaskDriver,
         engine: Engine,
-        tokenizer: PreTrainedTokenizerBase,
+        tokenizer: PreTrainedTokenizerBase
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.engine: Engine = engine
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
@@ -272,6 +274,7 @@ class SglangImageTextToTextTaskDriver(SglangModelTaskDriver):
         return await SglangImageTextToTextTaskAction(
             self.owner,
             action,
+            self,
             self.engine,
             self.tokenizer
         ).run(context)

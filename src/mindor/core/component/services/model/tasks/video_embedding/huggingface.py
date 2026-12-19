@@ -20,17 +20,19 @@ if TYPE_CHECKING:
 
 class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
     config: VideoEmbeddingModelActionConfig
+    driver: HuggingfaceVideoEmbeddingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VideoEmbeddingModelActionConfig,
+        driver: HuggingfaceVideoEmbeddingTaskDriver,
         architecture: HuggingfaceVideoEmbeddingModelArchitecture,
         model: PreTrainedModel,
         processor: ProcessorMixin,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.architecture: HuggingfaceVideoEmbeddingModelArchitecture = architecture
         self.model: PreTrainedModel = model
@@ -153,6 +155,7 @@ class HuggingfaceVideoEmbeddingTaskDriver(HuggingfaceMultimodalModelTaskDriver):
         return await HuggingfaceVideoEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.config.architecture,
             self.model,
             self.processor,

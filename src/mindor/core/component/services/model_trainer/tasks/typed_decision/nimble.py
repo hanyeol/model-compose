@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 class NimbleTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAction):
     config: TypedDecisionModelTrainerActionConfig
-    trainer_config: NimbleTypedDecisionModelTrainerComponentConfig
 
     def _train(
         self,
@@ -33,8 +32,8 @@ class NimbleTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAct
         # by rounding to the dataset's size at training time.  Users who want
         # a step-based run can set num_epochs=1 and override max_steps via a
         # downstream patch.
-        base_model_repository = getattr(self.trainer_config.base_model, "repository", None)
-        base_model_path = getattr(self.trainer_config.base_model, "path", None)
+        base_model_repository = getattr(self.owner.config.base_model, "repository", None)
+        base_model_path = getattr(self.owner.config.base_model, "path", None)
         model_id = base_model_repository or base_model_path
 
         if model_id is None:
@@ -53,13 +52,13 @@ class NimbleTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAct
         accum = training_arguments["gradient_accumulation_steps"]
         max_steps = max(1, int(round(dataset_rows * epochs / max(1, batch * accum)))) if dataset_rows > 0 else 2000
 
-        lora_rank = self.trainer_config.lora.rank if self.trainer_config.lora is not None else 8
-        lora_alpha = self.trainer_config.lora.alpha if self.trainer_config.lora is not None else None
-        lora_dropout = self.trainer_config.lora.dropout if self.trainer_config.lora is not None else 0.05
+        lora_rank = self.owner.config.lora.rank if self.owner.config.lora is not None else 8
+        lora_alpha = self.owner.config.lora.alpha if self.owner.config.lora is not None else None
+        lora_dropout = self.owner.config.lora.dropout if self.owner.config.lora is not None else 0.05
 
         config = NimbleTrainerConfig(
             model_id=model_id,
-            revision=getattr(self.trainer_config.base_model, "revision", None),
+            revision=getattr(self.owner.config.base_model, "revision", None),
             output_dir=output_dir,
             state_column=columns["state_column"],
             schema_column=columns["schema_column"],
@@ -72,7 +71,7 @@ class NimbleTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAct
             weight_decay=training_arguments["weight_decay"],
             max_grad_norm=training_arguments["max_grad_norm"],
             seed=training_arguments["seed"],
-            max_length=self.trainer_config.max_seq_length,
+            max_length=self.owner.config.max_seq_length,
             lora_rank=lora_rank,
             lora_alpha=lora_alpha,
             lora_dropout=lora_dropout,
@@ -80,7 +79,7 @@ class NimbleTypedDecisionModelTrainerTaskAction(TypedDecisionModelTrainerTaskAct
             gradient_checkpointing=training_arguments["gradient_checkpointing"],
             save_steps=training_arguments["save_steps"],
             logging_steps=training_arguments["logging_steps"],
-            device=self.trainer_config.device,
+            device=self.owner.config.device,
         )
 
         return train(train_dataset, config, eval_dataset=eval_dataset)
@@ -140,6 +139,5 @@ class NimbleTypedDecisionModelTrainerTaskDriver(ModelTrainerTaskDriver):
         return await NimbleTypedDecisionModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

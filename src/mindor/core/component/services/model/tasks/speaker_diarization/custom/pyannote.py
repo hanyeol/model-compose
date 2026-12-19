@@ -24,15 +24,17 @@ class PipelineCancelled(Exception):
 
 class PyannoteSpeakerDiarizationTaskAction(SpeakerDiarizationTaskAction):
     config: SpeakerDiarizationModelActionConfig
+    driver: PyannoteSpeakerDiarizationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: SpeakerDiarizationModelActionConfig,
+        driver: PyannoteSpeakerDiarizationTaskDriver,
         pipeline: Any,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.pipeline: Any = pipeline
 
@@ -210,6 +212,7 @@ class PyannoteSpeakerDiarizationTaskDriver(ModelTaskDriver):
         return await PyannoteSpeakerDiarizationTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.device
         ).run(context)

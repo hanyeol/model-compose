@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Tuple, Any
 from abc import abstractmethod
-from mindor.dsl.schema.component import ModelTrainerComponentConfig
 from mindor.dsl.schema.action import SftModelTrainerActionConfig
 from .....context import ComponentActionContext
 from ...base import ModelTrainerTaskAction
@@ -15,8 +14,8 @@ if TYPE_CHECKING:
 class SftModelTrainerTaskAction(ModelTrainerTaskAction):
     config: SftModelTrainerActionConfig
 
-    def __init__(self, owner: ComponentService, config: SftModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
-        super().__init__(owner, config, trainer_config, model_path)
+    def __init__(self, owner: ComponentService, config: SftModelTrainerActionConfig, model_path: str):
+        super().__init__(owner, config, model_path)
 
     async def run(self, context: ComponentActionContext) -> Dict[str, Any]:
         # Render every templated field OUTSIDE the executor — async can't run inside.

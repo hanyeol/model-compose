@@ -17,16 +17,18 @@ if TYPE_CHECKING:
 
 class ClefTypedDecisionTaskAction(TypedDecisionTaskAction):
     config: TypedDecisionModelActionConfig
+    driver: ClefTypedDecisionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TypedDecisionModelActionConfig,
+        driver: ClefTypedDecisionTaskDriver,
         model: Any,
         processor: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: Any = model
         self.processor: Any = processor
@@ -153,6 +155,7 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
         return await ClefTypedDecisionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

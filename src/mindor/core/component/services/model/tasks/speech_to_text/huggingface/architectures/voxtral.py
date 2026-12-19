@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 _DEFAULT_MODEL_ID = "voxtral"
 
 class VoxtralHuggingfaceSpeechToTextTaskAction(HuggingfaceSpeechToTextTaskAction):
+    driver: VoxtralHuggingfaceSpeechToTextTaskDriver
+
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
@@ -125,6 +127,7 @@ class VoxtralHuggingfaceSpeechToTextTaskDriver(HuggingfaceSpeechToTextBaseDriver
         return await VoxtralHuggingfaceSpeechToTextTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device,

@@ -18,9 +18,16 @@ if TYPE_CHECKING:
 
 class BlazePosePoseDetectionTaskAction(PoseDetectionTaskAction):
     config: BlazePosePoseDetectionModelActionConfig
+    driver: BlazePosePoseDetectionTaskDriver
 
-    def __init__(self, owner: ComponentService, config: BlazePosePoseDetectionModelActionConfig, model_path: str):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: BlazePosePoseDetectionModelActionConfig,
+        driver: BlazePosePoseDetectionTaskDriver,
+        model_path: str
+    ):
+        super().__init__(owner, config, driver)
 
         self.model_path: str = model_path
 
@@ -165,5 +172,6 @@ class BlazePosePoseDetectionTaskDriver(ModelTaskDriver):
         return await BlazePosePoseDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model_path
         ).run(context)

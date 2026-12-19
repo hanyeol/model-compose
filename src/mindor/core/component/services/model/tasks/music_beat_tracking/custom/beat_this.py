@@ -22,15 +22,17 @@ if TYPE_CHECKING:
 
 class BeatThisMusicBeatTrackingTaskAction(MusicBeatTrackingTaskAction):
     config: BeatThisMusicBeatTrackingModelActionConfig
+    driver: BeatThisMusicBeatTrackingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: BeatThisMusicBeatTrackingModelActionConfig,
+        driver: BeatThisMusicBeatTrackingTaskDriver,
         tracker: File2Beats,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.tracker: File2Beats = tracker
 
@@ -164,6 +166,7 @@ class BeatThisMusicBeatTrackingTaskDriver(ModelTaskDriver):
         return await BeatThisMusicBeatTrackingTaskAction(
             self.owner,
             action,
+            self,
             self.tracker,
             self.device,
         ).run(context)

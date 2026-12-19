@@ -9,7 +9,7 @@ from mindor.dsl.schema.component import ModelPrecision
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
-from ...base import ComponentActionContext, ModelTaskComponentAction
+from ...base import ComponentActionContext, ModelTaskComponentAction, ModelTaskDriver
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
@@ -22,10 +22,11 @@ class AudioSourceSeparationTaskAction(ModelTaskComponentAction):
         self,
         owner: ComponentService,
         config: AudioSourceSeparationModelActionConfig,
+        driver: ModelTaskDriver,
         device: Optional[torch.device],
         precision: Optional[ModelPrecision] = None,
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.device: Optional[torch.device] = device
         self.precision: Optional[ModelPrecision] = precision

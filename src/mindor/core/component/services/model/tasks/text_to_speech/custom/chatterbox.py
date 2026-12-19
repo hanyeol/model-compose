@@ -22,9 +22,17 @@ if TYPE_CHECKING:
 
 class ChatterboxTextToSpeechTaskAction(TextToSpeechTaskAction):
     config: CommonTextToSpeechModelActionConfig
+    driver: ChatterboxTextToSpeechTaskDriver
 
-    def __init__(self, owner: ComponentService, config: CommonTextToSpeechModelActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonTextToSpeechModelActionConfig,
+        driver: ChatterboxTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, device)
 
         self.model = model
 
@@ -77,14 +85,28 @@ class ChatterboxTextToSpeechTaskAction(TextToSpeechTaskAction):
 class ChatterboxTextToSpeechGenerateTaskAction(ChatterboxTextToSpeechTaskAction):
     config: ChatterboxTextToSpeechModelGenerateActionConfig
 
-    def __init__(self, owner: ComponentService, config: ChatterboxTextToSpeechModelGenerateActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, model, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: ChatterboxTextToSpeechModelGenerateActionConfig,
+        driver: ChatterboxTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, model, device)
 
 class ChatterboxTextToSpeechCloneTaskAction(ChatterboxTextToSpeechTaskAction):
     config: ChatterboxTextToSpeechModelCloneActionConfig
 
-    def __init__(self, owner: ComponentService, config: ChatterboxTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, model, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: ChatterboxTextToSpeechModelCloneActionConfig,
+        driver: ChatterboxTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, model, device)
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -135,6 +157,7 @@ class ChatterboxTextToSpeechTaskDriver(ModelTaskDriver):
             return await ChatterboxTextToSpeechGenerateTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.device
             ).run(context)
@@ -143,6 +166,7 @@ class ChatterboxTextToSpeechTaskDriver(ModelTaskDriver):
             return await ChatterboxTextToSpeechCloneTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.device
             ).run(context)

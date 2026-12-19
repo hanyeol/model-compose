@@ -27,9 +27,17 @@ if TYPE_CHECKING:
 
 class KimodoMotionGenerationTaskAction(MotionGenerationTaskAction):
     config: CommonKimodoMotionGenerationModelActionConfig
+    driver: KimodoMotionGenerationTaskDriver
 
-    def __init__(self, owner: ComponentService, config: CommonKimodoMotionGenerationModelActionConfig, model: Kimodo, cfg_type: KimodoCfgType):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: CommonKimodoMotionGenerationModelActionConfig,
+        driver: KimodoMotionGenerationTaskDriver,
+        model: Kimodo,
+        cfg_type: KimodoCfgType
+    ):
+        super().__init__(owner, config, driver)
 
         self.model: Kimodo = model
         self.cfg_type: KimodoCfgType = cfg_type
@@ -165,6 +173,7 @@ class KimodoMotionGenerationTaskDriver(ModelTaskDriver):
             return await KimodoMotionGenerationModelGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.config.cfg_type
             ).run(context)

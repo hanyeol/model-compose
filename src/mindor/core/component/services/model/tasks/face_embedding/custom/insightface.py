@@ -21,9 +21,17 @@ if TYPE_CHECKING:
 
 class InsightfaceFaceEmbeddingTaskAction(FaceEmbeddingTaskAction):
     config: InsightfaceFaceEmbeddingModelActionConfig
+    driver: InsightfaceFaceEmbeddingTaskDriver
 
-    def __init__(self, owner: ComponentService, config: InsightfaceFaceEmbeddingModelActionConfig, model: FaceAnalysis, ctx_id: int):
-        super().__init__(owner, config, None)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: InsightfaceFaceEmbeddingModelActionConfig,
+        driver: InsightfaceFaceEmbeddingTaskDriver,
+        model: FaceAnalysis,
+        ctx_id: int
+    ):
+        super().__init__(owner, config, driver, None)
 
         self.model: FaceAnalysis = model
         self.ctx_id: int = ctx_id
@@ -260,6 +268,7 @@ class InsightfaceFaceEmbeddingTaskDriver(ModelTaskDriver):
         return await InsightfaceFaceEmbeddingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.ctx_id
         ).run(context)

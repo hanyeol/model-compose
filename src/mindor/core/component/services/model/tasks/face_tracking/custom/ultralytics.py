@@ -31,16 +31,18 @@ if TYPE_CHECKING:
 
 class YoloFaceTrackingTaskAction(FaceTrackingTaskAction):
     config: YoloFaceTrackingModelActionConfig
+    driver: YoloFaceTrackingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: YoloFaceTrackingModelActionConfig,
+        driver: YoloFaceTrackingTaskDriver,
         model: YOLO,
         device: Optional[torch.device],
-        half_precision: bool = False,
+        half_precision: bool = False
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: YOLO = model
         self.device: Optional[torch.device] = device
@@ -1007,6 +1009,7 @@ class YoloFaceTrackingTaskDriver(ModelTaskDriver):
         return await YoloFaceTrackingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device,
             bool(self.config.precision == ModelPrecision.FLOAT16)

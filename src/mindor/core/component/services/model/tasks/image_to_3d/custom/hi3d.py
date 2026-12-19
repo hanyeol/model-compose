@@ -30,15 +30,17 @@ class Hi3DImageTo3DTaskAction(ImageTo3DTaskAction):
     exported as GLB.
     """
     config: Hi3DImageTo3DModelActionConfig
+    driver: Hi3DImageTo3DTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Hi3DImageTo3DModelActionConfig,
+        driver: Hi3DImageTo3DTaskDriver,
         pipeline: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.pipeline: Any = pipeline
         self.device: torch.device = device
@@ -190,6 +192,7 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
         return await Hi3DImageTo3DTaskAction(
             self.owner,
             action,
+            self,
             self.pipeline,
             self.device,
         ).run(context)

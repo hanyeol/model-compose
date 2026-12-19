@@ -17,16 +17,18 @@ class WithTokenizer(Protocol):
 
 class HuggingfaceVisionTextEncodingTaskAction(VisionTextEncodingTaskAction):
     config: VisionTextEncodingModelActionConfig
+    driver: HuggingfaceVisionTextEncodingBaseDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VisionTextEncodingModelActionConfig,
+        driver: HuggingfaceVisionTextEncodingBaseDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: PreTrainedModel = model
         self.processor: Union[ProcessorMixin, WithTokenizer] = processor

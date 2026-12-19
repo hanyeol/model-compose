@@ -18,9 +18,17 @@ if TYPE_CHECKING:
 
 class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
     config: YoloFaceDetectionModelActionConfig
+    driver: YoloFaceDetectionTaskDriver
 
-    def __init__(self, owner: ComponentService, config: YoloFaceDetectionModelActionConfig, model: YOLO, device: torch.device):
-        super().__init__(owner, config)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: YoloFaceDetectionModelActionConfig,
+        driver: YoloFaceDetectionTaskDriver,
+        model: YOLO,
+        device: torch.device
+    ):
+        super().__init__(owner, config, driver)
 
         self.model: YOLO = model
         self.device: torch.device = device
@@ -158,6 +166,7 @@ class YoloFaceDetectionTaskDriver(ModelTaskDriver):
         return await YoloFaceDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

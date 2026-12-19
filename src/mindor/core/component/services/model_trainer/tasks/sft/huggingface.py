@@ -26,20 +26,20 @@ class HuggingfaceSftModelTrainerTaskAction(SftModelTrainerTaskAction):
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from trl import SFTTrainer, SFTConfig
 
-        if self.trainer_config.quantization is not None:
-            quantization_config = self._build_quantization_config(self.trainer_config.quantization)
+        if self.owner.config.quantization is not None:
+            quantization_config = self._build_quantization_config(self.owner.config.quantization)
         else:
             quantization_config = None
 
-        if self.trainer_config.lora is not None:
-            lora_config = self._build_lora_config(self.trainer_config.lora, task_type_hint="CAUSAL_LM")
+        if self.owner.config.lora is not None:
+            lora_config = self._build_lora_config(self.owner.config.lora, task_type_hint="CAUSAL_LM")
         else:
             lora_config = None
 
         model = AutoModelForCausalLM.from_pretrained(
             self.model_path,
             quantization_config=quantization_config,
-            device_map=self.trainer_config.device,
+            device_map=self.owner.config.device,
             torch_dtype=self._get_model_dtype(),
         )
         tokenizer = AutoTokenizer.from_pretrained(self.model_path)
@@ -134,6 +134,5 @@ class HuggingfaceSftTrainerTaskDriver(HuggingfaceModelTrainerTaskDriver):
         return await HuggingfaceSftModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

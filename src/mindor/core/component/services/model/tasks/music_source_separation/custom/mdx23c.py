@@ -26,17 +26,19 @@ _MDX23C_DEFAULT_NUM_OVERLAP = 4
 
 class Mdx23cMusicSourceSeparationTaskAction(MusicSourceSeparationTaskAction):
     config: Mdx23cMusicSourceSeparationModelActionConfig
+    driver: Mdx23cMusicSourceSeparationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Mdx23cMusicSourceSeparationModelActionConfig,
+        driver: Mdx23cMusicSourceSeparationTaskDriver,
         model: Any,
         instruments: List[str],
         device: Optional[torch.device],
         precision: Optional[Any] = None,
     ):
-        super().__init__(owner, config, device, precision)
+        super().__init__(owner, config, driver, device, precision)
 
         self.model: Any = model
         self.instruments: List[str] = instruments
@@ -271,6 +273,7 @@ class Mdx23cMusicSourceSeparationTaskDriver(ModelTaskDriver):
         return await Mdx23cMusicSourceSeparationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.instruments,
             self.device,

@@ -28,15 +28,17 @@ _BASIC_PITCH_SAMPLE_RATE = 22050
 
 class BasicPitchMusicTranscriptionTaskAction(MusicTranscriptionTaskAction):
     config: BasicPitchMusicTranscriptionModelActionConfig
+    driver: BasicPitchMusicTranscriptionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: BasicPitchMusicTranscriptionModelActionConfig,
+        driver: BasicPitchMusicTranscriptionTaskDriver,
         model_path: str,
         device: Optional[torch.device],
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model_path: str = model_path
 
@@ -245,6 +247,7 @@ class BasicPitchMusicTranscriptionTaskDriver(ModelTaskDriver):
         return await BasicPitchMusicTranscriptionTaskAction(
             self.owner,
             action,
+            self,
             self.model_path,
             self.device,
         ).run(context)

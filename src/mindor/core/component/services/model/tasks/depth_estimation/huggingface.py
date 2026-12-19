@@ -7,7 +7,7 @@ from mindor.dsl.schema.component import HuggingfaceDepthEstimationModelArchitect
 from mindor.core.foundation.variable.image import convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from .common import DepthEstimationTaskAction
 from PIL import Image as PILImage
@@ -19,16 +19,18 @@ if TYPE_CHECKING:
 
 class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
     config: HuggingfaceDepthEstimationModelActionConfig
+    driver: HuggingfaceDepthEstimationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceDepthEstimationModelActionConfig,
+        driver: HuggingfaceDepthEstimationTaskDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
@@ -125,6 +127,7 @@ class HuggingfaceDepthEstimationTaskDriver(HuggingfaceMultimodalModelTaskDriver)
         return await HuggingfaceDepthEstimationTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.processor,
             self.device

@@ -23,15 +23,17 @@ _WINDOW_SIZE_SAMPLES_8K  = 256
 
 class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
     config: VoiceActivityDetectionModelActionConfig
+    driver: SileroVoiceActivityDetectionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: VoiceActivityDetectionModelActionConfig,
+        driver: SileroVoiceActivityDetectionTaskDriver,
         model: Any,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
 
@@ -287,6 +289,7 @@ class SileroVoiceActivityDetectionTaskDriver(ModelTaskDriver):
         return await SileroVoiceActivityDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

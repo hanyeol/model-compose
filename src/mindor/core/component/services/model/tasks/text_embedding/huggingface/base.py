@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Any
 from mindor.dsl.schema.action import TextEmbeddingModelActionConfig
+from ....base import ModelTaskDriver
 from ..common import TextEmbeddingTaskAction
 
 if TYPE_CHECKING:
@@ -17,9 +18,10 @@ class HuggingfaceTextEmbeddingTaskAction(TextEmbeddingTaskAction):
         self,
         owner: ComponentService,
         config: TextEmbeddingModelActionConfig,
+        driver: ModelTaskDriver,
         device: torch.device,
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.device: torch.device = device
 

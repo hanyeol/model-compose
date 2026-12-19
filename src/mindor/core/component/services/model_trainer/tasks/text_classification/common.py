@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING
 
 from typing import Optional, Dict, List, Tuple, Set, Any
 from abc import abstractmethod
-from mindor.dsl.schema.component import ModelTrainerComponentConfig
 from mindor.dsl.schema.action import TextClassificationModelTrainerActionConfig
 from .....context import ComponentActionContext
 from ...base import ModelTrainerTaskAction
@@ -15,8 +14,8 @@ if TYPE_CHECKING:
 class TextClassificationModelTrainerTaskAction(ModelTrainerTaskAction):
     config: TextClassificationModelTrainerActionConfig
 
-    def __init__(self, owner: ComponentService, config: TextClassificationModelTrainerActionConfig, trainer_config: ModelTrainerComponentConfig, model_path: str):
-        super().__init__(owner, config, trainer_config, model_path)
+    def __init__(self, owner: ComponentService, config: TextClassificationModelTrainerActionConfig, model_path: str):
+        super().__init__(owner, config, model_path)
 
     async def run(self, context: ComponentActionContext) -> Dict[str, Any]:
         dataset        = await context.render_variable(self.config.dataset)

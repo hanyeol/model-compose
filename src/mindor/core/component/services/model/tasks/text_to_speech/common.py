@@ -9,7 +9,7 @@ from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChu
 from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
-from ...base import ComponentActionContext, ModelTaskComponentAction
+from ...base import ComponentActionContext, ModelTaskComponentAction, ModelTaskDriver
 
 if TYPE_CHECKING:
     from mindor.core.component.base import ComponentService
@@ -22,9 +22,10 @@ class TextToSpeechTaskAction(ModelTaskComponentAction):
         self,
         owner: ComponentService,
         config: TextToSpeechModelActionConfig,
+        driver: ModelTaskDriver,
         device: Optional[torch.device]
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.device: Optional[torch.device] = device
 

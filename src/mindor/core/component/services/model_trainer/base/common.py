@@ -22,12 +22,10 @@ class ModelTrainerTaskAction(ComponentAction):
         self,
         owner: ComponentService,
         config: CommonModelTrainerActionConfig,
-        trainer_config: ModelTrainerComponentConfig,
         model_path: str
     ):
         super().__init__(owner, config)
 
-        self.trainer_config: ModelTrainerComponentConfig = trainer_config
         self.model_path: str = model_path
 
     def _load_datasets(self, train_dataset: Any, eval_dataset: Any) -> Tuple[Any, Optional[Any]]:
@@ -99,8 +97,8 @@ class ModelTrainerTaskAction(ComponentAction):
     def _get_model_dtype(self) -> Optional[torch.dtype]:
         import torch
 
-        if self.trainer_config.precision is not None:
-            return getattr(torch, self.trainer_config.precision.value)
+        if self.owner.config.precision is not None:
+            return getattr(torch, self.owner.config.precision.value)
 
         return None
 

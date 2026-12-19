@@ -22,17 +22,19 @@ if TYPE_CHECKING:
 
 class AnimateDiffHuggingfaceVideoToVideoTaskAction(HuggingfaceVideoToVideoTaskAction):
     config: AnimateDiffHuggingfaceVideoToVideoModelActionConfig
+    driver: AnimateDiffHuggingfaceVideoToVideoTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: AnimateDiffHuggingfaceVideoToVideoModelActionConfig,
+        driver: AnimateDiffHuggingfaceVideoToVideoTaskDriver,
         pipeline: DiffusionPipeline,
         device: Optional[torch.device],
         ip_adapter_count: int = 0,
-        controlnet_count: int = 0,
+        controlnet_count: int = 0
     ):
-        super().__init__(owner, config, pipeline, device)
+        super().__init__(owner, config, driver, pipeline, device)
 
         self.ip_adapter_count: int = ip_adapter_count
         self.controlnet_count: int = controlnet_count
@@ -495,6 +497,7 @@ class AnimateDiffHuggingfaceVideoToVideoTaskDriver(HuggingfaceVideoToVideoBaseDr
         return await AnimateDiffHuggingfaceVideoToVideoTaskAction(
             self.owner,
             action,
+            self,
             self.pipelines.get(None),
             self.device,
             self._get_ip_adapter_count(),

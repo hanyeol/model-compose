@@ -27,15 +27,17 @@ if TYPE_CHECKING:
 
 class LineartImageEdgeDetectionTaskAction(ImageEdgeDetectionTaskAction):
     config: LineartImageEdgeDetectionModelActionConfig
+    driver: LineartImageEdgeDetectionTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: LineartImageEdgeDetectionModelActionConfig,
+        driver: LineartImageEdgeDetectionTaskDriver,
         model: Any,
         device: torch.device,
     ):
-        super().__init__(owner, config, device)
+        super().__init__(owner, config, driver, device)
 
         self.model: Any = model
 
@@ -206,6 +208,7 @@ class LineartImageEdgeDetectionTaskDriver(ModelTaskDriver):
         return await LineartImageEdgeDetectionTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.device
         ).run(context)

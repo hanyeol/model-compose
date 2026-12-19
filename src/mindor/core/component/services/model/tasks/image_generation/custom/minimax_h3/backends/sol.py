@@ -9,7 +9,7 @@ from mindor.core.component.base import ComponentService
 from mindor.core.foundation.variable.image import collect_images, convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
-from ......base import ComponentActionContext
+from ......base import ComponentActionContext, ModelTaskDriver
 from ..base import (
     MinimaxH3ImageGenerationBaseDriver,
     MinimaxH3ImageGenerationGenerateAction,
@@ -285,6 +285,7 @@ class MinimaxH3SolImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver):
             return await MinimaxH3SolImageGenerationGenerateAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline,
                 self.device,
                 self.sol_attn_processor
@@ -294,6 +295,7 @@ class MinimaxH3SolImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver):
             return await MinimaxH3SolImageGenerationEditAction(
                 self.owner,
                 action,
+                self,
                 self.pipeline,
                 self.device,
                 self.sol_attn_processor
@@ -303,16 +305,18 @@ class MinimaxH3SolImageGenerationTaskDriver(MinimaxH3ImageGenerationBaseDriver):
 
 class MinimaxH3SolImageGenerationGenerateAction(MinimaxH3ImageGenerationGenerateAction):
     config: Any
+    driver: MinimaxH3SolImageGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Any,
+        driver: MinimaxH3SolImageGenerationTaskDriver,
         pipeline: Any,
         device: Optional[torch.device],
         sol_attn_processor: SolAttnMinimaxH3ImageProcessor,
     ):
-        super().__init__(owner, config, pipeline, device)
+        super().__init__(owner, config, driver, pipeline, device)
 
         self.sol_attn_processor: SolAttnMinimaxH3ImageProcessor = sol_attn_processor
 
@@ -364,16 +368,18 @@ class MinimaxH3SolImageGenerationGenerateAction(MinimaxH3ImageGenerationGenerate
 
 class MinimaxH3SolImageGenerationEditAction(MinimaxH3ImageGenerationEditAction):
     config: Any
+    driver: MinimaxH3SolImageGenerationTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: Any,
+        driver: MinimaxH3SolImageGenerationTaskDriver,
         pipeline: Any,
         device: Optional[torch.device],
         sol_attn_processor: SolAttnMinimaxH3ImageProcessor,
     ):
-        super().__init__(owner, config, pipeline, device)
+        super().__init__(owner, config, driver, pipeline, device)
 
         self.sol_attn_processor: SolAttnMinimaxH3ImageProcessor = sol_attn_processor
 

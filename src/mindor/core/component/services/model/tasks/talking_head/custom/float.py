@@ -22,15 +22,17 @@ if TYPE_CHECKING:
 
 class FloatTalkingHeadTaskAction(TalkingHeadTaskAction):
     config: FloatTalkingHeadModelActionConfig
+    driver: FloatTalkingHeadTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: FloatTalkingHeadModelActionConfig,
+        driver: FloatTalkingHeadTaskDriver,
         agent: Any,
-        device: torch.device,
+        device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.agent: Any = agent
         self.device: torch.device = device
@@ -206,6 +208,7 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
         return await FloatTalkingHeadTaskAction(
             self.owner,
             action,
+            self,
             self.agent,
             self.device
         ).run(context)

@@ -22,15 +22,17 @@ _STREAM_QUEUE_SIZE = 32
 
 class VllmImageTextToTextTaskAction(ImageTextToTextTaskAction):
     config: ImageTextToTextModelActionConfig
+    driver: VllmImageTextToTextTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: ImageTextToTextModelActionConfig,
+        driver: VllmImageTextToTextTaskDriver,
         engine: AsyncLLMEngine,
-        tokenizer: PreTrainedTokenizerBase,
+        tokenizer: PreTrainedTokenizerBase
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.engine: AsyncLLMEngine = engine
         self.tokenizer: PreTrainedTokenizerBase = tokenizer
@@ -237,6 +239,7 @@ class VllmImageTextToTextTaskDriver(VllmModelTaskDriver):
         return await VllmImageTextToTextTaskAction(
             self.owner,
             action,
+            self,
             self.engine,
             self.tokenizer
         ).run(context)

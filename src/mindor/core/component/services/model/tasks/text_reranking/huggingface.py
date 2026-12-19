@@ -7,7 +7,7 @@ from mindor.dsl.schema.action import ModelActionConfig, TextRerankingModelAction
 from mindor.core.foundation.variable.text import TextArrayValue
 from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext
+from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.language import HuggingfaceLanguageModelTaskDriver
 from .common import TextRerankingTaskAction
 
@@ -20,16 +20,18 @@ if TYPE_CHECKING:
 
 class HuggingfaceTextRerankingTaskAction(TextRerankingTaskAction):
     config: TextRerankingModelActionConfig
+    driver: HuggingfaceTextRerankingTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: TextRerankingModelActionConfig,
+        driver: HuggingfaceTextRerankingTaskDriver,
         model: PreTrainedModel,
         tokenizer: PreTrainedTokenizer,
         device: torch.device
     ):
-        super().__init__(owner, config)
+        super().__init__(owner, config, driver)
 
         self.model: PreTrainedModel = model
         self.tokenizer: PreTrainedTokenizer = tokenizer
@@ -101,6 +103,7 @@ class HuggingfaceTextRerankingTaskDriver(HuggingfaceLanguageModelTaskDriver):
         return await HuggingfaceTextRerankingTaskAction(
             self.owner,
             action,
+            self,
             self.model,
             self.tokenizer,
             self.device

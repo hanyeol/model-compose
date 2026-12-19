@@ -21,9 +21,16 @@ _IMAGENET_STD  = (0.229, 0.224, 0.225)
 
 class BiRefNetImageBackgroundRemovalTaskAction(ImageBackgroundRemovalTaskAction):
     config: BiRefNetImageBackgroundRemovalModelActionConfig
+    driver: BiRefNetImageBackgroundRemovalTaskDriver
 
-    def __init__(self, owner: ComponentService, config: BiRefNetImageBackgroundRemovalModelActionConfig, session: ort.InferenceSession):
-        super().__init__(owner, config, device=None)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: BiRefNetImageBackgroundRemovalModelActionConfig,
+        driver: BiRefNetImageBackgroundRemovalTaskDriver,
+        session: ort.InferenceSession
+    ):
+        super().__init__(owner, config, driver, device=None)
 
         self.session: ort.InferenceSession = session
 
@@ -120,5 +127,6 @@ class BiRefNetImageBackgroundRemovalTaskDriver(ModelTaskDriver):
         return await BiRefNetImageBackgroundRemovalTaskAction(
             self.owner,
             action,
+            self,
             self.session
         ).run(context)

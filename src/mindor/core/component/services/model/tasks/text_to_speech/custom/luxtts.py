@@ -21,9 +21,17 @@ if TYPE_CHECKING:
 
 class LuxttsTextToSpeechCloneTaskAction(TextToSpeechTaskAction):
     config: LuxttsTextToSpeechModelCloneActionConfig
+    driver: LuxttsTextToSpeechTaskDriver
 
-    def __init__(self, owner: ComponentService, config: LuxttsTextToSpeechModelCloneActionConfig, model: Any, device: Optional[torch.device]):
-        super().__init__(owner, config, device)
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: LuxttsTextToSpeechModelCloneActionConfig,
+        driver: LuxttsTextToSpeechTaskDriver,
+        model: Any,
+        device: Optional[torch.device]
+    ):
+        super().__init__(owner, config, driver, device)
 
         self.model = model
 
@@ -144,6 +152,7 @@ class LuxttsTextToSpeechTaskDriver(ModelTaskDriver):
             return await LuxttsTextToSpeechCloneTaskAction(
                 self.owner,
                 action,
+                self,
                 self.model,
                 self.device
             ).run(context)

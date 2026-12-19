@@ -32,8 +32,8 @@ class UnslothSftModelTrainerTaskAction(SftModelTrainerTaskAction):
         load_in_4bit = False
         load_in_8bit = False
 
-        if self.trainer_config.quantization is not None:
-            if self.trainer_config.quantization.type == ModelQuantizationType.INT8:
+        if self.owner.config.quantization is not None:
+            if self.owner.config.quantization.type == ModelQuantizationType.INT8:
                 load_in_8bit = True
             else:
                 load_in_4bit = True
@@ -44,7 +44,7 @@ class UnslothSftModelTrainerTaskAction(SftModelTrainerTaskAction):
 
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=self.model_path,
-            max_seq_length=self.trainer_config.max_seq_length,
+            max_seq_length=self.owner.config.max_seq_length,
             dtype=dtype,
             load_in_4bit=load_in_4bit,
             load_in_8bit=load_in_8bit,
@@ -62,7 +62,7 @@ class UnslothSftModelTrainerTaskAction(SftModelTrainerTaskAction):
         # Unsloth requires get_peft_model to be called via FastLanguageModel so
         # its custom kernels are patched into the LoRA layers. Standard peft
         # get_peft_model would bypass those kernels and lose the speedup.
-        lora = self.trainer_config.lora
+        lora = self.owner.config.lora
         model = FastLanguageModel.get_peft_model(
             model,
             r=lora.rank,
@@ -131,6 +131,5 @@ class UnslothSftTrainerTaskDriver(UnslothModelTrainerTaskDriver):
         return await UnslothSftModelTrainerTaskAction(
             self.owner,
             action,
-            self.config,
             self.model_path
         ).run(context)

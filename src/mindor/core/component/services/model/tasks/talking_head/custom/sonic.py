@@ -214,6 +214,7 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
         import sonic  # need `sonic.__file__` to mirror checkpoints next to the installed package
+        from huggingface_hub import snapshot_download
 
         # LeonJoe13/Sonic ships only Sonic/RIFE/yoloface — the pipeline also
         # needs the SVD-XT base and whisper-tiny at fixed subdirs. Upstream
@@ -250,13 +251,12 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
 
             os.symlink(source, link, target_is_directory=os.path.isdir(source))
 
-        from huggingface_hub import snapshot_download
-
         await asyncio.to_thread(
             snapshot_download,
             "stabilityai/stable-video-diffusion-img2vid-xt",
             local_dir=os.path.join(checkpoints_dir, "stable-video-diffusion-img2vid-xt"),
         )
+
         await asyncio.to_thread(
             snapshot_download,
             "openai/whisper-tiny",

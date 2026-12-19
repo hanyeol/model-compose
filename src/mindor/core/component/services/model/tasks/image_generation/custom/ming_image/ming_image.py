@@ -453,12 +453,12 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
-        def _load() -> Tuple[Any, Any, Any]:
-            from modeling_bailingmm2 import BailingMM2NativeForConditionalGeneration
-            from processing_bailingmm2 import load_bailingmm2_processor
-            from inference_profile import load_checkpoint_capabilities
-            import torch
+        from modeling_bailingmm2 import BailingMM2NativeForConditionalGeneration
+        from processing_bailingmm2 import load_bailingmm2_processor
+        from inference_profile import load_checkpoint_capabilities
+        import torch
 
+        def _load() -> Tuple[Any, Any, Any]:
             logging.info(f"Component '{self.id}': loading Ming-Image from {model_path}")
 
             # `load_image_gen=True` is what makes the custom `from_pretrained`

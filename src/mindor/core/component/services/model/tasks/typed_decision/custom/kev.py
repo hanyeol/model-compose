@@ -144,13 +144,13 @@ class KevTypedDecisionTaskDriver(ModelTaskDriver):
             )
 
     async def _load_model(self) -> None:
+        from kev.checkpoint import Checkpoint, LoadOptions
+        from kev.device import default_device
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         backend = self.config.backend.value
 
         def _load():
-            from kev.checkpoint import Checkpoint, LoadOptions
-            from kev.device import default_device
-
             options = LoadOptions.from_env()
 
             if backend != "auto" and hasattr(options, "model_copy"):

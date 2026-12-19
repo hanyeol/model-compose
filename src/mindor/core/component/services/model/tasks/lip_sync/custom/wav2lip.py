@@ -449,15 +449,15 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
         if repo_root not in sys.path:
             sys.path.insert(0, repo_root)
 
+        from models import Wav2Lip
+        import torch
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         await self._provision_s3fd_checkpoint()
 
         def _load() -> Any:
-            from models import Wav2Lip
-            import torch
-
             if os.path.isdir(model_path):
                 checkpoint_path = os.path.join(model_path, _CHECKPOINT_FILENAMES[self.config.preset])
             else:

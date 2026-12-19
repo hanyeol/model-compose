@@ -254,11 +254,13 @@ class AniGenImageTo3DTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, str, torch.device]:
-        # AniGen hardcodes `.cuda()` calls and expects CUDA tensors for DINOv2 /
-        # DSINE / flow-matching stages; there's no CPU path today. Fail loudly
-        # here rather than let the pipeline crash mid-generation.
+        from anigen.pipelines import AnigenImageTo3DPipeline
+
         device = self._resolve_device(self.config.device)
 
+        # AniGen hardcodes `.cuda()` calls and expects CUDA tensors for
+        # DINOv2 / DSINE / flow-matching stages. Fail loudly here rather
+        # than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': AniGen requires a CUDA device, "
@@ -280,8 +282,6 @@ class AniGenImageTo3DTaskDriver(ModelTaskDriver):
         slat_flow_path = _SLAT_FLOW_SUBDIR[self.config.slat_variant]
 
         def _load() -> Any:
-            from anigen.pipelines import AnigenImageTo3DPipeline
-
             last_cwd = os.getcwd()
 
             try:

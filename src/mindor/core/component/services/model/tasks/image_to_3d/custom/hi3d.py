@@ -166,10 +166,12 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
-        # Hi3D's flow-matching stack and spconv kernels run on CUDA only (CC
-        # 8.0+, CUDA 12.0–12.5). Fail loudly here rather than crash mid-run.
+        from sparc3d import Sparc3DPipeline
+
         device = self._resolve_device(self.config.device)
 
+        # Hi3D's flow-matching stack and spconv kernels run on CUDA only
+        # (CC 8.0+, CUDA 12.0–12.5). Fail loudly here rather than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': Hi3D requires a CUDA device, "
@@ -180,8 +182,6 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Any:
-            from sparc3d import Sparc3DPipeline
-
             return Sparc3DPipeline.from_pretrained(model_path).to(str(device))
 
         pipeline = await self._run_in_executor(_load)

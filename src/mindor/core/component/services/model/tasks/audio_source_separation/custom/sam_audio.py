@@ -295,13 +295,13 @@ class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, Any, int, torch.device]:
+        from sam_audio import SAMAudio, SAMAudioProcessor
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         dtype  = self._resolve_torch_dtype(self.config.precision) if self.config.precision else None
 
         def _load() -> Tuple[Any, Any, int]:
-            from sam_audio import SAMAudio, SAMAudioProcessor
-
             model = SAMAudio.from_pretrained(model_path)
             processor = SAMAudioProcessor.from_pretrained(model_path)
 

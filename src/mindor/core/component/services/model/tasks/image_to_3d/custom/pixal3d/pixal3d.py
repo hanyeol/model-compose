@@ -263,13 +263,14 @@ class Pixal3DImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
         self.moge_model: Optional[Any] = None
 
     async def _load_model(self) -> None:
+        from moge.model.v2 import MoGeModel
+
         await super()._load_model()
 
         # MoGe estimates the input image's camera FOV when the user leaves
         # `manual_fov` unset; it's SV-specific because MV inputs carry their
         # own transform matrices.
         def _load() -> Any:
-            from moge.model.v2 import MoGeModel
             return MoGeModel.from_pretrained(_MOGE_MODEL_REPO).to(self.device).eval()
 
         self.moge_model = await self._run_in_executor(_load)

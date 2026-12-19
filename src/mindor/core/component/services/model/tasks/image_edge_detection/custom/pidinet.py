@@ -121,11 +121,11 @@ class PidinetImageEdgeDetectionTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
+        import torch
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Any:
-            import torch
-
             model = self._build_network()
             checkpoint = torch.load(model_path, map_location="cpu", weights_only=False)
 

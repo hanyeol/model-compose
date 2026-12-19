@@ -188,11 +188,15 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+        from triposplat_pipeline.triposplat import TripoSplatPipeline
+
         device = self._resolve_device(self.config.device)
 
+        # TripoSplat ships bfloat16 / fp16 weights that only load onto CUDA
+        # tensors. Fail loudly here rather than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
-                f"Component '{self.id}': TripoSplat uses bfloat16 / fp16 weights and requires a CUDA device, "
+                f"Component '{self.id}': TripoSplat requires a CUDA device, "
                 f"but resolved device is '{device.type}'. Set component.device to "
                 "'cuda' or a specific 'cuda:N' index."
             )
@@ -200,8 +204,6 @@ class TripoSplatImageTo3DTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Any:
-            from triposplat_pipeline.triposplat import TripoSplatPipeline
-
             # Checkpoint subpaths inside the `VAST-AI/TripoSplat` HF repo.
             return TripoSplatPipeline(
                 ckpt_path              = os.path.join(model_path, "diffusion_models/triposplat_fp16.safetensors"),

@@ -133,12 +133,12 @@ class SupertonicTextToSpeechTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
+        from supertonic import TTS
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            from supertonic import TTS
-
             return TTS(model_dir=model_path, auto_download=False)
 
         self.model, self.device = await self._run_in_executor(_load), device

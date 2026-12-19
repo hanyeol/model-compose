@@ -231,12 +231,12 @@ class PestoOnnxMusicPitchEstimationTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
+        import onnxruntime as ort
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load_onnx_session() -> Tuple[Any, Tuple[str, str], int, List[Any]]:
-            import onnxruntime as ort
-
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"PESTO ONNX providers: {providers}")

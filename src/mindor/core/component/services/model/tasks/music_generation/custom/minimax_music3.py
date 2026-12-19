@@ -133,6 +133,8 @@ class MinimaxMusic3MusicGenerationTaskDriver(ModelTaskDriver):
     async def _load_pipeline(self, model_path: str) -> Tuple[MiniMaxMusic3ModularPipeline, torch.device]:
         from diffusers import MiniMaxMusic3ModularPipeline
         import torch
+        from diffusers import ComponentsManager
+        from diffusers.hooks import apply_group_offloading
 
         device = str(self._resolve_device(self.config.device))
 
@@ -142,9 +144,6 @@ class MinimaxMusic3MusicGenerationTaskDriver(ModelTaskDriver):
             dtype = torch.bfloat16
 
         def _load() -> MiniMaxMusic3ModularPipeline:
-            from diffusers import ComponentsManager
-            from diffusers.hooks import apply_group_offloading
-
             # ComponentsManager drives placement when cpu_offload is on. It must
             # be created before `from_pretrained` and passed in so loaded
             # components auto-register under its control; after that the manager

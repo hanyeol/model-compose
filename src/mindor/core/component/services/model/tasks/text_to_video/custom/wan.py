@@ -160,6 +160,9 @@ class WanTextToVideoTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+        from wan.configs import WAN_CONFIGS
+        import wan
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
@@ -167,9 +170,6 @@ class WanTextToVideoTaskDriver(ModelTaskDriver):
         cpu_offload = bool(self.config.cpu_offload)
 
         def _load() -> Any:
-            from wan.configs import WAN_CONFIGS
-            import wan
-
             if self.config.preset == WanTextToVideoPreset.T2V_A14B:
                 return wan.WanT2V(
                     config=WAN_CONFIGS[_WAN_T2V_TASKS[self.config.preset]],

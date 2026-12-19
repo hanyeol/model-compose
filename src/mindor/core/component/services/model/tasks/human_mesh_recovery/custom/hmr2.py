@@ -269,10 +269,17 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, Any, Any, torch.device]:
-        # HMR2's ViTPose backbone and Detectron2 kernels run on CUDA only — fail
-        # loudly here rather than crash mid-run.
+        from hmr2.models import HMR2
+        from hmr2.configs import get_config
+        import hmr2.configs
+        from hmr2.utils.utils_detectron2 import DefaultPredictor_Lazy
+        from detectron2.config import LazyConfig
+        import hmr2
+
         device = self._resolve_device(self.config.device)
 
+        # HMR2's ViTPose backbone and Detectron2 kernels run on CUDA only.
+        # Fail loudly here rather than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': HMR2 requires a CUDA device, "
@@ -296,10 +303,6 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             path. We repoint ``CACHE_DIR_4DHUMANS`` and override the SMPL
             path before ``HMR2.load_from_checkpoint`` builds its SMPLLayer.
             """
-            from hmr2.models import HMR2
-            from hmr2.configs import get_config
-            import hmr2.configs
-
             hmr2.configs.CACHE_DIR_4DHUMANS = model_path
 
             model_cfg = get_config(
@@ -320,10 +323,6 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             return model, model_cfg
 
         def _load() -> Tuple[Any, Any, Any]:
-            from hmr2.utils.utils_detectron2 import DefaultPredictor_Lazy
-            from detectron2.config import LazyConfig
-            import hmr2
-
             # The upstream tarball expands to `logs/train/multiruns/hmr2/0/
             # checkpoints/epoch=35-step=1000000.ckpt` plus a sibling
             # `model_config.yaml`.

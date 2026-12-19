@@ -361,12 +361,12 @@ class GameMusicTranscriptionTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
+        import onnxruntime as ort
+
         model_path = await self._resolve_model_path()
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-            import onnxruntime as ort
-
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"GAME ONNX providers: {providers}")

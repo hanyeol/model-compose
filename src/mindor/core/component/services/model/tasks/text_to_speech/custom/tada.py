@@ -132,6 +132,10 @@ class TadaTextToSpeechTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, Any, Any]:
+        from tada.modules.aligner import AlignerConfig
+        from tada.modules.encoder import Encoder
+        from tada.modules.tada import TadaForCausalLM, TadaConfig
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         dtype = self._resolve_model_dtype(device)
@@ -145,10 +149,6 @@ class TadaTextToSpeechTaskDriver(ModelTaskDriver):
         )
 
         def _load() -> Tuple[Any, Any]:
-            from tada.modules.aligner import AlignerConfig
-            from tada.modules.encoder import Encoder
-            from tada.modules.tada import TadaForCausalLM, TadaConfig
-
             AlignerConfig.tokenizer_name = tokenizer_path
             encoder = Encoder.from_pretrained(_TADA_CODEC_REPO, subfolder="encoder").to(device).eval()
 

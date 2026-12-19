@@ -55,14 +55,14 @@ class SbertHuggingfaceTextEmbeddingTaskDriver(HuggingfaceLanguageModelTaskDriver
         ]
 
     async def _load_model(self) -> None:
+        from sentence_transformers import SentenceTransformer
+
         model_path = await self._provision_model(self.config.model)
         device = self._resolve_device(self.config.device) if self.config.device_mode == DeviceMode.SINGLE else None
         dtype = self._get_model_dtype()
         quantization_config = self._resolve_quantization_config(self.config, device, dtype)
 
         def _load() -> SentenceTransformer:
-            from sentence_transformers import SentenceTransformer
-
             params: Dict[str, Any] = {}
             model_kwargs: Dict[str, Any] = {}
 

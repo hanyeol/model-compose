@@ -362,6 +362,8 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+        from hyworld2.worldrecon.pipeline import WorldMirrorPipeline
+
         device = self._resolve_device(self.config.device)
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
@@ -369,8 +371,6 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         disable_heads = [ head.value for head in self.config.disable_heads ] or None
 
         def _load() -> Any:
-            from hyworld2.worldrecon.pipeline import WorldMirrorPipeline
-
             # `_provision_model` already joined the subfolder onto the snapshot
             # root, so `model_path` points directly at the WorldMirror weights.
             # Upstream's `_resolve_model_dir` falls back to loading `model_path`

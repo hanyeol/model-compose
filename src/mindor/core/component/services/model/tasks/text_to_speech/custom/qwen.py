@@ -246,13 +246,13 @@ class QwenTextToSpeechTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, torch.device]:
+        from qwen_tts import Qwen3TTSModel
+        import torch
+
         model_path = await self._provision_model(self.config.model)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            from qwen_tts import Qwen3TTSModel
-            import torch
-
             return Qwen3TTSModel.from_pretrained(
                 model_path,
                 device_map=device,

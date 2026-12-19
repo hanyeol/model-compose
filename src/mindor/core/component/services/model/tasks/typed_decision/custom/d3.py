@@ -113,13 +113,13 @@ class D3TypedDecisionTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
+        from transformers import AutoModel
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         torch_dtype = self._resolve_torch_dtype(self.config.precision) if self.config.precision else None
 
         def _load() -> Any:
-            from transformers import AutoModel
-
             load_params: Dict[str, Any] = { "trust_remote_code": True }
 
             if torch_dtype is not None:

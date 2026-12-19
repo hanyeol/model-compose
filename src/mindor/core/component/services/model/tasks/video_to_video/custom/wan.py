@@ -311,12 +311,14 @@ class WanVideoToVideoTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_animate_pipeline(self) -> Tuple[Any, torch.device]:
-        model_path = await self._provision_model(self.config.model, prefetch=True)
+        from wan.configs import WAN_CONFIGS
+        import wan
+
         device = self._resolve_device(self.config.device)
 
         # Wan2.2's WanAnimate hardcodes `self.device = torch.device(f"cuda:{device_id}")`
-        # and uses torch.cuda.amp throughout — there is no viable non-CUDA path today.
-        # Fail loudly rather than let the pipeline crash mid-generation with an opaque CUDA error.
+        # and uses torch.cuda.amp throughout. Fail loudly here rather than
+        # crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': Wan video-to-video requires a CUDA device, "
@@ -324,13 +326,11 @@ class WanVideoToVideoTaskDriver(ModelTaskDriver):
                 "'cuda' or a specific 'cuda:N' index."
             )
 
+        model_path = await self._provision_model(self.config.model, prefetch=True)
         device_id = device.index if device.index is not None else 0
         cpu_offload = bool(self.config.cpu_offload)
 
         def _load() -> Any:
-            from wan.configs import WAN_CONFIGS
-            import wan
-
             if self.config.preset == WanVideoToVideoPreset.ANIMATE_14B:
                 return wan.WanAnimate(
                     config=WAN_CONFIGS[_WAN_V2V_TASKS[self.config.preset]],

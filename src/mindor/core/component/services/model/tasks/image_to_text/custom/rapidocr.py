@@ -195,11 +195,11 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
         self.engine = None
 
     async def _load_engine(self) -> RapidOCR:
+        from rapidocr import RapidOCR
+
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load() -> RapidOCR:
-            from rapidocr import RapidOCR
-
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"RapidOCR ONNX providers: {providers}")

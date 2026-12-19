@@ -321,14 +321,14 @@ class VibeVoiceSpeechToTextTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, Any, Optional[Dict[str, float]], torch.device]:
+        from vibevoice.modular.modeling_vibevoice_asr import VibeVoiceASRForConditionalGeneration
+        from vibevoice.processor.vibevoice_asr_processor import VibeVoiceASRProcessor
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         dtype = self._resolve_model_dtype(device)
 
         def _load() -> Tuple[Any, Any, Optional[Dict[str, float]]]:
-            from vibevoice.modular.modeling_vibevoice_asr import VibeVoiceASRForConditionalGeneration
-            from vibevoice.processor.vibevoice_asr_processor import VibeVoiceASRProcessor
-
             processor = VibeVoiceASRProcessor.from_pretrained(model_path)
             is_prequantized = bool(get_quantization_methods(model_path))
             streaming_info = self._load_streaming_info(model_path)

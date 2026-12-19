@@ -199,13 +199,13 @@ class InsightfaceFaceDetectionTaskDriver(ModelTaskDriver):
         self._detection_threshold = None
 
     async def _load_pretrained_model(self) -> Tuple[FaceAnalysis, int]:
+        from insightface.app import FaceAnalysis
+
         root, name = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
         ctx_id = device.index or 0 if device.type == "cuda" else -1
 
         def _load() -> FaceAnalysis:
-            from insightface.app import FaceAnalysis
-
             providers = resolve_onnx_providers(device)
             allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 

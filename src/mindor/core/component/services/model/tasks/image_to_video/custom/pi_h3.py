@@ -381,6 +381,17 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
         self.color_encoder = None
 
     async def _load_pipeline(self) -> Tuple[Any, Optional[Any]]:
+        from diffusers import ComponentsManager
+        from lakonlab.models.architectures import RGBColorEncoder
+        from lakonlab.models.diffusions.schedulers import FlowEulerODEScheduler
+        from lakonlab.pipelines.utils import load_lakonlab_adapter
+        from lakonlab.pipelines.pipeline_minimax_h3 import MiniMaxH3DWDBlocks, MiniMaxH3BlocksMod
+        from lakonlab.ops import quantize_frozen_linears
+        import torch
+
+        if not self.config.dwd:
+            from lakonlab.models.architectures.diffusers.pretrained import AutoencoderKLMiniMaxH3
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         text_encoder_config = self.config.text_encoder
@@ -396,12 +407,6 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
         adapter_subfolder = f"pi_h3_{self.config.step_count}step{'_dwd_adapter' if self.config.dwd else '_adapter'}"
 
         def _load() -> Tuple[Any, Optional[Any]]:
-            from diffusers import ComponentsManager
-            from lakonlab.models.architectures import RGBColorEncoder
-            from lakonlab.models.diffusions.schedulers import FlowEulerODEScheduler
-            from lakonlab.pipelines.utils import load_lakonlab_adapter
-            import torch
-
             # LakonLab routes t2v / i2v / fl2v inside the same Blocks pipeline;
             # the ctor picks DWD vs stock VAE decode, routing is by call-time
             # kwargs (`image=` / `last_image=`), and ComponentsManager drives
@@ -409,12 +414,8 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
             manager = ComponentsManager() if self.config.cpu_offload else None
 
             if self.config.dwd:
-                from lakonlab.pipelines.pipeline_minimax_h3 import MiniMaxH3DWDBlocks
-
                 pipeline = MiniMaxH3DWDBlocks().init_pipeline(model_path, components_manager=manager)
             else:
-                from lakonlab.pipelines.pipeline_minimax_h3 import MiniMaxH3BlocksMod
-
                 pipeline = MiniMaxH3BlocksMod().init_pipeline(model_path, components_manager=manager)
 
             if text_encoder is not None:
@@ -433,8 +434,6 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
             else:
                 # The spec swap must run before `load_components` so the
                 # swapped VAE class is what gets instantiated.
-                from lakonlab.models.architectures.diffusers.pretrained import AutoencoderKLMiniMaxH3
-
                 vae_spec = pipeline.get_component_spec("vae")
                 vae_spec.type_hint = AutoencoderKLMiniMaxH3
                 pipeline.update_components(vae=vae_spec.load(dtype=torch.float16))
@@ -468,8 +467,6 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
             )
 
             if self.config.quantization is not None:
-                from lakonlab.ops import quantize_frozen_linears
-
                 logging.info(f"Component '{self.id}': applying LakonLab FP8 quantization to frozen linears")
 
                 if self.config.dwd:
@@ -532,10 +529,10 @@ class PiH3ImageToVideoTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _load_pretrained_transformer(self, model_path: str) -> Any:
-        def _load() -> Any:
-            from diffusers import AutoModel
-            import torch
+        from diffusers import AutoModel
+        import torch
 
+        def _load() -> Any:
             logging.info(f"Component '{self.id}': loading transformer from {model_path}")
 
             params: Dict[str, Any] = {

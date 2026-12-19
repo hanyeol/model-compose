@@ -123,21 +123,24 @@ class MiscFilterImageDeblurringTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple["torch.nn.Module", "torch.device"]:
-        model_path = await self._provision_model(self.config.model, prefetch=True)
+        from mindor_misc_filter import build_misc_filter_model
+        import torch
+
         device = self._resolve_device(self.config.device)
 
+        # MISCFilter's deformable kernel is a CuPy RawKernel with no CPU/MPS
+        # fallback. Fail loudly here rather than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
-                "MISCFilter requires a CUDA GPU — its deformable kernel is a CuPy "
-                f"RawKernel with no CPU/MPS fallback. Got device={device}."
+                f"Component '{self.id}': MISCFilter requires a CUDA device, "
+                f"but resolved device is '{device.type}'. Set component.device to "
+                "'cuda' or a specific 'cuda:N' index."
             )
 
+        model_path = await self._provision_model(self.config.model, prefetch=True)
         checkpoint_path = self._resolve_checkpoint_path(model_path)
 
         def _load() -> "torch.nn.Module":
-            from mindor_misc_filter import build_misc_filter_model
-            import torch
-
             checkpoint = torch.load(checkpoint_path, map_location="cpu")
 
             return build_misc_filter_model(checkpoint).to(device)

@@ -432,6 +432,8 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
     async def _load_pipeline(self) -> Tuple[Dict[str, Any], torch.device]:
         device = self._resolve_device(self.config.device)
 
+        # GVHMR's ViT feature extractor and SMPLX utils expect CUDA tensors
+        # throughout. Fail loudly here rather than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': GVHMR requires a CUDA device, "
@@ -439,23 +441,23 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
                 "'cuda' or a specific 'cuda:N' index."
             )
 
-        model_path       = await self._provision_model(self.config.model, prefetch=True)
+        model_path = await self._provision_model(self.config.model, prefetch=True)
         smplx_model_path = await self._provision_model(self.config.smplx_model, prefetch=True)
 
         if os.path.isfile(smplx_model_path):
             smplx_model_path = os.path.dirname(smplx_model_path)
 
+        # `gvhmr.utils.assets` captures these at import time, so set them
+        # before the gvhmr import below. Absolute paths, since gvhmr reads
+        # the env vars from an unknown cwd.
+        os.environ["GVHMR_CHECKPOINTS"] = os.path.abspath(model_path)
+        os.environ["GVHMR_BODY_MODELS"] = os.path.dirname(os.path.abspath(smplx_model_path))
+
+        from gvhmr import GVHMR
+        from gvhmr.utils.preproc.vitfeat_extractor import Extractor
+        from gvhmr.utils.smplx_utils import make_smplx
+
         def _load() -> Dict[str, Any]:
-            # `gvhmr.utils.assets` captures these at import time, so set them
-            # before the gvhmr import below. Absolute paths, since gvhmr reads
-            # the env vars from an unknown cwd.
-            os.environ["GVHMR_CHECKPOINTS"] = os.path.abspath(model_path)
-            os.environ["GVHMR_BODY_MODELS"] = os.path.dirname(os.path.abspath(smplx_model_path))
-
-            from gvhmr import GVHMR
-            from gvhmr.utils.preproc.vitfeat_extractor import Extractor
-            from gvhmr.utils.smplx_utils import make_smplx
-
             model = GVHMR.from_pretrained(
                 ckpt_path=os.path.join(model_path, "gvhmr/gvhmr_siga24_release.ckpt"),
                 device=str(device),

@@ -15,7 +15,7 @@ from mindor.core.utils.ffmpeg.codecs import get_alpha_input_decoder
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
-from mindor.core.utils.ffmpeg.version import resolve_vfr_sync_args
+from mindor.core.utils.ffmpeg.compat import resolve_vfr_sync_args
 from mindor.core.utils.shell import run_subprocess, stream_subprocess
 from mindor.core.logger import logging
 from ....action.media import MediaInputPathResolver
@@ -118,9 +118,20 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
             hwaccel = None
 
         command = self._build_command(
-            video, input_path, start_time, end_time, frame_interval, frame_rate,
-            keyframe_only, max_frame_count, width, height, scale_mode,
-            alpha_decoder, hwaccel, sync_args=sync_args,
+            video=video,
+            input_path=input_path,
+            start_time=start_time,
+            end_time=end_time,
+            frame_interval=frame_interval,
+            frame_rate=frame_rate,
+            keyframe_only=keyframe_only,
+            max_frame_count=max_frame_count,
+            width=width,
+            height=height,
+            scale_mode=scale_mode,
+            alpha_decoder=alpha_decoder,
+            hwaccel=hwaccel,
+            sync_args=sync_args,
         )
 
         logging.debug(

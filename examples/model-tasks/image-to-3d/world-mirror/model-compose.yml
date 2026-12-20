@@ -20,7 +20,7 @@ component:
   driver: custom
   family: world-mirror
   device: cuda
-  model: tencent/HY-World-2.0
+  # `model` defaults to `tencent/HY-World-2.0` with the `HY-WorldMirror-2.0` subfolder, which snapshot_download narrows to automatically. Override only if mirroring the weights elsewhere.
   # Cast to bfloat16 to reduce VRAM at the cost of some precision. Recommended on 24 GB consumer GPUs.
   # precision: bfloat16
   # Prediction heads to disable and free from memory. GS rendering depends on the camera head so it is auto-disabled when `camera` is dropped.

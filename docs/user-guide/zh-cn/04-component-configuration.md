@@ -58,6 +58,7 @@ model-compose 提供了多种组件类型来执行不同的任务。
 | `audio-processor` | 音频 DSP 链 | 基于 pedalboard + librosa + soxr + pyloudnorm：时间/采样率（resample、speed、pitch-shift）、EQ（高/低通、bell、shelf）、动态（compressor、gate、limiter）、空间（chorus、delay、reverb）、电平（gain、normalize RMS/peak/LUFS）、编辑（裁剪/淡入淡出）、语音匿名化 |
 | `model-3d-loader` | 3D 模型加载 | 将 3D 资产文件作为 `Model3DStreamResource` 加载到管道 —— 交换格式 (glb/gltf/obj/ply/stl/fbx) 使用 trimesh，`.blend` 场景使用无头 Blender（支持对象选择与修改器求值） |
 | `model-3d-converter` | 3D 模型转换 | 通过 trimesh 在格式之间转换 3D 资产（glb/gltf/obj/stl/ply/dae/off/3mf） |
+| `model-3d-analyzer` | 3D 模型属性分析 | 通过 trimesh（point-density 使用 scipy）在不变换资产的情况下测量其属性 —— 质心、AABB、体积、表面积、拓扑、连通分量、凸包、OBB、惯性、网格质量、空洞、主轴、曲率、点密度、颜色统计 |
 | `camera-pose-estimator` | 从照片恢复相机位姿 | 基于 COLMAP/pycolmap 的 Structure-from-Motion 重建（SIFT + 增量式建图）；返回逐图像位姿以及可供 3DGS/NeRF/网格下游任务直接使用的 COLMAP 格式工作空间 |
 | `media-inspector` | 检查媒体元数据 | 通过 ffprobe 或 exiftool 无需解码即可读取编解码器、时长、分辨率、EXIF/GPS 等 |
 | `web-scraper` | 网页抓取 | 使用 CSS/XPath 提取网页数据 |
@@ -110,6 +111,7 @@ model-compose 提供了多种组件类型来执行不同的任务。
 - 媒体元数据检查（编解码器、时长、EXIF/GPS 等）→ `media-inspector`
 - 3D 模型加载（glb/gltf/obj/ply/stl/fbx/.blend 转为标准 `Model3DStreamResource`；Blender 驱动支持场景对象/集合选择与修改器求值）→ `model-3d-loader`
 - 3D 模型格式转换（glb/gltf/obj/stl/ply/dae/off/3mf）→ `model-3d-converter`
+- 3D 模型属性分析（质心、AABB、体积、表面积、拓扑、连通分量、凸包、OBB、惯性、网格质量、空洞、主轴、曲率、点密度、颜色统计）→ `model-3d-analyzer`
 - 从照片恢复相机位姿（基于 COLMAP 的 Structure-from-Motion；为 3DGS/NeRF/网格管线生成 COLMAP 格式工作空间）→ `camera-pose-estimator`
 - 网页抓取 → `web-scraper`
 

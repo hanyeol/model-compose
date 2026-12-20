@@ -58,6 +58,7 @@ model-compose는 다양한 작업을 수행할 수 있는 여러 컴포넌트 �
 | `audio-processor` | 오디오 DSP 체인 | pedalboard + librosa + soxr + pyloudnorm 기반: 시간/샘플레이트(resample, speed, pitch-shift), EQ(하이/로우패스, bell, shelf), 다이나믹스(compressor, gate, limiter), 공간(chorus, delay, reverb), 레벨(gain, normalize RMS/peak/LUFS), 편집(트림/페이드), 음성 익명화 |
 | `model-3d-loader` | 3D 모델 로드 | 3D 자산 파일을 파이프라인에 `Model3DStreamResource`로 수집 — 교환 포맷(glb/gltf/obj/ply/stl/fbx)은 trimesh, `.blend` 씬은 헤드리스 Blender(오브젝트 선택, 모디파이어 평가 지원) |
 | `model-3d-converter` | 3D 모델 변환 | trimesh를 통해 3D 자산을 포맷 간 변환 (glb/gltf/obj/stl/ply/dae/off/3mf) |
+| `model-3d-analyzer` | 3D 모델 속성 분석 | trimesh(+ point-density에 scipy)로 3D 자산을 변형하지 않고 속성 측정 — 질량 중심, AABB, 부피, 표면적, 토폴로지, 연결 성분, 볼록 껍질, OBB, 관성, 메쉬 품질, 홀, 주축, 곡률, 포인트 밀도, 색상 통계 |
 | `camera-pose-estimator` | 사진에서 카메라 포즈 복원 | COLMAP/pycolmap 기반 Structure-from-Motion 재구성(SIFT + 점진적 매핑); 이미지별 포즈와 3DGS/NeRF/메쉬 다운스트림에 바로 소비 가능한 COLMAP 포맷 워크스페이스 반환 |
 | `media-inspector` | 미디어 메타데이터 조회 | ffprobe 또는 exiftool로 디코딩 없이 코덱·재생시간·해상도·EXIF/GPS 등 조회 |
 | `web-scraper` | 웹 스크래핑 | CSS/XPath를 사용한 웹 데이터 추출 |
@@ -110,6 +111,7 @@ model-compose는 다양한 작업을 수행할 수 있는 여러 컴포넌트 �
 - 미디어 메타데이터 조회 (코덱, 재생시간, EXIF/GPS 등) → `media-inspector`
 - 3D 모델 로드 (glb/gltf/obj/ply/stl/fbx/.blend를 표준 `Model3DStreamResource`로; Blender 드라이버는 씬 오브젝트/컬렉션 선택과 모디파이어 평가 지원) → `model-3d-loader`
 - 3D 모델 포맷 변환 (glb/gltf/obj/stl/ply/dae/off/3mf) → `model-3d-converter`
+- 3D 모델 속성 분석 (질량 중심, AABB, 부피, 표면적, 토폴로지, 연결 성분, 볼록 껍질, OBB, 관성, 메쉬 품질, 홀, 주축, 곡률, 포인트 밀도, 색상 통계) → `model-3d-analyzer`
 - 사진에서 카메라 포즈 복원 (COLMAP 기반 Structure-from-Motion; 3DGS/NeRF/메쉬 파이프라인용 COLMAP 포맷 워크스페이스 생성) → `camera-pose-estimator`
 - 웹 스크래핑 → `web-scraper`
 

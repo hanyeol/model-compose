@@ -117,6 +117,7 @@ def tiny_bs_roformer_action_factory():
         return RoFormerMusicSourceSeparationTaskAction(
             make_mock_action_owner(),
             config=config,
+            driver=None,
             model=model,
             sample_rate=44100,
             stereo=True,

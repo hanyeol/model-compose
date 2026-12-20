@@ -65,7 +65,7 @@ def minilm_action_factory():
         # raw tokenizer + pooling path is exercised (SBERT action bypasses pooling).
         return GeneralHuggingfaceTextEmbeddingTaskAction(
             make_mock_action_owner(),
-            config, HuggingfaceTextEmbeddingModelArchitecture.BERT, model, tokenizer, device
+            config, None, HuggingfaceTextEmbeddingModelArchitecture.BERT, model, tokenizer, device
         )
 
     return _factory

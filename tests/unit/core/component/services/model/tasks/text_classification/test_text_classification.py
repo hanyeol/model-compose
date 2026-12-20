@@ -45,8 +45,8 @@ class _FakeClassificationAction(TextClassificationTaskAction):
     both the batching and per-item dispatch.
     """
 
-    def __init__(self, config: TextClassificationModelActionConfig, labels: Optional[List[str]] = None):
-        super().__init__(make_mock_action_owner(), config, labels)
+    def __init__(self, config: TextClassificationModelActionConfig, driver=None, labels: Optional[List[str]] = None):
+        super().__init__(make_mock_action_owner(), config, driver, labels)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
         self.labels_seen: List[Optional[List[str]]] = []

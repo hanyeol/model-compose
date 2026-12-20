@@ -82,8 +82,8 @@ class _FakeScoringAction(VideoTextScoringTaskAction):
     other mode. Softmax is a trivial normalized stub.
     """
 
-    def __init__(self, config: VideoTextScoringModelActionConfig):
-        super().__init__(make_mock_action_owner(), config)
+    def __init__(self, config: VideoTextScoringModelActionConfig, driver=None):
+        super().__init__(make_mock_action_owner(), config, driver)
         self.calls: List[Dict[str, Any]] = []
 
     async def _score_batch(

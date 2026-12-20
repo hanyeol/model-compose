@@ -54,8 +54,8 @@ class _FakeEmbeddingAction(ImageEmbeddingTaskAction):
     batching and per-item dispatch.
     """
 
-    def __init__(self, config: ImageEmbeddingModelActionConfig):
-        super().__init__(make_mock_action_owner(), config)
+    def __init__(self, config: ImageEmbeddingModelActionConfig, driver=None):
+        super().__init__(make_mock_action_owner(), config, driver)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
 

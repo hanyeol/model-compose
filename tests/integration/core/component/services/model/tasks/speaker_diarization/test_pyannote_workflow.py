@@ -99,7 +99,7 @@ def pyannote_action_factory():
     )
 
     def _factory(config: SpeakerDiarizationModelActionConfig) -> PyannoteSpeakerDiarizationTaskAction:
-        return PyannoteSpeakerDiarizationTaskAction(make_mock_action_owner(), config, pipeline=pipeline, device=None)
+        return PyannoteSpeakerDiarizationTaskAction(make_mock_action_owner(), config, None, pipeline=pipeline, device=None)
 
     return _factory
 

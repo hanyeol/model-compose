@@ -133,7 +133,7 @@ def make_action(yolo_model_path):
     model = YOLO(yolo_model_path)
 
     def _factory(**kwargs: Any) -> YoloPoseDetectionTaskAction:
-        return YoloPoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), model, None)
+        return YoloPoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), None, model, None)
 
     return _factory
 

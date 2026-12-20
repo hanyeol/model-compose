@@ -120,7 +120,7 @@ class TestGenerateSinglePrompt:
     @pytest.mark.anyio
     async def test_returns_single_image(self):
         pipeline = _FakePipeline()
-        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), pipeline, device=None)
+        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), None, pipeline, device=None)
 
         context = ComponentActionContext("run-1", { "prompt": "an astronaut in a jungle" })
         result = await action.run(context)
@@ -140,7 +140,7 @@ class TestGenerateSinglePrompt:
     async def test_seed_builds_torch_generator(self):
         pipeline = _FakePipeline()
         action = MinimaxH3ImageGenerationGenerateAction(
-            make_mock_action_owner(), _generate_config(seed=42), pipeline, device=None,
+            make_mock_action_owner(), _generate_config(seed=42), None, pipeline, device=None,
         )
 
         context = ComponentActionContext("run-seed", { "prompt": "x" })
@@ -152,7 +152,7 @@ class TestGenerateSinglePrompt:
     @pytest.mark.anyio
     async def test_no_seed_passes_none_generator(self):
         pipeline = _FakePipeline()
-        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), pipeline, device=None)
+        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), None, pipeline, device=None)
 
         context = ComponentActionContext("run-noseed", { "prompt": "x" })
         await action.run(context)
@@ -165,6 +165,7 @@ class TestGenerateSinglePrompt:
         action = MinimaxH3ImageGenerationGenerateAction(
             make_mock_action_owner(),
             _generate_config(width="${input.w}", height="${input.h}"),
+            None,
             pipeline, device=None,
         )
 
@@ -181,6 +182,7 @@ class TestGenerateSinglePrompt:
         action = MinimaxH3ImageGenerationGenerateAction(
             make_mock_action_owner(),
             _generate_config(params={ "min_generation_area": 1048576 }),
+            None,
             pipeline, device=None,
         )
 
@@ -198,7 +200,7 @@ class TestGenerateListPrompts:
     @pytest.mark.anyio
     async def test_list_input_returns_list_of_images(self):
         pipeline = _FakePipeline()
-        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), pipeline, device=None)
+        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), None, pipeline, device=None)
 
         prompts = [ "a", "b", "c" ]
         context = ComponentActionContext("run-list", { "prompt": prompts })
@@ -219,7 +221,7 @@ class TestGenerateListPrompts:
         pipeline call count."""
         pipeline = _FakePipeline()
         action = MinimaxH3ImageGenerationGenerateAction(
-            make_mock_action_owner(), _generate_config(batch_size=2), pipeline, device=None,
+            make_mock_action_owner(), _generate_config(batch_size=2), None, pipeline, device=None,
         )
 
         prompts = [ "a", "b", "c", "d" ]
@@ -236,7 +238,7 @@ class TestGenerateListPrompts:
         all images flow into the results list via `results.extend(list(output))`."""
         pipeline = _FakePipeline(return_count=3)
         action = MinimaxH3ImageGenerationGenerateAction(
-            make_mock_action_owner(), _generate_config(num_return_images=3), pipeline, device=None,
+            make_mock_action_owner(), _generate_config(num_return_images=3), None, pipeline, device=None,
         )
 
         context = ComponentActionContext("run-multi", { "prompt": [ "a", "b" ] })
@@ -254,7 +256,7 @@ class TestGenerateStreaming:
     @pytest.mark.anyio
     async def test_async_iterator_input_yields_async_iterator_output(self):
         pipeline = _FakePipeline()
-        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), pipeline, device=None)
+        action = MinimaxH3ImageGenerationGenerateAction(make_mock_action_owner(), _generate_config(), None, pipeline, device=None)
 
         prompts = _aiter([ "p1", "p2", "p3" ])
         context = ComponentActionContext("run-stream", { "prompt": prompts })
@@ -275,7 +277,7 @@ class TestEditSingleReference:
     @pytest.mark.anyio
     async def test_single_prompt_single_ref_image(self):
         pipeline = _FakePipeline()
-        action = MinimaxH3ImageGenerationEditAction(make_mock_action_owner(), _edit_config(), pipeline, device=None)
+        action = MinimaxH3ImageGenerationEditAction(make_mock_action_owner(), _edit_config(), None, pipeline, device=None)
 
         reference = _make_image()
         context = ComponentActionContext("run-edit-1", {
@@ -299,7 +301,7 @@ class TestEditSingleReference:
         on the pipeline as a flat list (not a nested list), since the user passed
         the list as a single-item batch's references."""
         pipeline = _FakePipeline()
-        action = MinimaxH3ImageGenerationEditAction(make_mock_action_owner(), _edit_config(), pipeline, device=None)
+        action = MinimaxH3ImageGenerationEditAction(make_mock_action_owner(), _edit_config(), None, pipeline, device=None)
 
         refs = [ _make_image(color=(c, 0, 0)) for c in (50, 100, 150, 200) ]
         context = ComponentActionContext("run-edit-multi", {
@@ -327,6 +329,7 @@ class TestSolBackendStepCounter:
         action = MinimaxH3SolImageGenerationGenerateAction(
             make_mock_action_owner(),
             _generate_config(),
+            None,
             pipeline,
             device=None,
             sol_attn_processor=processor,
@@ -353,6 +356,7 @@ class TestSolBackendStepCounter:
         action = MinimaxH3SolImageGenerationEditAction(
             make_mock_action_owner(),
             _edit_config(),
+            None,
             pipeline,
             device=None,
             sol_attn_processor=processor,

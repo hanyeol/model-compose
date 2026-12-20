@@ -15,6 +15,7 @@ from mindor.core.utils.ffmpeg.codecs import get_alpha_input_decoder
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
+from mindor.core.utils.ffmpeg.compat import build_fps_mode_args
 from mindor.core.utils.shell import run_subprocess, stream_subprocess
 from mindor.core.logger import logging
 from ....action.media import MediaInputPathResolver
@@ -115,10 +116,20 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         else:
             hwaccel = None
 
-        command = self._build_command(
-            video, input_path, start_time, end_time, frame_interval, frame_rate,
-            keyframe_only, max_frame_count, width, height, scale_mode,
-            alpha_decoder, hwaccel,
+        command = await self._build_command(
+            video=video,
+            input_path=input_path,
+            start_time=start_time,
+            end_time=end_time,
+            frame_interval=frame_interval,
+            frame_rate=frame_rate,
+            keyframe_only=keyframe_only,
+            max_frame_count=max_frame_count,
+            width=width,
+            height=height,
+            scale_mode=scale_mode,
+            alpha_decoder=alpha_decoder,
+            hwaccel=hwaccel,
         )
 
         logging.debug(
@@ -145,7 +156,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         finally:
             _cleanup()
 
-    def _build_command(
+    async def _build_command(
         self,
         video: MediaSource,
         input_path: Optional[str],
@@ -221,7 +232,8 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
         filters.append("showinfo")
 
-        command.extend([ "-vf", ",".join(filters), "-vsync", "vfr" ])
+        command.extend([ "-vf", ",".join(filters) ])
+        command.extend(await build_fps_mode_args("vfr"))
 
         if max_frame_count is not None:
             command.extend([ "-frames:v", str(max_frame_count) ])

@@ -11,14 +11,22 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("version, expected", [
-    ((4, 4), ["-vsync", "vfr"]),
-    ((5, 0), ["-vsync", "vfr"]),
-    ((5, 1), ["-fps_mode", "vfr"]),
-    ((8, 1), ["-fps_mode", "vfr"]),
-    (None, ["-fps_mode", "vfr"]),
+@pytest.mark.parametrize("version, expected_flag", [
+    ((4, 4), "-vsync"),
+    ((5, 0), "-vsync"),
+    ((5, 1), "-fps_mode"),
+    ((8, 1), "-fps_mode"),
+    (None, "-fps_mode"),
 ])
-async def test_selects_vfr_sync_flag_by_version(monkeypatch, version, expected):
+async def test_selects_version_compatible_flag(monkeypatch, version, expected_flag):
     monkeypatch.setattr(compat, "get_ffmpeg_version", AsyncMock(return_value=version))
 
-    assert await compat.resolve_vfr_sync_args() == expected
+    assert await compat.build_fps_mode_args("vfr") == [expected_flag, "vfr"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("value", ["vfr", "cfr", "passthrough", "drop", "auto"])
+async def test_passes_value_through(monkeypatch, value):
+    monkeypatch.setattr(compat, "get_ffmpeg_version", AsyncMock(return_value=(5, 1)))
+
+    assert await compat.build_fps_mode_args(value) == ["-fps_mode", value]

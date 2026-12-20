@@ -15,7 +15,7 @@ from mindor.core.utils.ffmpeg.codecs import get_alpha_input_decoder
 from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from mindor.core.utils.ffmpeg.hwaccel import HWAccel, resolve_hwaccel
 from mindor.core.utils.ffmpeg.probe import probe_video
-from mindor.core.utils.ffmpeg.compat import resolve_vfr_sync_args
+from mindor.core.utils.ffmpeg.compat import build_fps_mode_args
 from mindor.core.utils.shell import run_subprocess, stream_subprocess
 from mindor.core.logger import logging
 from ....action.media import MediaInputPathResolver
@@ -90,7 +90,6 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         streaming: bool,
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Union[List[Dict[str, Any]], AsyncIterator[Dict[str, Any]]]:
-        sync_args = await resolve_vfr_sync_args()
         input_path, spooled = await MediaInputPathResolver().resolve(video, streamable_media=[ "video" ])
 
         # webm/mkv can carry VP8/VP9 side-data alpha; the ffprobe check + the
@@ -117,7 +116,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         else:
             hwaccel = None
 
-        command = self._build_command(
+        command = await self._build_command(
             video=video,
             input_path=input_path,
             start_time=start_time,
@@ -131,7 +130,6 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
             scale_mode=scale_mode,
             alpha_decoder=alpha_decoder,
             hwaccel=hwaccel,
-            sync_args=sync_args,
         )
 
         logging.debug(
@@ -158,7 +156,7 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         finally:
             _cleanup()
 
-    def _build_command(
+    async def _build_command(
         self,
         video: MediaSource,
         input_path: Optional[str],
@@ -173,7 +171,6 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
         scale_mode: VideoScaleMode,
         alpha_decoder: Optional[str],
         hwaccel: Optional[HWAccel],
-        sync_args: List[str],
     ) -> List[str]:
         command: List[str] = [ resolve_ffmpeg_executable(), "-hide_banner", "-nostats", "-loglevel", "info" ]
 
@@ -235,7 +232,8 @@ class FFmpegVideoFrameExtractorAction(VideoFrameExtractorAction):
 
         filters.append("showinfo")
 
-        command.extend([ "-vf", ",".join(filters), *sync_args ])
+        command.extend([ "-vf", ",".join(filters) ])
+        command.extend(await build_fps_mode_args("vfr"))
 
         if max_frame_count is not None:
             command.extend([ "-frames:v", str(max_frame_count) ])

@@ -35,11 +35,11 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 if isinstance(geometry, trimesh.PointCloud):
                     center = geometry.vertices.mean(axis=0)
                     return {
-                        "mass_center":   [float(x) for x in center],
+                        "mass_center":   [ float(x) for x in center ],
                         "method":        "vertex-mean",
                         "is_watertight": None,
                         "volume":        None,
-                        "bounds":        [[float(x) for x in geometry.bounds[0]], [float(x) for x in geometry.bounds[1]]],
+                        "bounds":        [ [ float(x) for x in geometry.bounds[0] ], [ float(x) for x in geometry.bounds[1] ] ],
                         "vertex_count":  int(len(geometry.vertices)),
                     }
 
@@ -59,11 +59,11 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                     volume = None
 
                 return {
-                    "mass_center":   [float(x) for x in center],
+                    "mass_center":   [ float(x) for x in center ],
                     "method":        method,
                     "is_watertight": is_watertight,
                     "volume":        volume,
-                    "bounds":        [[float(x) for x in geometry.bounds[0]], [float(x) for x in geometry.bounds[1]]],
+                    "bounds":        [ [ float(x) for x in geometry.bounds[0] ], [ float(x) for x in geometry.bounds[1] ] ],
                     "vertex_count":  int(len(geometry.vertices)),
                 }
 
@@ -89,10 +89,10 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 diagonal = float((extents ** 2).sum() ** 0.5)
 
                 return {
-                    "min":          [float(x) for x in bounds[0]],
-                    "max":          [float(x) for x in bounds[1]],
-                    "center":       [float(x) for x in center],
-                    "extents":      [float(x) for x in extents],
+                    "min":          [ float(x) for x in bounds[0] ],
+                    "max":          [ float(x) for x in bounds[1] ],
+                    "center":       [ float(x) for x in center ],
+                    "extents":      [ float(x) for x in extents ],
                     "diagonal":     diagonal,
                     "vertex_count": int(len(geometry.vertices)),
                 }
@@ -120,6 +120,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
 
                 is_watertight = bool(geometry.is_watertight)
                 is_winding_consistent = bool(geometry.is_winding_consistent)
+
                 # `is_volume` is trimesh's stricter gate: watertight AND
                 # winding-consistent AND positive volume. Only then is
                 # `mesh.volume` physically meaningful.
@@ -244,7 +245,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                         "is_watertight": bool(component.is_watertight),
                         "volume":        float(component.volume) if component.is_volume else None,
                         "area":          float(component.area),
-                        "extents":       [float(x) for x in component.extents],
+                        "extents":       [ float(x) for x in component.extents ],
                     })
 
                 return {
@@ -314,11 +315,11 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 center = transform[:3, 3]
 
                 return {
-                    "extents":   [float(x) for x in extents],
-                    "center":    [float(x) for x in center],
-                    "axes":      [[float(v) for v in row] for row in axes.T],
+                    "extents":   [ float(x) for x in extents ],
+                    "center":    [ float(x) for x in center ],
+                    "axes":      [ [ float(v) for v in row ] for row in axes.T ],
                     "volume":    float(extents.prod()),
-                    "transform": [[float(v) for v in row] for row in transform],
+                    "transform": [ [ float(v) for v in row ] for row in transform ],
                 }
 
             return await self._run_in_executor(_analyze_oriented_bounding_box)
@@ -347,9 +348,9 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 if geometry.is_volume:
                     return {
                         "is_volume":            True,
-                        "moment_inertia":       [[float(v) for v in row] for row in geometry.moment_inertia],
-                        "principal_components": [float(x) for x in geometry.principal_inertia_components],
-                        "principal_vectors":    [[float(v) for v in row] for row in geometry.principal_inertia_vectors],
+                        "moment_inertia":       [ [ float(v) for v in row ] for row in geometry.moment_inertia ],
+                        "principal_components": [ float(x) for x in geometry.principal_inertia_components ],
+                        "principal_vectors":    [ [ float(v) for v in row ] for row in geometry.principal_inertia_vectors ],
                     }
 
                 return {
@@ -486,9 +487,9 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 eigenvectors = eigenvectors[:, order]
 
                 return {
-                    "center":   [float(x) for x in vertices.mean(axis=0)],
-                    "axes":     [[float(v) for v in eigenvectors[:, i]] for i in range(3)],
-                    "variance": [float(x) for x in eigenvalues],
+                    "center":   [ float(x) for x in vertices.mean(axis=0) ],
+                    "axes":     [ [ float(v) for v in eigenvectors[:, i] ] for i in range(3) ],
+                    "variance": [ float(x) for x in eigenvalues ],
                 }
 
             return await self._run_in_executor(_analyze_principal_axes)
@@ -637,10 +638,10 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                     "has_alpha":     has_alpha,
                     "color_count":   int(len(colors)),
                     "channel_count": channel_count,
-                    "mean_rgb":      [float(x) for x in rgb.mean(axis=0)],
-                    "std_rgb":       [float(x) for x in rgb.std(axis=0)],
-                    "min_rgb":       [float(x) for x in rgb.min(axis=0)],
-                    "max_rgb":       [float(x) for x in rgb.max(axis=0)],
+                    "mean_rgb":      [ float(x) for x in rgb.mean(axis=0) ],
+                    "std_rgb":       [ float(x) for x in rgb.std(axis=0) ],
+                    "min_rgb":       [ float(x) for x in rgb.min(axis=0) ],
+                    "max_rgb":       [ float(x) for x in rgb.max(axis=0) ],
                     "mean_alpha":    float(colors[:, 3].astype(float).mean()) if has_alpha else None,
                 }
 

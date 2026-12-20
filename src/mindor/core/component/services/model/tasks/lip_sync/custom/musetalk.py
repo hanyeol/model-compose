@@ -2,7 +2,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
-from pathlib import Path
 from mindor.dsl.schema.component import ModelComponentConfig, MuseTalkPreset
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, MuseTalkLipSyncModelActionConfig, MuseTalkParsingMode
@@ -18,7 +17,8 @@ from mindor.core.utils.ffmpeg.executable import resolve_ffmpeg_executable
 from ......action.media import MediaInputPathResolver
 from ....base import ComponentActionContext, ModelTaskDriver
 from ..common import LipSyncTaskAction
-import os, sys, tempfile, subprocess
+from pathlib import Path
+import os, tempfile, subprocess
 
 if TYPE_CHECKING:
     import torch

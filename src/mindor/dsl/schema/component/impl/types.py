@@ -74,6 +74,7 @@ class ComponentType(str, Enum):
     MODEL_3D_LOADER                   = "model-3d-loader"
     MODEL_3D_CONVERTER                = "model-3d-converter"
     MODEL_3D_RENDERER                 = "model-3d-renderer"
+    MODEL_3D_ANALYZER                 = "model-3d-analyzer"
     CAMERA_POSE_ESTIMATOR             = "camera-pose-estimator"
     KEY_VALUE_STORE                   = "key-value-store"
     GRAPH_STORE                       = "graph-store"

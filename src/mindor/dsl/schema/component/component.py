@@ -77,6 +77,7 @@ ComponentConfig = Annotated[
         Model3DLoaderComponentConfig,
         Model3DConverterComponentConfig,
         Model3DRendererComponentConfig,
+        Model3DAnalyzerComponentConfig,
         CameraPoseEstimatorComponentConfig,
         KeyValueStoreComponentConfig,
         GraphStoreComponentConfig,

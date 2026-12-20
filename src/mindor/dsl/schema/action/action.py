@@ -62,6 +62,7 @@ ActionConfig = Union[
     Model3DLoaderActionConfig,
     Model3DConverterActionConfig,
     Model3DRendererActionConfig,
+    Model3DAnalyzerActionConfig,
     CameraPoseEstimatorActionConfig,
     KeyValueStoreActionConfig,
     GraphStoreActionConfig,

@@ -70,6 +70,7 @@ from .music_score_renderer import *
 from .model_3d_loader import *
 from .model_3d_converter import *
 from .model_3d_renderer import *
+from .model_3d_analyzer import *
 from .camera_pose_estimator import *
 from .key_value_store import *
 from .graph_store import *

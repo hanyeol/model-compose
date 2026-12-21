@@ -1,6 +1,5 @@
-from typing import Optional, List, Tuple, Union
+from typing import Dict, Optional, List, Tuple, Union
 from abc import ABC
-from .package.installer import install_package, parse_requirement, is_requirement_satisfied
 
 class RequirementManager(ABC):
     """Base for anything that declares PEP 508-style package requirements and
@@ -37,13 +36,24 @@ class RequirementManager(ABC):
         return None
 
     async def _install_packages(self, packages: List[Union[str, Tuple[str, List[str]]]]) -> None:
+        from .package.installer import install_packages, parse_requirement, is_requirement_satisfied
+
+        # Group unsatisfied specs by repository so each group is handed to
+        # pip/uv as one invocation — the resolver then sees every requested
+        # spec at once and can pick a mutually compatible version set, instead
+        # of upgrading one package in isolation and silently breaking another
+        # that's already installed (hanyeol/model-compose#177).
+        package_specs: Dict[Optional[str], List[str]] = {}
+
         for package in packages:
             package_spec, canonical_names = package if isinstance(package, tuple) else (package, None)
             package_spec, repository = (package_spec.split("@") + [ None ])[:2]
             requirement = parse_requirement(package_spec)
 
-            if not requirement or not is_requirement_satisfied(requirement, repository, canonical_names):
-                await self._install_package(package_spec, repository)
+            if requirement and is_requirement_satisfied(requirement, repository, canonical_names):
+                continue
 
-    async def _install_package(self, package_spec: str, repository: Optional[str]) -> None:
-        await install_package(package_spec, repository)
+            package_specs.setdefault(repository, []).append(package_spec)
+
+        for repository, package_specs_ in package_specs.items():
+            await install_packages(package_specs_, repository)

@@ -7,8 +7,9 @@ from importlib.metadata import version, metadata, PackageNotFoundError
 from mindor.core.utils.github import download_github_tarball
 from mindor.core.utils.locks import AsyncFileLock
 from mindor.core.utils.shell import run_command
-import mindor
+from mindor.core.logger import logging
 import asyncio, importlib, re, shutil, subprocess, sys, tempfile
+import mindor
 
 # The directory that hosts the running `mindor` package — site-packages root
 # under a normal install, or `src/` under an editable install. Custom services
@@ -17,25 +18,36 @@ import asyncio, importlib, re, shutil, subprocess, sys, tempfile
 # so the new package becomes importable without touching `sys.path`.
 _MINDOR_INSTALL_ROOT: Path = Path(mindor.__file__).resolve().parent.parent
 
-async def install_package(
-    package_spec: str,
+async def install_packages(
+    package_specs: List[str],
     repository: Optional[str] = None,
     pip_options: Optional[List[str]] = None,
 ) -> None:
-    """Install `package_spec` into the running interpreter via uv or pip.
+    """Install `package_specs` into the running interpreter via uv or pip.
 
-    `package_spec` follows pip syntax — a versioned requirement
+    All specs go into a single pip/uv command so the resolver sees every
+    constraint at once. Installing one spec at a time lets the resolver
+    ignore co-installed-but-unrelated packages — e.g. `pip install --upgrade
+    huggingface_hub` on an env with `diffusers==0.41` silently upgrades
+    `huggingface_hub` to 2.x even though diffusers pins it `<2.0`
+    (hanyeol/model-compose#177). Grouping specs under one invocation lets
+    the resolver pick a mutually compatible version set, or fail loudly.
+
+    Each entry in `package_specs` follows pip syntax — a versioned requirement
     (`"torch>=2.0.0"`), a direct URL (`"git+https://github.com/..."`), a local
     path, or any other spec pip accepts.
 
     `repository` names where to fetch from, when the caller wants to override
     the default PyPI resolution. Three shapes are recognized:
 
-    - `"git+<url>"` — install the git URL directly; ``package_spec`` is ignored.
+    - `"git+<url>"` — install the git URL directly; ``package_specs`` is
+      ignored and ``repository`` becomes the sole install target. Callers
+      should only pair this form with a single-item ``package_specs``.
     - A direct archive URL (ends with ``.whl`` / ``.tar.gz`` / ``.zip``) —
-      install the archive directly; ``package_spec`` is ignored.
+      install the archive directly; same single-target rule as above.
     - Any other value — treated as a wheel index URL, passed through as
-      ``--index-url <repository>`` while ``package_spec`` resolves normally.
+      ``--index-url <repository>`` while every entry in ``package_specs``
+      resolves against it.
 
     `pip_options` appends extra flags not covered by `repository`
     (e.g. ``["--no-deps"]``, ``["--no-build-isolation"]``). Combines with
@@ -65,7 +77,7 @@ async def install_package(
     would reject it as an unknown option (hanyeol/model-compose#178) —
     skip it there. uv has always supported the flag.
     """
-    install_spec, extra_options = _resolve_install_spec(package_spec, repository)
+    install_specs, extra_options = _resolve_install_specs(package_specs, repository)
     pip_options = extra_options + (pip_options or [])
 
     uv_path = shutil.which("uv")
@@ -75,7 +87,7 @@ async def install_package(
             uv_path, "pip", "install",
             "--python", sys.executable,
             "--break-system-packages",
-            install_spec,
+            *install_specs,
         ] + pip_options
     else:
         supports_break_system_packages = Version(version("pip")) >= Version("23.0.1")
@@ -83,13 +95,13 @@ async def install_package(
             sys.executable, "-m", "pip", "install",
             "--upgrade",
             *([ "--break-system-packages" ] if supports_break_system_packages else []),
-            install_spec,
+            *install_specs,
         ] + pip_options
 
-    # Inherit stdout/stderr so long-running builds (CUDA extension compiles,
-    # torch wheel downloads) stream to the user's terminal in real time
-    # instead of looking hung, and so pip's own failure output stays visible
-    # when the install exits non-zero (hanyeol/model-compose#50).
+    logging.info(f"Installing packages: {' '.join(package_specs)}")
+
+    # Inherit stdout/stderr so long builds show live progress and pip's
+    # error output stays visible on failure.
     process = await asyncio.create_subprocess_exec(
         *command,
         stdin=asyncio.subprocess.DEVNULL,
@@ -241,7 +253,7 @@ async def install_package_from_github(
         # the matching `is_package_installed(module_name, revision=...)` guard
         # in the caller short-circuit on subsequent runs when the pin is
         # unchanged.
-        await install_package(str(package_dir), pip_options=pip_options)
+        await install_packages([ str(package_dir) ], pip_options=pip_options)
 
         if revision is not None:
             _save_installed_revision_for_module(module_name, revision)
@@ -260,7 +272,7 @@ async def install_package_from_github(
                 raise FileNotFoundError(f"Package source '{package_source_path}' not found in downloaded repo at {clone_dir}")
 
             # Serialize writers under the host's _MINDOR_INSTALL_ROOT. Unlike
-            # `install_package`, which delegates to pip/uv (their own locking
+            # `install_packages`, which delegates to pip/uv (their own locking
             # and atomic rename-into-place make an outer lock redundant), the
             # subdirs/bundle paths do raw shutil copies with no upstream guarantee,
             # so without this lock two concurrent writers could race a half-
@@ -567,22 +579,25 @@ def _save_installed_revision_for_module(module_name: str, revision: str) -> None
 
     _save_installed_revision(package_dir, revision)
 
-def _resolve_install_spec(package_spec: str, repository: Optional[str]) -> Tuple[str, List[str]]:
-    """Translate (spec, repository) into (final_spec, extra_pip_options).
+def _resolve_install_specs(package_specs: List[str], repository: Optional[str]) -> Tuple[List[str], List[str]]:
+    """Translate (specs, repository) into (final_specs, extra_pip_options).
 
-    Direct-URL repositories (git / archive) replace the spec entirely; index
-    URLs leave the spec intact and surface as a ``--index-url`` option.
+    Direct-URL repositories (git / archive) replace the specs entirely with
+    the URL — callers that pair a direct-URL repository with a multi-item
+    spec list will see the extra entries dropped. Index URLs leave the specs
+    intact and surface as a ``--index-url`` option that applies to all of
+    them.
     """
     if repository is None:
-        return package_spec, []
+        return package_specs, []
 
     if repository.startswith("git+"):
-        return repository, []
+        return [ repository ], []
 
     if repository.endswith((".whl", ".tar.gz", ".zip")):
-        return repository, []
+        return [ repository ], []
 
-    return package_spec, [ "--index-url", repository ]
+    return package_specs, [ "--index-url", repository ]
 
 def _resolve_package_dir(spec: "importlib.machinery.ModuleSpec") -> Optional[Path]:
     """Return the on-disk directory that holds the installed package.

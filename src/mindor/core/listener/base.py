@@ -2,7 +2,6 @@ from typing import Type, Optional, Dict
 from mindor.dsl.schema.listener import ListenerConfig, ListenerType
 from mindor.core.foundation.async_service import AsyncService
 from mindor.core.utils.work_queue import WorkQueue
-from mindor.core.logger import logging
 
 class ListenerService(AsyncService):
     def __init__(self, id: str, config: ListenerConfig, daemon: bool):
@@ -26,11 +25,6 @@ class ListenerService(AsyncService):
             await self.work_queue.stop()
 
         await super()._stop()
-
-    async def _install_package(self, package_spec: str, repository: Optional[str]) -> None:
-        logging.info(f"Installing required module: {package_spec}")
-
-        await super()._install_package(package_spec, repository)
 
 def register_listener(type: ListenerType):
     def decorator(cls: Type[ListenerService]) -> Type[ListenerService]:

@@ -6,7 +6,7 @@ from mindor.dsl.schema.component import ModelComponentConfig, BasicPitchMusicTra
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, BasicPitchMusicTranscriptionModelActionConfig
 from mindor.core.foundation.package.onnxruntime import get_onnxruntime_distributions
-from mindor.core.foundation.package.installer import install_package, is_package_installed
+from mindor.core.foundation.package.installer import install_packages, is_package_installed
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.audio import AudioBufferStreamer
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
@@ -224,7 +224,7 @@ class BasicPitchMusicTranscriptionTaskDriver(ModelTaskDriver):
         # The driver only loads the ONNX checkpoint via onnxruntime, so install
         # with `--no-deps` and declare the actual runtime deps above.
         if not is_package_installed("basic_pitch"):
-            await install_package("basic-pitch==0.4.0", pip_options=[ "--no-deps" ])
+            await install_packages([ "basic-pitch==0.4.0" ], pip_options=[ "--no-deps" ])
 
     async def _load_model(self) -> None:
         from basic_pitch import build_icassp_2022_model_path, FilenameSuffix

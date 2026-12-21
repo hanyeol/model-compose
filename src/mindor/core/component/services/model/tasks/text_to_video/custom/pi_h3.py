@@ -10,7 +10,7 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, PiH3TextToVideoModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.package.installer import (
-    install_package,
+    install_packages,
     install_package_from_github,
     is_package_installed,
 )
@@ -363,7 +363,7 @@ class PiH3TextToVideoTaskDriver(ModelTaskDriver):
         # mmcv 1.x's setup.py imports torch at build time, which PEP 517's
         # isolated env hides. `--no-build-isolation` reuses the venv's torch.
         if not is_package_installed("mmcv"):
-            await install_package("mmcv==1.6.1", pip_options=[ "--no-build-isolation" ])
+            await install_packages([ "mmcv==1.6.1" ], pip_options=[ "--no-build-isolation" ])
 
         # LakonLab has no PyPI release and its requirements.txt pins the whole
         # training stack; `--no-deps` keeps those pins from stomping ours.

@@ -234,7 +234,7 @@ def _install_mindor(venv_path: Path, mindor_src_dir: Path) -> None:
 def _install_bootstrap_requirements(venv_path: Path, mindor_src_dir: Path) -> None:
     """Install mindor's own runtime requirements (pydantic, aiohttp, ulid,
     etc.) into the venv. Component-specific requirements install lazily
-    once the worker runs under this venv — ``install_package`` there
+    once the worker runs under this venv — ``install_packages`` there
     targets ``sys.executable`` which is now the venv's python."""
     requirements_path = mindor_src_dir / "mindor" / "core" / "runtime" / "bootstrap" / "requirements.txt"
 

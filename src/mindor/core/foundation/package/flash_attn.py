@@ -259,6 +259,7 @@ def flash_attn_torch_spec(torch_spec: str, *specs: str) -> str:
                 continue
 
             logging.info(f"Pinning '{torch_spec}' to torch {minor} so flash-attn can use an upstream pre-built wheel.")
+
             return pinned_spec
 
     if wheel_sources:

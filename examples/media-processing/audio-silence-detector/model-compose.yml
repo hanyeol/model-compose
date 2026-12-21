@@ -33,7 +33,7 @@ components:
     actions:
       - id: default
         audio: ${input.audio as file}
-        silence_threshold: ${input.silence_threshold as float | -30.0}
+        silence_threshold: ${input.silence_threshold as number | -30.0}
         min_silence_duration: ${input.min_silence_duration as string | 500ms}
         output: ${result as json}
 

@@ -28,7 +28,7 @@ workflow:
         source: ${input.video as video}
 
     - id: transcribe
-      component: stt
+      component: transcribe
       input:
         audio: ${jobs.extract-audio.output}
         language: ${input.source_language as select/en,ko,ja,zh | en}
@@ -42,7 +42,7 @@ workflow:
       depends_on: [ transcribe ]
 
     - id: synthesize
-      component: tts
+      component: synthesize
       input:
         text: ${jobs.translate.output}
       depends_on: [ translate ]

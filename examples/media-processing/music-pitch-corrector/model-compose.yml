@@ -153,12 +153,15 @@ components:
     family: pesto
     # Default checkpoint; uncomment to pick another bundled PESTO weight.
     # model: mir-1k_g7
+    action:
+      audio: ${input.audio}
+      pitch_unit: ${input.pitch_unit | hz}
 
   - id: analyzer
     type: music-analyzer
     driver: native
     actions:
-      - id: detect-key
+      - id: key
         metric: key
         audio: ${input.audio as file}
 

@@ -185,12 +185,12 @@ class TextParserAction(ComponentAction):
     def _try_parse_json(self, text: str, candidates: List[Any]) -> None:
         for source in (text, self._clean_json(text)):
             try:
-                parsed = json.loads(source)
+                candidate = json.loads(source)
             except (json.JSONDecodeError, TypeError):
                 continue
 
-            if isinstance(parsed, (dict, list)):
-                candidates.append(parsed)
+            if isinstance(candidate, (dict, list)):
+                candidates.append(candidate)
                 return
 
     def _clean_json(self, text: str) -> str:
@@ -263,16 +263,16 @@ class TextParserAction(ComponentAction):
     def _extract_yaml(self, text: str) -> List[Any]:
         import yaml
 
-        candidates: List[Any] = []
+        documents: List[Any] = []
 
         for block in self._extract_code_blocks(text, include_language=False):
             try:
-                parsed = yaml.safe_load(block)
+                document = yaml.safe_load(block)
             except yaml.YAMLError:
                 continue
 
-            if isinstance(parsed, (dict, list)):
-                candidates.append(parsed)
+            if isinstance(document, (dict, list)):
+                documents.append(document)
 
         for part in re.split(r"^---\s*$", text, flags=re.MULTILINE):
             part = part.strip()
@@ -281,31 +281,31 @@ class TextParserAction(ComponentAction):
                 continue
 
             try:
-                parsed = yaml.safe_load(part)
+                document = yaml.safe_load(part)
             except yaml.YAMLError:
                 continue
 
-            if isinstance(parsed, (dict, list)):
-                candidates.append(parsed)
+            if isinstance(document, (dict, list)):
+                documents.append(document)
 
-        return candidates
+        return documents
 
     def _extract_xml(self, text: str, params: Dict[str, Any]) -> List[Any]:
-        candidates: List[str] = []
+        fragments: List[str] = []
         root_tag = params["xml_root"]
 
         for block in self._extract_code_blocks(text, include_language=False):
-            self._collect_xml_block(block, root_tag, candidates)
+            self._collect_xml_fragment(block, root_tag, fragments)
 
         for match in re.finditer(r"<([a-zA-Z][a-zA-Z0-9_:-]*)(?:\s[^>]*)?>[\s\S]*?</\1>", text):
-            self._collect_xml_block(match.group(0), root_tag, candidates)
+            self._collect_xml_fragment(match.group(0), root_tag, fragments)
 
         if params["xml_as_object"]:
-            return [ self._xml_to_dict(ET.fromstring(block)) for block in candidates ]
+            return [ self._xml_to_dict(ET.fromstring(fragment)) for fragment in fragments ]
 
-        return candidates
+        return fragments
 
-    def _collect_xml_block(self, fragment: str, root_tag: Optional[str], candidates: List[str]) -> None:
+    def _collect_xml_fragment(self, fragment: str, root_tag: Optional[str], fragments: List[str]) -> None:
         try:
             element = ET.fromstring(fragment)
         except ET.ParseError:
@@ -314,8 +314,8 @@ class TextParserAction(ComponentAction):
         if root_tag is not None and element.tag != root_tag:
             return
 
-        if fragment not in candidates:
-            candidates.append(fragment)
+        if fragment not in fragments:
+            fragments.append(fragment)
 
     def _xml_to_dict(self, element: ET.Element) -> Any:
         node: Dict[str, Any] = {}

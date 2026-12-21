@@ -1,0 +1,33 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: UniRig Auto-Rigging
+  description: Produce a fully rigged GLB (skeleton + skin weights) from an existing 3D mesh using UniRig.
+  job:
+    input: ${input}
+    output:
+      mesh: ${output.mesh as model-3d/glb}
+
+component:
+  type: model
+  task: model-3d-rigging
+  driver: custom
+  family: unirig
+  device: cuda
+  # `model` defaults to `VAST-AI/UniRig`. Override only if mirroring the weights elsewhere.
+  max_concurrent_count: 1
+  # UniRig pins numpy==1.26.4 and installs flash-attn / spconv against its own torch; isolate the worker so those pins don't collide with the controller's stack.
+  runtime: virtualenv
+  action:
+    model_3d: ${input.model_3d as model-3d}
+    seed: ${input.seed as integer | 12345}
+    return_mesh: ${input.return_mesh as boolean | true}
+    return_skeleton: ${input.return_skeleton as boolean | false}
+    return_skin: ${input.return_skin as boolean | false}

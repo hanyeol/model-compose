@@ -279,6 +279,7 @@ model-compose는 다음 태스크 타입을 지원합니다:
 | `image-to-video` | 이미지→비디오 생성 | 정지 이미지를 애니메이션화, 선택적으로 프롬프트로 유도 |
 | `video-to-video` | 소스 클립→비디오 변환 | 프롬프트로 클립 리스타일(AnimateDiff), 또는 입력의 포즈/표정으로 참조 캐릭터 구동(Wan-Animate) |
 | `image-to-3d` | 단일 이미지 3D 메시 생성 | 참조 이미지에서 텍스처가 입혀진 GLB 자산 생성 |
+| `model-3d-rigging` | 기존 3D 메시 자동 리깅 | 정적 OBJ/FBX/GLB에 스켈레톤과 스킨 가중치를 생성해 리깅된 GLB로 반환 |
 | `face-embedding` | 얼굴 임베딩 | 얼굴 인식, 비교 |
 | `face-tracking` | 얼굴 추적 | 비디오 프레임 전반에서 아이덴티티를 추적하고 타임코드 세그먼트로 정리 |
 | `face-emotion-classification` | 얼굴 표정 분류 | 얼굴 crop에 감정 라벨(분노, 행복, 놀람 등)과 클래스별 확률 분포 부여 |
@@ -1743,7 +1744,34 @@ component:
 
 Pixal3D의 경우 `low_vram: true`는 스테이지 모델을 CPU에 두고 필요할 때만 GPU로 옮겨 최대 VRAM을 지연 시간과 맞바꾸고, `manual_fov`(라디안)는 MoGe 기반 자동 FOV 추정을 대체합니다. AniGen의 경우 `slat_variant: control`은 `params.joints_density`(0-4)를 따르며, 기본 `auto`는 관절 수를 스스로 결정합니다. 출력 형태는 패밀리마다 다릅니다 — `pixal3d`는 입력당 하나의 `.glb` 스트림(`model/gltf-binary`)을 반환하고, `anigen`은 `mesh`와 `skeleton` GLB 스트림을 담은 dict를 입력당 하나씩 반환합니다(`return_image: true`이면 `image`도 포함). 전체 옵션은 [Model Component 레퍼런스](../reference/compose/components/model.md#image-to-3d)를 참고하세요.
 
-### 10.3.30 shot-boundary-detection
+### 10.3.30 model-3d-rigging
+
+기존 3D 메시(OBJ, FBX, GLB, VRM)를 받아서 스켈레톤과 vertex별 스킨 가중치를 자동으로 생성하고, 이를 소스 메시에 머지해 완전히 리깅된 GLB를 돌려줍니다. 이미지에서 시작하는 `image-to-3d`와 달리 이 task는 이미 존재하는 메시를 입력으로 받습니다. `driver: custom`과 `family` 필드를 사용합니다.
+
+```yaml
+component:
+  type: model
+  task: model-3d-rigging
+  driver: custom
+  family: unirig
+  device: cuda
+  # `model`은 기본값이 `VAST-AI/UniRig`; 로컬 미러를 쓸 때만 재정의하세요.
+  runtime: virtualenv
+  max_concurrent_count: 1
+  action:
+    model_3d: ${input.model_3d as model-3d}
+    seed: ${input.seed as integer | 12345}
+    return_mesh: ${input.return_mesh as boolean | true}
+    return_skeleton: ${input.return_skeleton as boolean | false}
+    return_skin: ${input.return_skin as boolean | false}
+```
+
+**지원 패밀리 및 프리셋:**
+- `unirig` — VAST-AI의 통합 오토리깅 모델(사람, 동물, 일반 관절 객체 모두 지원). CUDA GPU 최소 8 GB VRAM 필요. Linux 전용이며, 드라이버가 첫 실행 시 `bpy`(PyPI의 헤드리스 Blender), `open3d`, `python-box`, `fast-simplification`를 자동 설치하므로 콜드 스타트에 15-20분 정도 소요됩니다.
+
+UniRig은 3단계 파이프라인(스켈레톤 예측 → 스킨 가중치 예측 → 머지)을 상위 `run.py`를 Python 레벨로 포팅해 in-process로 실행합니다 — 셸 오케스트레이션 없음. `return_mesh: true`(기본)는 머지된 리깅 GLB를 반환하고, `return_skeleton` / `return_skin`은 디버깅용 1/2단계 FBX를 추가로 노출합니다. VRM 입력은 VRM Blender 애드온(번들되지 않음)이 필요하므로 기본 지원은 OBJ / FBX / GLB에 한합니다. `max_concurrent_count: 1`로 직렬화하세요: 매 요청마다 번들된 UniRig 설치 루트로 `os.chdir`을 잠시 고정해야 task YAML의 상대 `configs/*.yaml` 참조가 해결되므로, 동시 요청은 프로세스 전역 cwd를 경쟁합니다. 전체 옵션은 [Model Component 레퍼런스](../reference/compose/components/model.md#model-3d-rigging)를 참고하세요.
+
+### 10.3.31 shot-boundary-detection
 
 비디오에서 샷 경계(하드 컷과 트랜지션)를 검출하고, 샷별 시작/종료 타임코드와 프레임 인덱스를 반환합니다. 딥러닝 모델을 사용하여 프레임 단위로 정확한 컷 지점을 식별합니다. `driver: custom`을 사용하며 `family` 필드로 모델 패밀리를 선택합니다.
 
@@ -1809,7 +1837,7 @@ component:
 
 `video-scene-detector` 컴포넌트(PySceneDetect/FFmpeg의 고전적 CV 휴리스틱을 사용해 시맨틱적으로 유사한 프레임을 그룹핑)와 비교하면, `shot-boundary-detection`은 컷 지점 로컬라이제이션에 특화된 학습을 거친 신경망을 실행하므로 현대 편집 컨텐츠에서 일반적으로 더 정확합니다.
 
-### 10.3.31 music-generation
+### 10.3.32 music-generation
 
 음악 오디오를 생성하거나 편집합니다. 액션의 `method` 필드로 동작을 선택합니다 — 프롬프트로부터 새로 생성(MIDI 합성도 이 메서드를 사용), 기존 트랙을 새로운 스타일로 커버, 특정 구간 재생성, 뒤에 이어붙이기, 새 악기 레이어 추가, 보컬 전용 소스에 반주 만들기, 편집 가능한 ABC 스코어 계획. `driver: custom`을 사용하며 `family` 필드로 모델 계열을 선택합니다. ACE-Step은 `preset` 필드로 체크포인트 변형을 지정하고, YuE2는 `vae`, `ar_adapter`, `nar_adapter`, `backend`, `quantization`, `memory_budget`, `cpu_offload`를 사용합니다. MiniMax-Music3는 백엔드 특화 파라미터 없이 구조화된 캡션과 섹션 태그 가사만으로 생성합니다.
 
@@ -1916,7 +1944,7 @@ component:
 
 오디오를 생성하는 메서드는 입력당 PCM 오디오 스트림(배치 입력에는 스트림 리스트)을 반환합니다. YuE2의 `score`는 대신 `{ abc, truncated }`를 반환합니다. 메서드별 전체 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#music-generation)를 참고하세요.
 
-### 10.3.32 music-source-separation
+### 10.3.33 music-source-separation
 
 믹스된 녹음을 개별 악기 스템(보컬, 드럼, 베이스, 기타)으로 분리합니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 
@@ -1949,7 +1977,7 @@ component:
 
 `music-transcription`과 연결하면 각 스템을 개별 MIDI로 전사할 수 있고, 보컬 스템에 `speech-to-text`를 연결하면 더 깨끗한 가사 전사가 가능합니다. 전체 family별 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#music-source-separation)를 참고하세요.
 
-### 10.3.33 music-transcription
+### 10.3.34 music-transcription
 
 녹음된 오디오를 MIDI 파일과 노트 이벤트(시작 시간, 종료 시간, 음높이, 벨로시티) JSON 리스트로 전사합니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 
@@ -1980,7 +2008,7 @@ component:
 
 `music-source-separation`과 연결하면 믹스의 각 스템을 독립적으로 전사할 수 있습니다(예: 보컬 라인과 반주를 별도 파트로 전사). 전체 family별 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#music-transcription)를 참고하세요.
 
-### 10.3.34 music-beat-tracking
+### 10.3.35 music-beat-tracking
 
 음악 녹음에서 비트와 다운비트 위치를 검출합니다. 각 비트는 마디 내에서의 위치를 함께 기록하므로 비트 동기화 편집, 템포/박자 분석, DJ 스타일 워핑, 구조 세그멘테이션 등에 활용할 수 있습니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 
@@ -2008,7 +2036,7 @@ component:
 
 전체 family별 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#music-beat-tracking)를 참고하세요.
 
-### 10.3.35 music-pitch-estimation
+### 10.3.36 music-pitch-estimation
 
 단성(monophonic) 녹음의 프레임별 기본 주파수(f0)를 추정하여 조밀한 피치 컨투어를 반환합니다. 멜로디 추출, 보컬 음정 분석, 악보 정렬, 프레임 단위 pitch-shift / autotune / vocoder 구동 등에 유용합니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 
@@ -2057,7 +2085,7 @@ PESTO는 단성 추정기입니다 — 코드와 밀집 믹스에서 신뢰도�
 
 전체 family별 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#music-pitch-estimation)를 참고하세요.
 
-### 10.3.36 talking-head
+### 10.3.37 talking-head
 
 정지 초상화 이미지를 구동 오디오 클립에 맞춰 립싱크(그리고 머리 움직임)를 시킵니다. 기존 비디오의 입을 편집하는 `lip-sync`와 달리, `talking-head`는 단일 이미지로부터 머리 움직임과 표정을 합성합니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 
@@ -2103,7 +2131,7 @@ component:
 
 결과는 mp4 스트림(배치 입력에는 스트림 리스트)이며, 각각 `format: "mp4"`와 요청한 프레임률에 맞는 `fps` 속성을 가집니다. 전체 패밀리별 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#talking-head)를 참고하세요.
 
-### 10.3.37 lip-sync
+### 10.3.38 lip-sync
 
 얼굴 비디오의 입 움직임을 구동 오디오 클립에 맞춰 재싱크합니다. 입 영역만 재생성되고 아이덴티티, 표정, 머리 자세, 배경은 원본 비디오에서 그대로 가져옵니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 
@@ -2147,7 +2175,7 @@ component:
 
 결과는 mp4 스트림(배치 입력에는 스트림 리스트)이며, 각각 `format: "mp4"`와 출력 프레임률에 맞는 `fps` 속성을 가집니다. 전체 패밀리별 필드 목록은 [Model Component 레퍼런스](../reference/compose/components/model.md#lip-sync)를 참고하세요.
 
-### 10.3.38 motion-generation
+### 10.3.39 motion-generation
 
 텍스트 프롬프트로부터 3D 휴먼 또는 휴머노이드 모션 시퀀스를 생성합니다. 출력은 모델의 네이티브 프레임레이트로 디퓨전 샘플링된 관절 위치, 회전 행렬, 발 접촉 레이블의 시퀀스이며 NPZ 파일로 패키징됩니다. `driver: custom`을 사용하며 `family` 필드로 모델 백엔드를 선택합니다.
 

@@ -279,6 +279,7 @@ model-compose supports the following task types:
 | `image-to-video` | Video generation from an image | Animate a still image, optionally guided by a prompt |
 | `video-to-video` | Video transformation from a source clip | Restyle a clip with a prompt (AnimateDiff) or drive a reference character with the input's pose/expression (Wan-Animate) |
 | `image-to-3d` | 3D mesh generation from a single image | Turn a reference image into a textured GLB asset |
+| `model-3d-rigging` | Auto-rigging for an existing 3D mesh | Generate skeleton + skin weights for a static OBJ/FBX/GLB and emit a rigged GLB |
 | `face-embedding` | Face embedding | Face recognition, comparison |
 | `face-tracking` | Face tracking | Track identities across video frames with timecoded segments |
 | `active-speaker-detection` | Active speaker detection | Decide which on-screen face is speaking at each moment, given frames, audio, and face-tracking detections |
@@ -1855,7 +1856,34 @@ component:
 
 For Pixal3D, `low_vram: true` swaps peak VRAM for latency by keeping stage models on CPU and paging each to GPU on demand; `manual_fov` (in radians) overrides the MoGe-based camera FOV auto-estimation. For AniGen, `slat_variant: control` respects `params.joints_density` (0-4); the default `auto` picks joint count on its own. The output shape depends on the family: `pixal3d` returns a single `.glb` stream per input (`model/gltf-binary`); `anigen` returns a dict per input with `mesh` and `skeleton` GLB streams (and optionally `image` when `return_image: true`). See the [Model Component reference](../reference/compose/components/model.md#image-to-3d) for the full option list.
 
-### 10.3.31 shot-boundary-detection
+### 10.3.31 model-3d-rigging
+
+Takes an existing 3D mesh (OBJ, FBX, GLB, VRM) and auto-generates a skeleton plus per-vertex skin weights, then merges them back onto the source mesh for a fully rigged GLB. Unlike `image-to-3d` which starts from an image, this task consumes a mesh that already exists. Uses `driver: custom` with a `family` field.
+
+```yaml
+component:
+  type: model
+  task: model-3d-rigging
+  driver: custom
+  family: unirig
+  device: cuda
+  # `model` defaults to `VAST-AI/UniRig`; override only for a local mirror.
+  runtime: virtualenv
+  max_concurrent_count: 1
+  action:
+    model_3d: ${input.model_3d as model-3d}
+    seed: ${input.seed as integer | 12345}
+    return_mesh: ${input.return_mesh as boolean | true}
+    return_skeleton: ${input.return_skeleton as boolean | false}
+    return_skin: ${input.return_skin as boolean | false}
+```
+
+**Supported families and presets:**
+- `unirig` — VAST-AI's unified auto-rigging (humans, animals, general articulated objects). Requires a CUDA GPU with at least 8 GB VRAM. Linux only; the driver installs `bpy` (headless Blender via PyPI), `open3d`, `python-box`, and `fast-simplification` on first run, so expect a 15-20 minute cold start.
+
+UniRig runs its three-stage pipeline (skeleton prediction → skin-weight prediction → merge) in-process via a Python-level port of the upstream `run.py`; no shell orchestration. `return_mesh: true` (default) returns the merged rigged GLB; `return_skeleton` / `return_skin` additionally surface the stage 1/2 FBXes for debugging. VRM input needs the VRM Blender add-on (not bundled), so stick to OBJ / FBX / GLB for out-of-the-box support. Serialize with `max_concurrent_count: 1`: every request briefly pins `os.chdir` to the bundled UniRig install root so the task YAMLs' relative `configs/*.yaml` references resolve. See the [Model Component reference](../reference/compose/components/model.md#model-3d-rigging) for the full option list.
+
+### 10.3.32 shot-boundary-detection
 
 Detects shot boundaries (hard cuts and transitions) in a video and returns per-shot start/end timecodes and frame indices. Uses a deep learning model to identify precise cut points frame-by-frame. Uses `driver: custom` with a `family` field to select the model family.
 
@@ -1921,7 +1949,7 @@ With `streaming: true`, per-input results are async iterators that yield one sho
 
 Compared with the `video-scene-detector` component (which uses classical CV heuristics via PySceneDetect/FFmpeg to group semantically similar frames), `shot-boundary-detection` runs a neural network trained specifically to localize cut points and is generally more accurate on modern edited content.
 
-### 10.3.32 music-generation
+### 10.3.33 music-generation
 
 Generates or edits music audio. The action's `method` field selects the operation — generate from scratch (also used for MIDI synthesis), cover an existing track in a new style, rewrite a specific region, extend past the end, add an instrument layer, generate accompaniment for a vocal-only stem, or plan an editable ABC score. Uses `driver: custom` with a `family` field to select the model family; ACE-Step also takes a `preset` field for the checkpoint variant, and YuE2 takes `vae`, `ar_adapter`, `nar_adapter`, `backend`, `quantization`, `memory_budget`, and `cpu_offload`. MiniMax-Music3 generates from a structured caption plus section-tagged lyrics with no backend-specific knobs.
 
@@ -2030,7 +2058,7 @@ component:
 
 Audio-producing methods return a PCM audio stream per input (or a list for batched inputs). YuE2's `score` returns `{ abc, truncated }` instead. See the [Model Component reference](../reference/compose/components/model.md#music-generation) for the full per-method field list.
 
-### 10.3.33 music-source-separation
+### 10.3.34 music-source-separation
 
 Splits a mixed recording into individual instrument stems (vocals, drums, bass, other). Uses `driver: custom` with a `family` field to select the model backend.
 
@@ -2063,7 +2091,7 @@ When one stem is requested, the action returns a single audio stream. When multi
 
 Chain with `music-transcription` to transcribe each stem into its own MIDI, or with `speech-to-text` on the vocal stem for cleaner lyric transcription. See the [Model Component reference](../reference/compose/components/model.md#music-source-separation) for the full per-family field list.
 
-### 10.3.34 music-transcription
+### 10.3.35 music-transcription
 
 Transcribes recorded audio into a MIDI file and a JSON list of note events (start time, end time, pitch, velocity). Uses `driver: custom` with a `family` field to select the model backend.
 
@@ -2094,7 +2122,7 @@ The action returns a dict with two fields per input: `midi` (a MIDI file) and `n
 
 Chain with `music-source-separation` to transcribe each stem of a mix independently (e.g. transcribe the vocal line and the accompaniment as separate parts). See the [Model Component reference](../reference/compose/components/model.md#music-transcription) for the full per-family field list.
 
-### 10.3.35 music-beat-tracking
+### 10.3.36 music-beat-tracking
 
 Detects beat and downbeat positions in a music recording. Each detected beat carries its position within the measure — useful for beat-synchronised editing, tempo/meter analysis, DJ-style warping, and structural segmentation. Uses `driver: custom` with a `family` field to select the model backend.
 
@@ -2122,7 +2150,7 @@ The action returns a dict per input with a `beats` list — each event carries `
 
 See the [Model Component reference](../reference/compose/components/model.md#music-beat-tracking) for the full per-family field list.
 
-### 10.3.36 music-pitch-estimation
+### 10.3.37 music-pitch-estimation
 
 Estimates the per-frame fundamental frequency (f0) of a monophonic recording and returns a dense pitch contour. Useful for melody extraction, vocal intonation analysis, score alignment, and frame-by-frame pitch-shift / autotune / vocoder driving. Uses `driver: custom` with a `family` field to select the model backend.
 
@@ -2171,7 +2199,7 @@ PESTO is a monophonic estimator — confidence collapses on chords and dense mix
 
 See the [Model Component reference](../reference/compose/components/model.md#music-pitch-estimation) for the full per-family field list.
 
-### 10.3.37 talking-head
+### 10.3.38 talking-head
 
 Animates a still portrait so it lip-syncs (and moves the head) to a driving audio clip. In contrast to `lip-sync` — which edits the mouth of an existing video — `talking-head` synthesises head motion and expression from a single image. Uses `driver: custom` with a `family` field to select the model backend.
 
@@ -2217,7 +2245,7 @@ component:
 
 The result is an mp4 stream (or a list of streams for batched inputs), each with `format: "mp4"` and an `fps` attribute matching the requested frame rate. See the [Model Component reference](../reference/compose/components/model.md#talking-head) for the full per-family field list.
 
-### 10.3.38 lip-sync
+### 10.3.39 lip-sync
 
 Re-syncs a face video's mouth movements to a driving audio clip. Only the mouth region is regenerated; identity, expression, head pose, and background come straight from the source video. Uses `driver: custom` with a `family` field to select the model backend.
 
@@ -2261,7 +2289,7 @@ If the audio is longer than the video, Wav2Lip and MuseTalk loop the source fram
 
 The result is an mp4 stream (or a list of streams for batched inputs), each with `format: "mp4"` and an `fps` attribute matching the output frame rate. See the [Model Component reference](../reference/compose/components/model.md#lip-sync) for the full per-family field list.
 
-### 10.3.39 motion-generation
+### 10.3.40 motion-generation
 
 Generates 3D human or humanoid motion sequences from a text prompt. The output is a diffusion-sampled sequence of joint positions, rotation matrices, and foot-contact labels at the model's native frame rate, packaged as an NPZ file. Uses `driver: custom` with a `family` field to select the model backend.
 

@@ -23,7 +23,7 @@ component:
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `type` | string | **required** | Must be `model` |
-| `task` | string | **required** | Model task type: `text-generation`, `chat-completion`, `text-to-text`, `text-embedding`, `text-classification`, `text-reranking`, `image-to-text`, `image-text-to-text`, `image-embedding`, `image-text-scoring`, `video-embedding`, `video-text-scoring`, `text-to-speech`, `speech-to-text`, `speaker-diarization`, `voice-activity-detection`, `active-speaker-detection`, `image-generation`, `image-upscaling`, `text-to-video`, `image-to-video`, `video-to-video`, `image-to-3d`, `talking-head`, `lip-sync`, `face-detection`, `face-tracking`, `face-emotion-classification`, `pose-detection`, `hand-detection`, `face-embedding`, `shot-boundary-detection`, `music-generation`, `music-source-separation`, `music-transcription`, `music-beat-tracking`, `music-pitch-estimation`, `motion-generation` |
+| `task` | string | **required** | Model task type: `text-generation`, `chat-completion`, `text-to-text`, `text-embedding`, `text-classification`, `text-reranking`, `image-to-text`, `image-text-to-text`, `image-embedding`, `image-text-scoring`, `video-embedding`, `video-text-scoring`, `text-to-speech`, `speech-to-text`, `speaker-diarization`, `voice-activity-detection`, `active-speaker-detection`, `image-generation`, `image-upscaling`, `text-to-video`, `image-to-video`, `video-to-video`, `image-to-3d`, `model-3d-rigging`, `talking-head`, `lip-sync`, `face-detection`, `face-tracking`, `face-emotion-classification`, `pose-detection`, `hand-detection`, `face-embedding`, `shot-boundary-detection`, `music-generation`, `music-source-separation`, `music-transcription`, `music-beat-tracking`, `music-pitch-estimation`, `motion-generation` |
 | `driver` | string | `huggingface` | Inference framework: `huggingface`, `unsloth`, `vllm`, `llamacpp`, `custom` (availability depends on task) |
 | `model` | string/object | **required** | Model identifier or configuration object (see below) |
 | `device_mode` | string | `auto` | Device allocation mode: `auto`, `single` |
@@ -2756,6 +2756,66 @@ component:
 
 - `pixal3d` returns a single GLB stream (or a list of streams for batched inputs). Each stream carries `format: "glb"` with content type `model/gltf-binary`, so any glTF-compatible viewer can load it directly.
 - `anigen` returns a dict per input with `mesh`, `skeleton`, and optionally `image` fields, gated by the corresponding `return_*` flags. `mesh` and `skeleton` are GLB streams (`model/gltf-binary`); `image` is a PNG of the background-removed conditioning image.
+
+### Model 3D Rigging
+
+Auto-rig an existing 3D mesh: the driver predicts a skeleton + per-vertex skin weights, then merges them onto the source mesh. Only one family is supported today (`custom` driver with `family: unirig`); the component's input is a 3D model file (OBJ / FBX / GLB / VRM), not an image.
+
+**Common Component Settings:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `task` | string | **required** | Must be `model-3d-rigging` |
+| `driver` | string | `custom` | Model driver |
+| `family` | string | **required** | Model family (`unirig`) |
+| `model` | string | `VAST-AI/UniRig` | Model identifier — a HuggingFace repo ID or a local checkpoint directory |
+
+**Common Action Fields:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `model_3d` | model-3d/array | **required** | Input 3D mesh file (OBJ, FBX, GLB, VRM) to rig |
+| `seed` | int | `null` | Random seed for reproducible rigging (UniRig defaults to `12345` when unset) |
+| `batch_size` | int | `1` | Number of inputs processed per batch |
+
+#### Family: unirig
+
+VAST-AI's unified auto-rigging model. A single checkpoint handles humans, animals, and general articulated objects via a three-stage pipeline: autoregressive skeleton transformer → GNN skin-weight predictor → merge back onto the source mesh. Weights default to `VAST-AI/UniRig`.
+
+**Action Fields:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `return_mesh` | bool | `true` | Include the fully rigged mesh GLB in the result |
+| `return_skeleton` | bool | `false` | Include the skeleton-only FBX produced by stage 1 |
+| `return_skin` | bool | `false` | Include the skin-weighted mesh FBX produced by stage 2 |
+
+**Example:**
+
+```yaml
+component:
+  type: model
+  task: model-3d-rigging
+  driver: custom
+  family: unirig
+  device: cuda
+  runtime: virtualenv
+  max_concurrent_count: 1
+  action:
+    model_3d: ${input.model_3d as model-3d}
+    seed: ${input.seed as integer | 12345}
+    return_mesh: true
+```
+
+#### Supported families
+
+| Family | Notes |
+|--------|-------|
+| `unirig` | UniRig unified auto-rigging. Requires a CUDA GPU (upstream baseline: 8 GB VRAM). Linux only; the driver installs `bpy` (headless Blender via PyPI), `open3d`, `python-box`, and `fast-simplification` on first run, so expect a 15-20 minute cold start. VRM input needs the VRM Blender add-on and is not supported out of the box. Serialize with `max_concurrent_count: 1`: every request briefly pins `os.chdir` to the bundled UniRig install root so the task YAMLs' relative `configs/*.yaml` references resolve. |
+
+**Result Shape:**
+
+Each request returns a dict with `mesh` / `skeleton` / `skin` fields, gated by the corresponding `return_*` flags. `mesh` is a GLB stream (`model/gltf-binary`); `skeleton` and `skin` are FBX streams (`application/octet-stream`). FBX outputs are intermediate artefacts most useful for inspecting UniRig's per-stage predictions.
 
 ### Video to Video
 

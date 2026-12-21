@@ -279,6 +279,7 @@ model-compose 支持以下任务类型：
 | `image-to-video` | 从图像生成视频 | 让静态图像动起来，可选由提示词引导 |
 | `video-to-video` | 从源片段变换视频 | 用提示词重新风格化片段（AnimateDiff），或用输入的姿态/表情驱动参考角色（Wan-Animate） |
 | `image-to-3d` | 单图 3D 网格生成 | 从参考图像生成带纹理的 GLB 资产 |
+| `model-3d-rigging` | 为现有 3D 网格自动绑定骨骼 | 为静态 OBJ/FBX/GLB 生成骨架与蒙皮权重，并输出已绑定的 GLB |
 | `face-embedding` | 人脸嵌入 | 人脸识别、比较 |
 | `face-tracking` | 人脸追踪 | 在视频帧中追踪身份并归纳为时间码片段 |
 | `face-emotion-classification` | 面部表情分类 | 为人脸裁剪图像分配情绪标签（愤怒、快乐、惊讶等）及各类别的概率分布 |
@@ -1743,7 +1744,34 @@ component:
 
 对 Pixal3D，`low_vram: true` 会将各阶段模型保留在 CPU、按需迁到 GPU，用推理延迟换取更低峰值 VRAM；`manual_fov`（弧度）用于替代基于 MoGe 的自动 FOV 估计。对 AniGen，`slat_variant: control` 遵循 `params.joints_density`（0-4），默认 `auto` 会自选关节数。输出形态取决于系列 —— `pixal3d` 每个输入返回一个 `.glb` 流（`model/gltf-binary`）；`anigen` 每个输入返回一个包含 `mesh` 与 `skeleton` GLB 流的 dict（若 `return_image: true` 还包含 `image`）。完整选项请参见 [Model Component 参考](../reference/compose/components/model.md#image-to-3d)。
 
-### 10.3.30 shot-boundary-detection
+### 10.3.30 model-3d-rigging
+
+接收一个现有的 3D 网格（OBJ、FBX、GLB、VRM），自动生成骨架与逐顶点蒙皮权重，然后将二者合并回源网格，输出已完整绑定骨骼的 GLB。与从图像起步的 `image-to-3d` 不同，该任务消费已存在的网格。使用 `driver: custom` 并通过 `family` 字段选择模型系列。
+
+```yaml
+component:
+  type: model
+  task: model-3d-rigging
+  driver: custom
+  family: unirig
+  device: cuda
+  # `model` 默认值为 `VAST-AI/UniRig`；仅在使用本地镜像时才需要覆盖。
+  runtime: virtualenv
+  max_concurrent_count: 1
+  action:
+    model_3d: ${input.model_3d as model-3d}
+    seed: ${input.seed as integer | 12345}
+    return_mesh: ${input.return_mesh as boolean | true}
+    return_skeleton: ${input.return_skeleton as boolean | false}
+    return_skin: ${input.return_skin as boolean | false}
+```
+
+**支持的系列与预设：**
+- `unirig` —— VAST-AI 的统一自动绑骨模型（支持人形、动物与一般铰接对象）。要求 CUDA GPU 且至少 8 GB VRAM。仅 Linux 支持；驱动在首次运行时会自动安装 `bpy`（PyPI 的无头 Blender）、`open3d`、`python-box` 与 `fast-simplification`，冷启动约需 15-20 分钟。
+
+UniRig 的三阶段流水线（骨架预测 → 蒙皮权重预测 → 合并）通过将上游 `run.py` 移植到 Python 层在进程内运行 —— 不依赖 shell 编排。`return_mesh: true`（默认）返回合并后的已绑定 GLB；`return_skeleton` / `return_skin` 额外暴露第 1/2 阶段的 FBX，便于调试。VRM 输入需要 VRM Blender 插件（未内置），因此开箱即用的输入格式为 OBJ / FBX / GLB。请使用 `max_concurrent_count: 1` 串行化：每次请求会短暂将 `os.chdir` 固定到绑定的 UniRig 安装根目录，以便任务 YAML 的相对 `configs/*.yaml` 引用能够解析；并发请求会竞争进程全局 cwd。完整选项请参见 [Model Component 参考](../reference/compose/components/model.md#model-3d-rigging)。
+
+### 10.3.31 shot-boundary-detection
 
 检测视频中的镜头边界（硬切换和转场），返回每个镜头的起止时间码和帧号。使用深度学习模型逐帧识别精确的切换点。使用 `driver: custom`，通过 `family` 字段选择模型系列。
 
@@ -1809,7 +1837,7 @@ component:
 
 与 `video-scene-detector` 组件（通过 PySceneDetect/FFmpeg 使用经典 CV 启发式规则聚合语义相似帧）相比，`shot-boundary-detection` 运行专门训练用于定位切换点的神经网络，在现代剪辑内容上通常更准确。
 
-### 10.3.31 music-generation
+### 10.3.32 music-generation
 
 生成或编辑音乐音频。动作的 `method` 字段用于选择操作 —— 从提示词从头生成（同时也用于 MIDI 合成）、以新风格翻唱现有曲目、重写指定区间、在结尾之后延续、在源音频上叠加新乐器层、为纯人声源生成伴奏、规划可编辑的 ABC 乐谱。使用 `driver: custom`，通过 `family` 字段选择模型系列；ACE-Step 需要 `preset` 字段选择检查点变体，YuE2 使用 `vae`、`ar_adapter`、`nar_adapter`、`backend`、`quantization`、`memory_budget` 和 `cpu_offload`。MiniMax-Music3 不需要任何后端特定参数，仅用结构化描述文本加上带段落标签的歌词生成。
 
@@ -1916,7 +1944,7 @@ component:
 
 生成音频的方法返回每个输入的 PCM 音频流（批处理输入则返回流列表）；YuE2 的 `score` 则返回 `{ abc, truncated }`。每个 method 的完整字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#music-generation)。
 
-### 10.3.32 music-source-separation
+### 10.3.33 music-source-separation
 
 将混合录音分离为独立的乐器音轨（人声、鼓、贝斯、其他）。使用 `driver: custom`，并通过 `family` 字段选择模型后端。
 
@@ -1949,7 +1977,7 @@ component:
 
 与 `music-transcription` 组合使用可将每个音轨转录为独立的 MIDI，或对人声音轨使用 `speech-to-text` 以获得更清晰的歌词转录。完整的 family 字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#music-source-separation)。
 
-### 10.3.33 music-transcription
+### 10.3.34 music-transcription
 
 将录制的音频转录为 MIDI 文件和音符事件（起始时间、结束时间、音高、力度）的 JSON 列表。使用 `driver: custom`，并通过 `family` 字段选择模型后端。
 
@@ -1980,7 +2008,7 @@ component:
 
 与 `music-source-separation` 组合使用，可对混音中的每个音轨独立转录（例如将人声与伴奏作为不同声部分别转录）。完整的 family 字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#music-transcription)。
 
-### 10.3.34 music-beat-tracking
+### 10.3.35 music-beat-tracking
 
 检测音乐录音中的节拍和强拍位置。每个检测到的节拍都会记录其在小节中的位置——可用于节拍同步剪辑、速度/拍号分析、DJ 风格的时间伸缩以及结构分段。使用 `driver: custom`，并通过 `family` 字段选择模型后端。
 
@@ -2008,7 +2036,7 @@ component:
 
 完整的 family 字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#music-beat-tracking)。
 
-### 10.3.35 music-pitch-estimation
+### 10.3.36 music-pitch-estimation
 
 估计单声部（monophonic）录音的逐帧基频（f0）并返回密集的音高轮廓。可用于旋律提取、人声音准分析、乐谱对齐，以及逐帧的 pitch-shift / autotune / vocoder 驱动。使用 `driver: custom`，并通过 `family` 字段选择模型后端。
 
@@ -2057,7 +2085,7 @@ PESTO 是单声部估计器——在和弦和密集混音上置信度会崩溃�
 
 完整的 family 字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#music-pitch-estimation)。
 
-### 10.3.36 talking-head
+### 10.3.37 talking-head
 
 让静态肖像跟随驱动音频片段进行对口型（并带头部运动）。与编辑现有视频嘴部的 `lip-sync` 不同，`talking-head` 从单张图像合成头部运动和表情。使用 `driver: custom`，通过 `family` 字段选择模型后端。
 
@@ -2103,7 +2131,7 @@ component:
 
 结果是一个 mp4 流（批量输入则为流列表），每个都带 `format: "mp4"` 与匹配所请求帧率的 `fps` 属性。完整的 family 字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#talking-head)。
 
-### 10.3.37 lip-sync
+### 10.3.38 lip-sync
 
 将人脸视频的嘴部运动重新同步到驱动音频片段。仅重新生成嘴部区域；身份、表情、头部姿态和背景直接来自源视频。使用 `driver: custom`，通过 `family` 字段选择模型后端。
 
@@ -2147,7 +2175,7 @@ component:
 
 结果是一个 mp4 流（批量输入则为流列表），每个都带 `format: "mp4"` 与匹配输出帧率的 `fps` 属性。完整的 family 字段列表请参见 [Model Component 参考](../reference/compose/components/model.md#lip-sync)。
 
-### 10.3.38 motion-generation
+### 10.3.39 motion-generation
 
 从文本提示生成 3D 人体或人形动作序列。输出是以模型原生帧率扩散采样的关节位置、旋转矩阵和足部接触标签序列，打包为 NPZ 文件。使用 `driver: custom`，通过 `family` 字段选择模型后端。
 

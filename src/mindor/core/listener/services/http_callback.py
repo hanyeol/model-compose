@@ -85,7 +85,12 @@ class HttpCallbackListener(ListenerService):
         ]
 
     async def _setup(self) -> None:
-        from fastapi import FastAPI, APIRouter
+        from fastapi import FastAPI, APIRouter, Request
+        from fastapi.responses import Response
+
+        # FastAPI resolves postponed handler annotations in the module globals.
+        globals()["Request"] = Request
+        globals()["Response"] = Response
 
         self.app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
         self.router = APIRouter()
@@ -103,11 +108,9 @@ class HttpCallbackListener(ListenerService):
             )
 
     def _make_callback_handler(self, callback: HttpCallbackConfig) -> Callable:
-        from fastapi.responses import Response
-
         async def _handler(request: Request) -> Response:
             content_type, _ = parse_options_header(request.headers, "Content-Type")
-            body, query = await parse_request_body(request, content_type), request.query_params
+            body, query = await parse_request_body(request, content_type), dict(request.query_params)
             context = HttpCallbackContext(body, query, callback.bulk, callback.item)
             succeeded = await self._is_callback_succeeded(callback, context)
 

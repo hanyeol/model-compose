@@ -25,6 +25,7 @@ ModelActionConfig = Union[
     ImageToVideoModelActionConfig,
     VideoToVideoModelActionConfig,
     ImageTo3DModelActionConfig,
+    Model3DRiggingModelActionConfig,
     TalkingHeadModelActionConfig,
     LipSyncModelActionConfig,
     ObjectDetectionModelActionConfig,

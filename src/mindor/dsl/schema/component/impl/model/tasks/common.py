@@ -33,6 +33,7 @@ class ModelTaskType(str, Enum):
     IMAGE_TO_VIDEO              = "image-to-video"
     VIDEO_TO_VIDEO              = "video-to-video"
     IMAGE_TO_3D                 = "image-to-3d"
+    MODEL_3D_RIGGING            = "model-3d-rigging"
     TALKING_HEAD                = "talking-head"
     LIP_SYNC                    = "lip-sync"
     OBJECT_DETECTION            = "object-detection"

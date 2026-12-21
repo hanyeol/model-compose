@@ -30,6 +30,7 @@ ModelComponentConfig = Annotated[
         ImageToVideoModelComponentConfig,
         VideoToVideoModelComponentConfig,
         ImageTo3DModelComponentConfig,
+        Model3DRiggingModelComponentConfig,
         TalkingHeadModelComponentConfig,
         LipSyncModelComponentConfig,
         ObjectDetectionModelComponentConfig,

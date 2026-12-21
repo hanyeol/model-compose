@@ -3,8 +3,7 @@ from pydantic import BaseModel, Field
 from ...common import CommonModelActionConfig
 
 class CommonImageTo3DParamsConfig(BaseModel):
-    mesh_scale: Union[float, str] = Field(default=1.0, description="Target mesh scale used for camera-distance computation.")
-    image_resolution: Union[int, str] = Field(default=512, description="Working image resolution used during camera estimation.")
+    pass
 
 class CommonImageTo3DModelActionConfig(CommonModelActionConfig):
     image: Union[str, List[str]] = Field(..., description="Input image or list of images used as the sole conditioning input.")

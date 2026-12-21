@@ -56,6 +56,8 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
         tex_slat_guidance_rescale    = await context.render_scalar(self.config.params.tex_slat_guidance_rescale, float)
         tex_slat_rescale_t           = await context.render_scalar(self.config.params.tex_slat_rescale_t, float)
         max_num_tokens               = await context.render_scalar(self.config.params.max_num_tokens, int)
+        mesh_scale                   = await context.render_scalar(self.config.params.mesh_scale, float)
+        image_resolution             = await context.render_scalar(self.config.params.image_resolution, int)
         manual_fov                   = await context.render_scalar(self.config.params.manual_fov, float)
         extend_pixel                 = await context.render_scalar(self.config.params.extend_pixel, int)
         texture_size                 = await context.render_scalar(self.config.params.texture_size, int)
@@ -75,6 +77,8 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
             "tex_slat_guidance_rescale":    tex_slat_guidance_rescale,
             "tex_slat_rescale_t":           tex_slat_rescale_t,
             "max_num_tokens":               max_num_tokens,
+            "mesh_scale":                   mesh_scale,
+            "image_resolution":             image_resolution,
             "manual_fov":                   manual_fov,
             "extend_pixel":                 extend_pixel,
             "texture_size":                 texture_size,

@@ -54,14 +54,10 @@ class ImageTo3DTaskAction(ModelTaskComponentAction):
         return (image,), image, is_single_input, is_streaming_input
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        mesh_scale       = await context.render_scalar(self.config.params.mesh_scale, float)
-        image_resolution = await context.render_scalar(self.config.params.image_resolution, int)
-        seed             = await context.render_scalar(self.config.seed, int)
+        seed = await context.render_scalar(self.config.seed, int)
 
         return {
-            "mesh_scale":       mesh_scale,
-            "image_resolution": image_resolution,
-            "seed":             seed,
+            "seed": seed,
         }
 
     @abstractmethod

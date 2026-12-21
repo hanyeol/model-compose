@@ -135,22 +135,29 @@ class LocalVirtualEnvRuntime(CommonRuntime):
             host_mindor_version = mindor_package.get_version()
             venv_mindor_version = venv_version_path.read_text().strip() if venv_version_path.exists() else None
 
-            if venv_mindor_version != host_mindor_version:
-                if venv_mindor_path.exists():
-                    shutil.rmtree(venv_mindor_path)
+            if venv_mindor_version == host_mindor_version:
+                logging.info(
+                    "virtualenv: reusing cached mindor %s at %s; delete %s to force refresh if stale",
+                    host_mindor_version, venv_mindor_path, venv_version_path,
+                )
 
-                # Stage via archive_to_directory: it uses `tempfile.mkdtemp` under
-                # `site_packages` (same filesystem, so the follow-up `os.replace`
-                # is atomic) and auto-cleans the temp dir on exit, even if the
-                # replace raises.
-                with archive_to_directory(
-                    dirs={"mindor": self._mindor_source_path},
-                    filter=skip_python_artifacts,
-                    root=site_packages,
-                ) as staging_root:
-                    os.replace(staging_root / "mindor", venv_mindor_path)
+                return
 
-                venv_version_path.write_text(host_mindor_version)
+            if venv_mindor_path.exists():
+                shutil.rmtree(venv_mindor_path)
+
+            # Stage via archive_to_directory: it uses `tempfile.mkdtemp` under
+            # `site_packages` (same filesystem, so the follow-up `os.replace`
+            # is atomic) and auto-cleans the temp dir on exit, even if the
+            # replace raises.
+            with archive_to_directory(
+                dirs={"mindor": self._mindor_source_path},
+                filter=skip_python_artifacts,
+                root=site_packages,
+            ) as staging_root:
+                os.replace(staging_root / "mindor", venv_mindor_path)
+
+            venv_version_path.write_text(host_mindor_version)
 
         await asyncio.get_event_loop().run_in_executor(None, _install_mindor_source)
 

@@ -50,7 +50,11 @@ The remaining metrics expose no fields beyond the common ones.
 
 ## Input Support Matrix
 
-Not every metric applies to every geometry kind. The loader normalizes the input to a single `Trimesh` or `PointCloud` (scenes are flattened via `Scene.dump(concatenate=True)`); metrics that require mesh connectivity reject point-cloud inputs.
+Not every metric applies to every geometry kind. The loader normalizes the input to a single `Trimesh` or `PointCloud` (scenes are flattened into one geometry with node transforms applied); metrics that require mesh connectivity reject point-cloud inputs.
+
+Before measuring, meshes are welded: coincident vertices are merged on position alone. glTF/GLB exporters duplicate every vertex on a crease (per-face normals) and UV seam, so without welding a closed solid would read as an open mesh and `volume`, `inertia` and the volumetric `mass-center` would come back null. Each scene node is welded on its own, so separate objects that touch (parts of an assembly) stay separate bodies; the primitives of one glTF mesh (one per material) are welded together. Vertex, edge and face counts in `topology` and `mesh-quality` therefore describe the welded mesh. `color-stats` reads the mesh as stored so per-vertex colors are kept.
+
+Welding uses trimesh's absolute merge tolerance (`trimesh.tol.merge`, 1e-8 in file units — 10 nm for glTF, which is in meters). Sliver triangles thinner than that collapse, which can leave a CAD-tessellated part reporting as open.
 
 | Metric | Mesh | Point cloud | Notes |
 |--------|------|-------------|-------|

@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
 from pathlib import Path
-from mindor.dsl.schema.component import ModelComponentConfig
+from mindor.dsl.schema.component import ModelComponentConfig, HuggingfaceModelConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, SonicTalkingHeadModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
@@ -213,18 +213,38 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
-        import sonic  # need `sonic.__file__` to mirror checkpoints next to the installed package
-        from huggingface_hub import snapshot_download
+        import sonic
 
+        model_path = await self._provision_model(self.config.model, prefetch=True)
+        device = self._resolve_device(self.config.device)
+        device_index = device.index if device.index is not None else 0
+
+        await self._provision_checkpoints(model_path)
+
+        def _load() -> Any:
+            return sonic.Sonic(device_id=device_index, enable_interpolate_frame=True)
+
+        pipeline = await self._run_in_executor(_load)
+
+        return pipeline, device
+
+    async def _provision_checkpoints(self, model_path: str) -> None:
         # LeonJoe13/Sonic ships only Sonic/RIFE/yoloface — the pipeline also
         # needs the SVD-XT base and whisper-tiny at fixed subdirs. Upstream
         # reads them from `checkpoints/` next to the installed package, so that
         # path is a symlink into the models cache: Sonic's own weights linked
-        # from the primary snapshot, and the two extra repos snapshot-downloaded
-        # into their expected subdirs — all physically under the cache root.
-        model_path = await self._provision_model(self.config.model, prefetch=True)
-        device = self._resolve_device(self.config.device)
-        device_index = device.index if device.index is not None else 0
+        # from the primary snapshot, and the two extra repos projected in from
+        # the HF cache under their expected subdir names.
+        import sonic
+
+        svd_path = await self._provision_model(
+            HuggingfaceModelConfig(repository="stabilityai/stable-video-diffusion-img2vid-xt"),
+            prefetch=True,
+        )
+        whisper_path = await self._provision_model(
+            HuggingfaceModelConfig(repository="openai/whisper-tiny"),
+            prefetch=True,
+        )
 
         package_checkpoints_dir = os.path.join(os.path.dirname(sonic.__file__), "checkpoints")
         checkpoints_dir = model_cache_dir("sonic", "checkpoints")
@@ -234,41 +254,30 @@ class SonicTalkingHeadTaskDriver(ModelTaskDriver):
             os.makedirs(os.path.dirname(package_checkpoints_dir), exist_ok=True)
             os.symlink(checkpoints_dir, package_checkpoints_dir, target_is_directory=True)
 
-        # Per-entry symlinks inside the cache-backed `checkpoints/`; skip
-        # entries already linked from the current snapshot, re-point stale
-        # ones (e.g. a previous model revision).
-        for entry in os.listdir(model_path):
-            source = os.path.join(model_path, entry)
-            link = os.path.join(checkpoints_dir, entry)
+        # Project entries into the cache-backed `checkpoints/` — per-entry for
+        # the primary Sonic snapshot, whole-directory for the two auxiliary
+        # HF repos under their expected subdir names. Re-point stale links
+        # (e.g. previous model revisions).
+        checkpoint_sources: List[Tuple[str, str]] = [
+            (snapshot_entry, os.path.join(model_path, snapshot_entry))
+            for snapshot_entry in os.listdir(model_path)
+        ]
 
-            if os.path.islink(link):
-                if os.path.realpath(link) == os.path.realpath(source):
+        checkpoint_sources.append(("stable-video-diffusion-img2vid-xt", svd_path))
+        checkpoint_sources.append(("whisper-tiny", whisper_path))
+
+        for checkpoint_name, checkpoint_path in checkpoint_sources:
+            checkpoint_symlink = os.path.join(checkpoints_dir, checkpoint_name)
+
+            if os.path.islink(checkpoint_symlink):
+                if os.path.realpath(checkpoint_symlink) == os.path.realpath(checkpoint_path):
                     continue
 
-                os.unlink(link)
-            elif os.path.exists(link):
+                os.unlink(checkpoint_symlink)
+            elif os.path.exists(checkpoint_symlink):
                 continue
 
-            os.symlink(source, link, target_is_directory=os.path.isdir(source))
-
-        await asyncio.to_thread(
-            snapshot_download,
-            "stabilityai/stable-video-diffusion-img2vid-xt",
-            local_dir=os.path.join(checkpoints_dir, "stable-video-diffusion-img2vid-xt"),
-        )
-
-        await asyncio.to_thread(
-            snapshot_download,
-            "openai/whisper-tiny",
-            local_dir=os.path.join(checkpoints_dir, "whisper-tiny"),
-        )
-
-        def _load() -> Any:
-            return sonic.Sonic(device_id=device_index, enable_interpolate_frame=True)
-
-        pipeline = await self._run_in_executor(_load)
-
-        return pipeline, device
+            os.symlink(checkpoint_path, checkpoint_symlink, target_is_directory=os.path.isdir(checkpoint_path))
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await SonicTalkingHeadTaskAction(

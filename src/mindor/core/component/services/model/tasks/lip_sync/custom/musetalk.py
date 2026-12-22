@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from typing import Union, Tuple, Optional, Dict, List, Any
-from mindor.dsl.schema.component import ModelComponentConfig, MuseTalkPreset
+from mindor.dsl.schema.component import ModelComponentConfig, MuseTalkPreset, HuggingfaceModelConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, MuseTalkLipSyncModelActionConfig, MuseTalkParsingMode
 from mindor.core.foundation.package.torch import torch_requirements
@@ -449,6 +449,52 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
 
         return pipeline, device
 
+    async def _provision_extra_checkpoints(self) -> None:
+        # Project the four side HF snapshots (VAE, whisper, dwpose,
+        # face-parse-bisent) into the `models/` layout upstream expects. The
+        # snapshots themselves live in the HF cache; each subdir here is a
+        # real directory of per-entry symlinks so ResNet18 can sit alongside
+        # the face-parse-bisent files without writing into the HF cache.
+        models_dir = self._resolve_models_dir()
+
+        for subdir, repo_id in _EXTRA_HF_SNAPSHOTS.items():
+            snapshot_path = await self._provision_model(
+                HuggingfaceModelConfig(repository=repo_id),
+                prefetch=True,
+            )
+            checkpoint_dir = models_dir / subdir
+            checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
+            for snapshot_entry in os.listdir(snapshot_path):
+                checkpoint_path = os.path.join(snapshot_path, snapshot_entry)
+                checkpoint_symlink = checkpoint_dir / snapshot_entry
+
+                if checkpoint_symlink.is_symlink():
+                    if os.path.realpath(checkpoint_symlink) == os.path.realpath(checkpoint_path):
+                        continue
+
+                    checkpoint_symlink.unlink()
+                elif checkpoint_symlink.exists():
+                    continue
+
+                os.symlink(checkpoint_path, checkpoint_symlink, target_is_directory=os.path.isdir(checkpoint_path))
+
+        # torchvision's ResNet18 backbone that BiSeNet auto-loads by filename.
+        # Caches under its own slug (file path has the content hash baked in,
+        # so no separate rev) and projects into face-parse-bisent via symlink.
+        resnet18_path = Path(model_cache_dir("resnet18", "resnet18-5c106cde.pth"))
+        resnet18_symlink = models_dir / "face-parse-bisent" / "resnet18-5c106cde.pth"
+
+        if not resnet18_path.exists():
+            await download_to_file(_RESNET18_URL, resnet18_path)
+
+        if resnet18_symlink.is_symlink():
+            if os.path.realpath(resnet18_symlink) != os.path.realpath(resnet18_path):
+                resnet18_symlink.unlink()
+                os.symlink(resnet18_path, resnet18_symlink)
+        elif not resnet18_symlink.exists():
+            os.symlink(resnet18_path, resnet18_symlink)
+
     def _resolve_models_dir(self) -> Path:
         # Upstream reads `./models/...` next to the installed MuseTalk package;
         # keep that path but make it a symlink into the models cache so the
@@ -464,34 +510,6 @@ class MuseTalkLipSyncTaskDriver(ModelTaskDriver):
             os.symlink(models_dir, package_models_dir, target_is_directory=True)
 
         return models_dir
-
-    async def _provision_extra_checkpoints(self) -> None:
-        # Materialise the four side snapshots (VAE, whisper, dwpose,
-        # face-parse-bisent) plus the torchvision ResNet18 weights inside the
-        # `models/` directory upstream expects. Mirrors Sonic's pattern of
-        # feeding upstream code its own expected relative paths.
-        models_dir = self._resolve_models_dir()
-
-        def _download_checkpoints() -> None:
-            from huggingface_hub import snapshot_download
-
-            for subdir, repo_id in _EXTRA_HF_SNAPSHOTS.items():
-                model_dir = models_dir / subdir
-
-                if model_dir.exists() and any(model_dir.iterdir()):
-                    continue
-
-                snapshot_download(repo_id, local_dir=str(model_dir))
-
-        await self._run_in_executor(_download_checkpoints)
-
-        # Torchvision's ResNet18 backbone that BiSeNet auto-loads by filename.
-        # Placed at both the face-parse-bisent subdir and the torch hub cache
-        # to cover either lookup path.
-        model_dir = models_dir / "face-parse-bisent" / "resnet18-5c106cde.pth"
-
-        if not model_dir.exists():
-            await download_to_file(_RESNET18_URL, model_dir)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await MuseTalkLipSyncTaskAction(

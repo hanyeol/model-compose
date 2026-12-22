@@ -2616,7 +2616,7 @@ Returns a single mp4 stream (or a list of streams for batched inputs), each with
 
 ### Image to 3D
 
-Generate a 3D GLB asset from a single image. This task uses `driver: custom` with a `family` field to select the model family — `pixal3d` produces a single textured GLB, while `anigen` produces a rigged mesh plus a separate skeleton visualization.
+Generate a 3D asset from a single image. This task uses `driver: custom` with a `family` field to select the model family — `pixal3d` produces a single textured GLB, `anigen` produces a rigged mesh plus a separate skeleton visualization, and `idol` produces a 3D Gaussian splat (`.ply`).
 
 **Common Component Settings:**
 
@@ -2624,7 +2624,7 @@ Generate a 3D GLB asset from a single image. This task uses `driver: custom` wit
 |-------|------|---------|-------------|
 | `task` | string | **required** | Must be `image-to-3d` |
 | `driver` | string | `custom` | Model driver |
-| `family` | string | **required** | Model family (`pixal3d` or `anigen`) |
+| `family` | string | **required** | Model family (`pixal3d`, `anigen`, or `idol`) |
 | `model` | string | **required** | Model identifier — a HuggingFace repo ID or a local checkpoint directory |
 
 **Common Action Fields:**
@@ -2745,17 +2745,74 @@ component:
       texture_size: 1024
 ```
 
+#### Family: idol
+
+speridlabs's single-image to 3D Gaussian splat pipeline. A flow-matching DiT drives an octree decoder and a Gaussian decoder to emit up to 1,048,576 oriented Gaussians per request; BiRefNet handles background removal and object framing internally. Writes a standard 3DGS `.ply` file per input.
+
+**Component Settings:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `dinov3` | submodule | `null` | Overrides the gated DINOv3 ViT-H+/16 image encoder. Accepts a HuggingFace repo ID (shorthand) or a full submodule config (`repository` / `path` / `allow_patterns` / `subfolder`). Point at `bschooled/dinov3-vith16plus-pretrain-lvd1689m` for an ungated mirror. |
+| `flux2_vae` | submodule | `null` | Overrides the gated FLUX.2 VAE encoder. Point at `unsloth/FLUX.2-dev` with `allow_patterns: ["vae/*"]` to pull only the ~165 MB VAE subfolder instead of the full 32B DiT. |
+| `dinov3_dtype` | string | `bf16` | Precision for the DINOv3 encoder (`bf16` or `fp32`). |
+| `optimize` | bool | `true` | CUDA-only sampling optimizations: `torch.compile` on transformer blocks, batched CFG, TF32 matmuls, cuDNN SDPA on Ampere+. No-op on CPU / MPS. |
+| `fast` | bool | `false` | Use the fused CUDA fast sampler. Requires `kernels==0.19.0` and Ampere+ (sm_80+). Raises on load if `device` doesn't resolve to `cuda`. |
+
+**Action Fields:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `params.mode` | string | `synthetic` | Input kind: `synthetic` (renders / generated images; tight crop 1.2) or `real` (photos; wider crop 1.7). |
+| `params.steps` | int | `50` | Flow-matching sampler steps. |
+| `params.cfg_strength` | float | `3.0` | Classifier-free guidance strength; `<= 1.0` disables CFG. |
+| `params.rescale_t` | float | `3.0` | Flow-matching timestep schedule shift; `1.0` is uniform, higher weights early steps. |
+| `params.num_gaussians` | int | `262144` | Target Gaussian count in `[32768, 1048576]`, rounded down to a multiple of 32 (anchor-point granularity). |
+| `params.crop_margin` | float | `null` | Crop margin override around the preprocessed subject; overrides the `mode` default when set. |
+
+**Example:**
+
+```yaml
+component:
+  type: model
+  task: image-to-3d
+  driver: custom
+  family: idol
+  device: cuda
+  runtime: virtualenv
+  model:
+    provider: huggingface
+    repository: speridlabs/idol
+  dinov3:
+    repository: bschooled/dinov3-vith16plus-pretrain-lvd1689m
+  flux2_vae:
+    repository: unsloth/FLUX.2-dev
+    allow_patterns: ["vae/*"]
+  dinov3_dtype: bf16
+  optimize: true
+  fast: false
+  action:
+    image: ${input.image as image}
+    seed: ${input.seed as integer}
+    params:
+      mode: ${input.mode as string | synthetic}
+      steps: 50
+      num_gaussians: 262144
+```
+
 #### Supported families
 
 | Family | Notes |
 |--------|-------|
 | `pixal3d` | Pixal3D, single-image to textured GLB. Requires a CUDA GPU (~18 GB VRAM at 1536 resolution, or ~10-12 GB with `low_vram: true` at 1024 resolution). |
 | `anigen` | AniGen, single-image to rigged GLB plus skeleton visualization. Requires a CUDA GPU with at least 18 GB VRAM (Linux only; CUDA 11.8 or 12.x). |
+| `idol` | Idol (speridlabs), single-image to 3D Gaussian splat (`.ply`). ~7-8 GB VRAM at 262k Gaussians; CUDA / MPS / CPU all work for base sampling, but the `fast` sampler is CUDA Ampere+ only. Two image encoders are gated upstream — point `dinov3` / `flux2_vae` at ungated mirrors to skip the access request round-trip. |
 
 **Result Shape:**
 
 - `pixal3d` returns a single GLB stream (or a list of streams for batched inputs). Each stream carries `format: "glb"` with content type `model/gltf-binary`, so any glTF-compatible viewer can load it directly.
 - `anigen` returns a dict per input with `mesh`, `skeleton`, and optionally `image` fields, gated by the corresponding `return_*` flags. `mesh` and `skeleton` are GLB streams (`model/gltf-binary`); `image` is a PNG of the background-removed conditioning image.
+- `idol` returns a single `.ply` stream (or a list of streams for batched inputs) carrying `format: "ply"` — a standard 3DGS point cloud readable by SparkJS, SuperSplat, or Three.js (`@mkkellogg/gaussian-splats-3d`). No GLB export; use SuperSplat if a mesh is required downstream.
 
 ### Model 3D Rigging
 

@@ -29,6 +29,7 @@ ModelComponentConfig = Annotated[
         TextToVideoModelComponentConfig,
         ImageToVideoModelComponentConfig,
         VideoToVideoModelComponentConfig,
+        VideoUpscalingModelComponentConfig,
         ImageTo3DModelComponentConfig,
         Model3DRiggingModelComponentConfig,
         TalkingHeadModelComponentConfig,

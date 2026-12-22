@@ -24,6 +24,7 @@ ModelActionConfig = Union[
     TextToVideoModelActionConfig,
     ImageToVideoModelActionConfig,
     VideoToVideoModelActionConfig,
+    VideoUpscalingModelActionConfig,
     ImageTo3DModelActionConfig,
     Model3DRiggingModelActionConfig,
     TalkingHeadModelActionConfig,

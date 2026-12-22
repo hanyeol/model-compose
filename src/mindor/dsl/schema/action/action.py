@@ -11,6 +11,7 @@ ActionConfig = Union[
     McpClientActionConfig,
     ModelActionConfig,
     AgentMemoryActionConfig,
+    AgentTodoActionConfig,
     AgentSkillStoreActionConfig,
     ModelTokenizerActionConfig,
     WorkflowActionConfig,

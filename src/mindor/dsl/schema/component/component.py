@@ -13,6 +13,7 @@ ComponentConfig = Annotated[
         ModelComponentConfig,
         ModelTrainerComponentConfig,
         AgentMemoryComponentConfig,
+        AgentTodoComponentConfig,
         AgentSkillStoreComponentConfig,
         ModelTokenizerComponentConfig,
         DatasetsComponentConfig,

@@ -50,6 +50,7 @@ class ModelTaskType(str, Enum):
     POSE_TRACKING               = "pose-tracking"
     HAND_DETECTION              = "hand-detection"
     HUMAN_MESH_RECOVERY         = "human-mesh-recovery"
+    FACE_MESH_RECOVERY          = "face-mesh-recovery"
     TEXT_TO_SPEECH              = "text-to-speech"
     SPEECH_TO_TEXT              = "speech-to-text"
     AUDIO_SOURCE_SEPARATION     = "audio-source-separation"

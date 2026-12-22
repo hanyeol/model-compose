@@ -42,6 +42,7 @@ ModelComponentConfig = Annotated[
         PoseTrackingModelComponentConfig,
         HandDetectionModelComponentConfig,
         HumanMeshRecoveryModelComponentConfig,
+        FaceMeshRecoveryModelComponentConfig,
         FaceEmbeddingModelComponentConfig,
         FaceTrackingModelComponentConfig,
         FaceSwapModelComponentConfig,

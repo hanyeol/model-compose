@@ -37,6 +37,7 @@ ModelActionConfig = Union[
     PoseTrackingModelActionConfig,
     HandDetectionModelActionConfig,
     HumanMeshRecoveryModelActionConfig,
+    FaceMeshRecoveryModelActionConfig,
     FaceEmbeddingModelActionConfig,
     FaceTrackingModelActionConfig,
     FaceSwapModelActionConfig,

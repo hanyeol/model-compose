@@ -40,6 +40,7 @@ The snippets omit the surrounding `controller:` / `workflow:` blocks — pair th
 - [image-deblurring.md](image-deblurring.md) — Blur restoration.
 - [image-upscaling.md](image-upscaling.md) — Super-resolution.
 - [image-to-3d.md](image-to-3d.md) — Image → 3D mesh / Gaussian splat.
+- [model-3d-rigging.md](model-3d-rigging.md) — Existing 3D mesh → auto-generated skeleton + skin weights.
 
 ### Detection, tracking & biometrics
 - [object-detection.md](object-detection.md) — YOLO-family detectors.
@@ -76,6 +77,7 @@ The snippets omit the surrounding `controller:` / `workflow:` blocks — pair th
 - [text-to-video.md](text-to-video.md) — T2V (MiniMax-H3, Wan 2.2, Pi-H3).
 - [image-to-video.md](image-to-video.md) — I2V (Wan 2.2, MiniMax-H3).
 - [video-to-video.md](video-to-video.md) — AnimateDiff, Wan-Animate, MiniMax-H3.
+- [video-upscaling.md](video-upscaling.md) — Per-frame video super-resolution.
 - [video-embedding.md](video-embedding.md) — X-CLIP, VideoMAE.
 - [video-text-scoring.md](video-text-scoring.md) — Video ↔ text scoring.
 - [shot-boundary-detection.md](shot-boundary-detection.md) — TransNetV2.

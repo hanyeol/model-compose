@@ -31,31 +31,29 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
+
+                min_bound = [ float(x) for x in geometry.bounds[0] ]
+                max_bound = [ float(x) for x in geometry.bounds[1] ]
 
                 if isinstance(geometry, trimesh.PointCloud):
                     center = geometry.vertices.mean(axis=0)
-                    return {
-                        "mass_center":   [ float(x) for x in center ],
-                        "method":        "vertex-mean",
-                        "is_watertight": None,
-                        "volume":        None,
-                        "bounds":        [ [ float(x) for x in geometry.bounds[0] ], [ float(x) for x in geometry.bounds[1] ] ],
-                        "vertex_count":  int(len(geometry.vertices)),
-                    }
-
-                is_watertight = bool(geometry.is_watertight)
-
-                if is_watertight:
+                    method = "vertex-mean"
+                    is_watertight = None
+                    volume = None
+                elif geometry.is_watertight:
                     # Volumetric center of mass under uniform density — requires a
                     # closed, winding-consistent mesh to integrate over the interior.
                     center = geometry.center_mass
                     method = "volumetric"
+                    is_watertight = True
                     volume = float(geometry.volume)
                 else:
                     # Area-weighted centroid of the surface triangles; safe for open
                     # meshes but biased by face density.
                     center = geometry.centroid
                     method = "area-weighted-centroid"
+                    is_watertight = False
                     volume = None
 
                 return {
@@ -63,7 +61,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                     "method":        method,
                     "is_watertight": is_watertight,
                     "volume":        volume,
-                    "bounds":        [ [ float(x) for x in geometry.bounds[0] ], [ float(x) for x in geometry.bounds[1] ] ],
+                    "bounds":        [ min_bound, max_bound ],
                     "vertex_count":  int(len(geometry.vertices)),
                 }
 
@@ -82,6 +80,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
         try:
             def _analyze_bounds() -> Dict[str, Any]:
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 bounds = geometry.bounds
                 extents = bounds[1] - bounds[0]
@@ -114,6 +113,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Volume is undefined for point cloud inputs; provide a mesh.")
@@ -157,6 +157,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Surface area is undefined for point cloud inputs; provide a mesh.")
@@ -183,6 +184,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Topology metrics are undefined for point cloud inputs; provide a mesh.")
@@ -229,6 +231,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Connected components are undefined for point cloud inputs; provide a mesh.")
@@ -236,8 +239,8 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 # `only_watertight=False` keeps open shells as separate bodies;
                 # the stricter default would silently merge them with the main body.
                 components = geometry.split(only_watertight=False)
-
                 summaries = []
+
                 for component in components:
                     summaries.append({
                         "vertex_count":  int(len(component.vertices)),
@@ -270,12 +273,14 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
                 hull = geometry.convex_hull
 
                 # Solidity = input_volume / hull_volume ∈ (0, 1]; closer to 1 means
                 # the shape is nearly convex. Undefined when input isn't a closed
                 # mesh (no meaningful input volume).
                 solidity: Optional[float] = None
+
                 if isinstance(geometry, trimesh.Trimesh) and geometry.is_volume and hull.volume > 0:
                     solidity = float(geometry.volume / hull.volume)
 
@@ -304,6 +309,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import numpy as np
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
                 obb = geometry.bounding_box_oriented
 
                 transform = np.asarray(obb.primitive.transform, dtype=float)
@@ -339,25 +345,26 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Inertia is undefined for point cloud inputs; provide a mesh.")
 
                 # Inertia tensor is only physically meaningful for a closed,
                 # winding-consistent mesh (uniform density assumed).
-                if geometry.is_volume:
+                if not geometry.is_volume:
                     return {
-                        "is_volume":            True,
-                        "moment_inertia":       [ [ float(v) for v in row ] for row in geometry.moment_inertia ],
-                        "principal_components": [ float(x) for x in geometry.principal_inertia_components ],
-                        "principal_vectors":    [ [ float(v) for v in row ] for row in geometry.principal_inertia_vectors ],
+                        "is_volume":            False,
+                        "moment_inertia":       None,
+                        "principal_components": None,
+                        "principal_vectors":    None,
                     }
 
                 return {
-                    "is_volume":            False,
-                    "moment_inertia":       None,
-                    "principal_components": None,
-                    "principal_vectors":    None,
+                    "is_volume":            True,
+                    "moment_inertia":       [ [ float(v) for v in row ] for row in geometry.moment_inertia ],
+                    "principal_components": [ float(x) for x in geometry.principal_inertia_components ],
+                    "principal_vectors":    [ [ float(v) for v in row ] for row in geometry.principal_inertia_vectors ],
                 }
 
             return await self._run_in_executor(_analyze_inertia)
@@ -377,6 +384,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Mesh quality metrics are undefined for point cloud inputs; provide a mesh.")
@@ -423,17 +431,18 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import numpy as np
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Hole detection is undefined for point cloud inputs; provide a mesh.")
 
                 if geometry.is_watertight:
                     return {
-                        "is_watertight":        True,
-                        "hole_count":           0,
-                        "boundary_edge_count":  0,
+                        "is_watertight":         True,
+                        "hole_count":            0,
+                        "boundary_edge_count":   0,
                         "total_boundary_length": 0.0,
-                        "hole_perimeters":      [],
+                        "hole_perimeters":       [],
                     }
 
                 # outline() returns a Path3D whose entities are boundary loops.
@@ -474,6 +483,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import numpy as np
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
                 vertices = np.asarray(geometry.vertices, dtype=float)
 
                 # Vertex-based PCA: covariance eigenvectors in descending variance
@@ -510,6 +520,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import numpy as np
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
 
                 if isinstance(geometry, trimesh.PointCloud):
                     raise ValueError("Curvature is undefined for point cloud inputs; provide a mesh.")
@@ -560,6 +571,7 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import numpy as np
 
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._weld_geometry(geometry)
                 points = np.asarray(geometry.vertices, dtype=float)
                 point_count = int(len(points))
 
@@ -610,7 +622,9 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
                 import trimesh
                 import numpy as np
 
+                # Welding would drop per-vertex colors; only flatten Scene inputs.
                 geometry = self._load_geometry(input_path, input_format)
+                geometry = self._flatten_geometry(geometry)
 
                 # PointCloud exposes a `colors` attribute; meshes carry color via
                 # `visual.vertex_colors` (ColorVisuals). TextureVisuals (uv-mapped)
@@ -658,13 +672,8 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
 
         return input_path, input_format, spooled
 
-    @staticmethod
-    def _load_geometry(input_path: str, input_format: str) -> Any:
-        """Load a 3D source into a single Trimesh or PointCloud.
-
-        Scenes (common for glb/gltf/fbx) are flattened via `Scene.dump(concatenate=True)`
-        so downstream metric code only has to branch on Trimesh vs PointCloud.
-        """
+    def _load_geometry(self, input_path: str, input_format: str) -> Any:
+        """Load a 3D source raw; may return Scene, Trimesh, or PointCloud."""
         import trimesh
 
         # cascadio only registers its `step`/`stp` loaders in trimesh when it is
@@ -674,16 +683,68 @@ class NativeModel3DAnalyzerAction(Model3DAnalyzerAction):
 
         geometry = trimesh.load(input_path, file_type=input_format)
 
-        if isinstance(geometry, trimesh.Scene):
-            if len(geometry.geometry) == 0:
-                raise ValueError("Scene contains no geometry.")
-
-            geometry = geometry.dump(concatenate=True)
+        if isinstance(geometry, trimesh.Scene) and len(geometry.geometry) == 0:
+            raise ValueError("Scene contains no geometry.")
 
         return geometry
 
-    @staticmethod
-    def _cleanup_input(input_path: Optional[str], spooled: bool) -> None:
+    def _weld_geometry(self, geometry: Any) -> Any:
+        """Flatten Scenes and merge coincident vertices so split-vertex glTF/GLB inputs recover topology.
+
+        glTF/GLB exporters duplicate every vertex on a crease (per-face normals) and UV seam, so a
+        closed solid arrives as disconnected faces. Each scene node is welded on its own so that
+        touching assembly parts stay separate bodies; the primitives of one glTF mesh (one per
+        material, grouped under a shared parent) are welded together.
+        """
+        import trimesh
+
+        if isinstance(geometry, trimesh.Scene):
+            if all(isinstance(item, trimesh.Trimesh) for item in geometry.geometry.values()):
+                return self._weld_scene(geometry)
+
+            geometry = geometry.to_geometry() if hasattr(geometry, "to_geometry") else geometry.dump(concatenate=True)
+
+        if isinstance(geometry, trimesh.Trimesh):
+            return self._weld_mesh(geometry)
+
+        return geometry
+
+    def _flatten_geometry(self, geometry: Any) -> Any:
+        """Flatten Scene inputs without welding; preserves per-vertex attributes like colors."""
+        import trimesh
+
+        if isinstance(geometry, trimesh.Scene):
+            return geometry.to_geometry() if hasattr(geometry, "to_geometry") else geometry.dump(concatenate=True)
+
+        return geometry
+
+    def _weld_scene(self, scene: trimesh.Scene) -> trimesh.Trimesh:
+        import trimesh
+
+        parents = scene.graph.transforms.parents
+        groups: Dict[str, List[trimesh.Trimesh]] = {}
+
+        for node in scene.graph.nodes_geometry:
+            transform, geometry_name = scene.graph[node]
+            source = scene.geometry[geometry_name]
+
+            # apply_transform flips winding for mirrored instances (negative determinant).
+            piece = trimesh.Trimesh(vertices=source.vertices, faces=source.faces, process=False)
+            piece.apply_transform(transform)
+
+            key = parents.get(node, node) if source.metadata.get("from_gltf_primitive") else node
+            groups.setdefault(key, []).append(piece)
+
+        welded = [ self._weld_mesh(trimesh.util.concatenate(pieces)) for pieces in groups.values() ]
+
+        return welded[0] if len(welded) == 1 else trimesh.util.concatenate(welded)
+
+    def _weld_mesh(self, mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+        import trimesh
+
+        return trimesh.Trimesh(vertices=mesh.vertices, faces=mesh.faces, process=True)
+
+    def _cleanup_input(self, input_path: Optional[str], spooled: bool) -> None:
         if spooled and input_path:
             try:
                 os.remove(input_path)

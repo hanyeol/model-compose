@@ -1,0 +1,50 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+
+listeners:
+  - type: voip-trigger
+    driver: asterisk
+    host: 127.0.0.1
+    port: 8092
+    path: /calls
+    max_concurrent_count: 10
+    workflow: echo-call
+    input:
+      call_id: ${call.id}
+      caller: ${call.caller}
+
+workflows:
+  - id: echo-call
+    title: Echo Call
+    description: Play everything the caller says back to them until they hang up.
+    jobs:
+      - id: listen
+        component: phone
+        action: listen
+        input:
+          call_id: ${input.call_id}
+
+      - id: speak
+        component: phone
+        action: speak
+        input:
+          call_id: ${input.call_id}
+          audio: ${jobs.listen.output}
+        depends_on: [ listen ]
+
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    actions:
+      - id: listen
+        method: receive
+        call: ${input.call_id}
+
+      - id: speak
+        method: send
+        call: ${input.call_id}
+        audio: ${input.audio}

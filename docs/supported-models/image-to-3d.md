@@ -219,7 +219,7 @@ VAST-AI's single-image to 3D Gaussian splat model (SIGGRAPH 2026). Uses a Densit
 
 speridlabs's single-image to 3D Gaussian splat model. Flow-matching DiT + octree + Gaussian decoders with a user-chosen count up to 1,048,576 — the 1M ceiling is useful for hair, foliage, and soft silhouettes. Writes `.ply` (SparkJS / SuperSplat / Three.js compatible); BiRefNet background removal is built in. `fast: true` swaps in a fused CUDA kernel path (Ampere+, `kernels==0.19.0`) for sub-2 s inference on consumer GPUs.
 
-Two image encoders are gated on Hugging Face (`facebook/dinov3-vith16plus-pretrain-lvd1689m`, `black-forest-labs/FLUX.2-dev`); the YAML below wires them to ungated byte-identical mirrors so no access request is needed. The `allow_patterns: ["vae/*"]` filter on the FLUX.2 mirror keeps the download to the ~165 MB VAE subfolder instead of pulling the full 32B DiT alongside it.
+Two image encoders are gated on Hugging Face (`facebook/dinov3-vith16plus-pretrain-lvd1689m`, `black-forest-labs/FLUX.2-dev`); the YAML below wires them through the role-based `image_encoder` and `vae` fields to ungated byte-identical mirrors so no access request is needed. The `allow_patterns: ["vae/*"]` filter on the FLUX.2 mirror keeps the download to the ~165 MB VAE subfolder instead of pulling the full 32B DiT alongside it.
 
 - **Checkpoints**: `speridlabs/idol` + two encoder mirrors (`bschooled/dinov3-vith16plus-pretrain-lvd1689m`, `unsloth/FLUX.2-dev`)
 - **Format / Driver**: `ply` / `custom` (`idol`)
@@ -237,13 +237,13 @@ Two image encoders are gated on Hugging Face (`facebook/dinov3-vith16plus-pretra
     model: speridlabs/idol
     device: cuda
     runtime: virtualenv
-    # Swap the two gated encoders for ungated mirrors.
-    dinov3:
+    # Swap the two gated encoders for ungated mirrors. Encoder dtype lives on the submodule as `precision`.
+    image_encoder:
       repository: bschooled/dinov3-vith16plus-pretrain-lvd1689m
-    flux2_vae:
+      precision: bfloat16   # bfloat16 | float16 | float32
+    vae:
       repository: unsloth/FLUX.2-dev
       allow_patterns: ["vae/*"]  # only the ~165 MB VAE subfolder
-    dinov3_dtype: bf16   # bf16 | fp32
     optimize: true       # CUDA-only: torch.compile, batched CFG, TF32, cuDNN SDPA
     fast: false          # fused CUDA kernels; requires Ampere+ and kernels==0.19.0
     max_concurrent_count: 1

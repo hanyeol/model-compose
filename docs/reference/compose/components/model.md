@@ -2753,9 +2753,8 @@ speridlabs's single-image to 3D Gaussian splat pipeline. A flow-matching DiT dri
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `dinov3` | submodule | `null` | Overrides the gated DINOv3 ViT-H+/16 image encoder. Accepts a HuggingFace repo ID (shorthand) or a full submodule config (`repository` / `path` / `allow_patterns` / `subfolder`). Point at `bschooled/dinov3-vith16plus-pretrain-lvd1689m` for an ungated mirror. |
-| `flux2_vae` | submodule | `null` | Overrides the gated FLUX.2 VAE encoder. Point at `unsloth/FLUX.2-dev` with `allow_patterns: ["vae/*"]` to pull only the ~165 MB VAE subfolder instead of the full 32B DiT. |
-| `dinov3_dtype` | string | `bf16` | Precision for the DINOv3 encoder (`bf16` or `fp32`). |
+| `image_encoder` | submodule | `null` | Overrides the gated image-conditioning encoder (currently DINOv3 ViT-H+/16). Accepts a HuggingFace repo ID (shorthand) or a full submodule config (`repository` / `path` / `allow_patterns` / `subfolder` / `precision`). Point at `bschooled/dinov3-vith16plus-pretrain-lvd1689m` for an ungated mirror. Set `precision` here to control encoder dtype (accepts `bfloat16`, `float16`, `float32`; defaults to `bfloat16` when unset). The driver translates this onto idol's internal `image_encoders["dinov3"]` key. |
+| `vae` | submodule | `null` | Overrides the gated latent VAE (currently FLUX.2 VAE). Point at `unsloth/FLUX.2-dev` with `allow_patterns: ["vae/*"]` to pull only the ~165 MB VAE subfolder instead of the full 32B DiT. The driver translates this onto idol's internal `image_encoders["flux2_vae"]` key. |
 | `optimize` | bool | `true` | CUDA-only sampling optimizations: `torch.compile` on transformer blocks, batched CFG, TF32 matmuls, cuDNN SDPA on Ampere+. No-op on CPU / MPS. |
 | `fast` | bool | `false` | Use the fused CUDA fast sampler. Requires `kernels==0.19.0` and Ampere+ (sm_80+). Raises on load if `device` doesn't resolve to `cuda`. |
 
@@ -2783,12 +2782,12 @@ component:
   model:
     provider: huggingface
     repository: speridlabs/idol
-  dinov3:
+  image_encoder:
     repository: bschooled/dinov3-vith16plus-pretrain-lvd1689m
-  flux2_vae:
+  vae:
     repository: unsloth/FLUX.2-dev
     allow_patterns: ["vae/*"]
-  dinov3_dtype: bf16
+  image_encoder_dtype: bf16
   optimize: true
   fast: false
   action:
@@ -2806,7 +2805,7 @@ component:
 |--------|-------|
 | `pixal3d` | Pixal3D, single-image to textured GLB. Requires a CUDA GPU (~18 GB VRAM at 1536 resolution, or ~10-12 GB with `low_vram: true` at 1024 resolution). |
 | `anigen` | AniGen, single-image to rigged GLB plus skeleton visualization. Requires a CUDA GPU with at least 18 GB VRAM (Linux only; CUDA 11.8 or 12.x). |
-| `idol` | Idol (speridlabs), single-image to 3D Gaussian splat (`.ply`). ~7-8 GB VRAM at 262k Gaussians; CUDA / MPS / CPU all work for base sampling, but the `fast` sampler is CUDA Ampere+ only. Two image encoders are gated upstream — point `dinov3` / `flux2_vae` at ungated mirrors to skip the access request round-trip. |
+| `idol` | Idol (speridlabs), single-image to 3D Gaussian splat (`.ply`). ~7-8 GB VRAM at 262k Gaussians; CUDA / MPS / CPU all work for base sampling, but the `fast` sampler is CUDA Ampere+ only. Two upstream encoders are gated — point the `image_encoder` and `vae` fields at ungated mirrors to skip the access request round-trip. |
 
 **Result Shape:**
 

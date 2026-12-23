@@ -57,13 +57,30 @@ listener:
       # ... additional callback options
 ```
 
+### VoIP Trigger (`voip-trigger`)
+
+Runs a workflow for each incoming phone call and carries the audio of outbound calls placed by a [`voip-channel`](components/voip-channel.md) component. Currently only the `asterisk` driver is supported (Asterisk `chan_websocket`).
+
+```yaml
+listener:
+  type: voip-trigger
+  driver: asterisk          # Telephony backend (default: asterisk)
+  host: 127.0.0.1           # Host address the call media WebSocket binds to
+  port: 8092                # TCP port for the call media WebSocket
+  path: /calls              # URL path the telephony backend connects to
+  workflow: handle-call     # Workflow executed per incoming call
+  input:                    # Workflow input mapped from the call
+    call_id: ${call.id}
+    caller: ${call.caller}
+```
+
 ## Common Configuration Options
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `type` | string | **required** | Listener type: `http-callback` |
-| `runtime` | string | `native` | Runtime environment: `native` or `docker` |
-| `max_concurrent_count` | integer | `0` | Maximum concurrent callback requests (0 = unlimited) |
+| `type` | string | **required** | Listener type: `http-callback` or `voip-trigger` |
+| `runtime` | string | `native` | Runtime environment: `native` or `docker`. The `voip-trigger` listener supports only `native` |
+| `max_concurrent_count` | integer | `0` | Maximum concurrent requests / calls (0 = unlimited) |
 
 ## HTTP Callback Configuration
 
@@ -90,6 +107,41 @@ Each callback endpoint in the `callbacks` array can be configured with the follo
 | `success_when` | string/array | `null` | Status values that indicate successful completion. Accepts a scalar, a list, or a `${...}` template that resolves to either. |
 | `fail_when` | string/array | `null` | Status values that indicate failed completion. Accepts a scalar, a list, or a `${...}` template that resolves to either. |
 | `result` | any | `null` | Variable expression that extracts the final result from the payload |
+
+## VoIP Trigger Configuration
+
+### Server Settings
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `driver` | string | `"asterisk"` | Telephony backend. Currently only `asterisk` |
+| `host` | string | `"127.0.0.1"` | Host address the call media WebSocket server binds to |
+| `port` | integer | `8092` | TCP port the call media WebSocket server listens on |
+| `path` | string | `"/"` | URL path the telephony backend connects to |
+| `username` | string | `null` | HTTP basic-auth username the telephony backend must present. Must be set together with `password` |
+| `password` | string | `null` | HTTP basic-auth password the telephony backend must present. Must be set together with `username` |
+
+### Call Handling
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `workflow` | string | `null` | ID of the workflow executed for each incoming call. When unset, incoming calls are refused and only outbound call audio is carried |
+| `input` | object | `null` | Workflow input mapped from the call. Defaults to `{ call_id, caller, callee }` when omitted |
+| `auto_answer` | boolean | `true` | Whether calls are answered on arrival. When `false`, the call keeps ringing until a workflow runs an `answer` action |
+| `hangup_on_finish` | boolean | `true` | Whether the call is hung up when the workflow it triggered finishes |
+| `max_concurrent_count` | integer | `0` | Maximum concurrent calls accepted; further calls are refused (`503 Busy`). `0` is unbounded |
+
+### Call Context
+
+Inside `input`, the following variables resolve to call metadata:
+
+| Variable | Description |
+|----------|-------------|
+| `${call.id}` | Internal call ID used by `voip-channel` actions |
+| `${call.caller}` | Caller's number (incoming) or the number dialed (outgoing) |
+| `${call.callee}` | Dialed number |
+| `${call.channel_id}` | Driver-specific channel identifier |
+| `${call.sample_rate}` | Call audio sample rate (Hz) |
 
 ## Configuration Examples
 
@@ -213,6 +265,37 @@ listener:
       success_when: done
       result: ${body.data}
 ```
+
+### VoIP Trigger — Incoming Calls
+
+```yaml
+listener:
+  type: voip-trigger
+  host: 127.0.0.1
+  port: 8092
+  path: /calls
+  max_concurrent_count: 10
+  workflow: echo-call
+  input:
+    call_id: ${call.id}
+    caller: ${call.caller}
+```
+
+This configuration:
+- Accepts incoming Asterisk `chan_websocket` connections on `ws://127.0.0.1:8092/calls`
+- Runs the `echo-call` workflow for each call with `call.id` and `call.caller` mapped as input
+- Refuses further calls once ten are in progress
+
+### VoIP Trigger — Outbound-Only Carrier
+
+```yaml
+listener:
+  type: voip-trigger
+  port: 8092
+  path: /calls
+```
+
+Omitting `workflow` turns incoming calls away (`403 Forbidden`). The listener still carries the audio of outbound calls placed by a `voip-channel` component — it is required for outbound-call examples.
 
 ## Usage Patterns
 

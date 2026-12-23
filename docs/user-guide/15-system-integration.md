@@ -612,6 +612,77 @@ workflow:
 
 ---
 
+## 15.3-1 VoIP Trigger Listener
+
+The `voip-trigger` listener runs a workflow for each incoming phone call. Asterisk handles the telephony and streams call audio to the listener over a WebSocket; the workflow talks to the caller through a `voip-channel` component.
+
+```yaml
+listeners:
+  - type: voip-trigger
+    driver: asterisk
+    port: 8092
+    path: /calls
+    workflow: echo-call
+    input:
+      call_id: ${call.id}
+
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    actions:
+      - id: listen
+        method: receive
+        call: ${input.call_id}
+      - id: speak
+        method: send
+        call: ${input.call_id}
+        audio: ${input.audio}
+```
+
+| Listener field | Default | Description |
+|---|---|---|
+| `host`, `port`, `path` | `127.0.0.1`, `8092`, `/` | Where Asterisk connects |
+| `username`, `password` | none | Credentials Asterisk must present |
+| `auto_answer` | `true` | Answer on arrival; when `false`, ring until an `answer` action |
+| `hangup_on_finish` | `true` | Hang up when the workflow finishes |
+| `max_concurrent_count` | `0` | Refuse calls beyond this number; `0` is unbounded |
+
+`${call.id}`, `${call.caller}`, `${call.callee}`, `${call.channel_id}` and `${call.sample_rate}` are available in `input`.
+
+| `voip-channel` method | Result |
+|---|---|
+| `dial` | `id` and `status`: `answered`, `no-answer`, `busy`, `declined`, `unavailable` or `failed` |
+| `answer` | Call details |
+| `receive` | PCM stream of the caller's voice, until the call ends |
+| `send` | `status`: `completed`, `interrupted` (flushed) or `ended` (hung up) |
+| `flush` | Stops the current `send` and drops audio not heard yet |
+| `hangup` | None |
+
+To place calls, add a `manager` connection to the component and use `dial`. The listener is still needed, because it carries the audio of outgoing calls too; leave out its `workflow` to refuse incoming calls.
+
+```yaml
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    manager:
+      username: model-compose
+      password: ${env.ASTERISK_MANAGER_PASSWORD}
+    actions:
+      - id: dial
+        method: dial
+        to: PJSIP/${input.number}@trunk
+        caller_id: ${input.caller_id}
+        timeout: 30s
+```
+
+Not being answered is a result, not an error, so branch on `status` with an `if` or `switch` job. The call is hung up when the workflow that placed it finishes, unless `hangup_on_finish` is `false`; hang up explicitly when one workflow places many calls.
+
+See `examples/integrations/voip` for the Asterisk side.
+
+---
+
 ## 15.4 Gateways - HTTP Tunneling
 
 Gateways are tunneling services for exposing locally running services to the internet. Useful for testing webhooks in development or when external access to local services is needed.

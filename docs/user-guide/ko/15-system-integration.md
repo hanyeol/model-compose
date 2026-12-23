@@ -612,6 +612,77 @@ workflow:
 
 ---
 
+## 15.3-1 VoIP Trigger 리스너
+
+`voip-trigger` 리스너는 걸려오는 전화 통화마다 워크플로우를 실행합니다. Asterisk가 통신 처리와 통화 오디오를 WebSocket을 통해 리스너로 스트리밍하며, 워크플로우는 `voip-channel` 컴포넌트를 통해 통화 상대방과 대화합니다.
+
+```yaml
+listeners:
+  - type: voip-trigger
+    driver: asterisk
+    port: 8092
+    path: /calls
+    workflow: echo-call
+    input:
+      call_id: ${call.id}
+
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    actions:
+      - id: listen
+        method: receive
+        call: ${input.call_id}
+      - id: speak
+        method: send
+        call: ${input.call_id}
+        audio: ${input.audio}
+```
+
+| 리스너 필드 | 기본값 | 설명 |
+|---|---|---|
+| `host`, `port`, `path` | `127.0.0.1`, `8092`, `/` | Asterisk가 접속하는 위치 |
+| `username`, `password` | 없음 | Asterisk가 제시해야 하는 자격 증명 |
+| `auto_answer` | `true` | 수신 즉시 응답, `false`이면 `answer` 액션이 호출될 때까지 벨이 울림 |
+| `hangup_on_finish` | `true` | 워크플로우 종료 시 통화를 끊음 |
+| `max_concurrent_count` | `0` | 이 개수를 초과하는 통화는 거부, `0`은 무제한 |
+
+`input`에서 `${call.id}`, `${call.caller}`, `${call.callee}`, `${call.channel_id}`, `${call.sample_rate}`를 사용할 수 있습니다.
+
+| `voip-channel` 메서드 | 결과 |
+|---|---|
+| `dial` | `id` 및 `status`: `answered`, `no-answer`, `busy`, `declined`, `unavailable` 또는 `failed` |
+| `answer` | 통화 상세 정보 |
+| `receive` | 통화가 끝날 때까지의 상대방 음성 PCM 스트림 |
+| `send` | `status`: `completed`, `interrupted`(flush됨) 또는 `ended`(통화 종료됨) |
+| `flush` | 현재 `send`를 중단하고 아직 들려주지 않은 오디오를 버림 |
+| `hangup` | 없음 |
+
+발신 통화를 걸려면 컴포넌트에 `manager` 연결을 추가하고 `dial`을 사용합니다. 발신 통화의 오디오도 리스너가 전달하므로 리스너는 여전히 필요합니다. 수신 통화를 받고 싶지 않다면 리스너의 `workflow`를 비워 두세요.
+
+```yaml
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    manager:
+      username: model-compose
+      password: ${env.ASTERISK_MANAGER_PASSWORD}
+    actions:
+      - id: dial
+        method: dial
+        to: PJSIP/${input.number}@trunk
+        caller_id: ${input.caller_id}
+        timeout: 30s
+```
+
+응답되지 않은 통화는 오류가 아니라 하나의 결과이므로, `if` 또는 `switch` 잡으로 `status`에 따라 분기하세요. 통화를 건 워크플로우가 끝나면 `hangup_on_finish`가 `false`가 아닌 한 통화는 자동으로 끊깁니다. 하나의 워크플로우가 여러 통화를 걸 때는 명시적으로 통화를 끊으세요.
+
+Asterisk 측 설정은 `examples/integrations/voip`를 참고하세요.
+
+---
+
 ## 15.4 게이트웨이 - HTTP 터널링
 
 게이트웨이는 로컬에서 실행 중인 서비스를 인터넷에 공개하기 위한 터널링 서비스입니다. 개발 환경에서 웹훅을 테스트하거나 외부에서 로컬 서비스에 접근해야 할 때 유용합니다.

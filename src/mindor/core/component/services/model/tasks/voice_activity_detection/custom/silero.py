@@ -163,12 +163,13 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
                     segment = segmenter.feed(prob, offset)
 
                     if segment is not None:
-                        # audio_length is not known ahead of time; clamp trailing padding to current offset + pad.
+                        # audio_length = samples consumed so far (current frame already appended);
+                        # clamps trailing pad to what we actually have.
                         chunk = {
                             "type": "segment",
                             **self._build_padded_segment(
                                 *segment,
-                                offset + segmenter.speech_pad_samples,
+                                offset + window_size,
                                 sample_rate,
                                 segmenter.speech_pad_samples,
                             )
@@ -178,7 +179,9 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
                             padded_start = max(0, segment[0] - segmenter.speech_pad_samples)
                             padded_end = min(offset + window_size, segment[1] + segmenter.speech_pad_samples)
                             chunk["audio"] = _encode_pcm_segment(frame_buffer.extract(padded_start, padded_end), sample_rate)
-                            frame_buffer.trim_before(padded_end)
+                            # Retain the last speech_pad_samples for the next trigger's pre-pad —
+                            # trimming to padded_end would discard lookback when 2*pad > min_silence.
+                            frame_buffer.trim_before(offset + window_size - segmenter.speech_pad_samples)
 
                         yield chunk
                     elif not segmenter.triggered and segmenter.temp_end == 0:

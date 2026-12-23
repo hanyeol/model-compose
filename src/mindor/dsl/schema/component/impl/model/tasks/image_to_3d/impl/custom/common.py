@@ -7,3 +7,4 @@ class ImageTo3DModelFamily(str, Enum):
     WORLD_MIRROR = "world-mirror"
     HI3D        = "hi3d"
     TRIPOSPLAT  = "triposplat"
+    IDOL        = "idol"

@@ -96,6 +96,7 @@ class WorkflowRunner:
         pending_jobs: Dict[str, Job],
         routing_jobs: Dict[str, Job],
     ) -> Any:
+        routing_target_ids: Set[str] = { target_id for job in self.jobs.values() for target_id in job.get_routing_jobs() }
         running_job_ids: Set[str] = set()
         completed_job_ids: Set[str] = set()
         skipped_job_ids: Set[str] = set()
@@ -123,14 +124,15 @@ class WorkflowRunner:
 
         try:
             while pending_jobs:
-                # Propagate skip to any pending job whose dependencies can no
-                # longer be satisfied (every candidate in each AND group is
-                # already skipped). Fixed-point loop because skipping one job
-                # may dead-lock the next.
+                # Propagate skip to pending jobs with dead deps and to routing
+                # candidates whose potential sources have all been resolved.
+                # Fixed-point loop because each skip can cascade to the next.
                 while True:
                     skippable_jobs = [ job for job in pending_jobs.values() if self._is_skippable_job(job, completed_job_ids, skipped_job_ids) ]
+                    reachable_routing_job_ids = self._get_reachable_routing_job_ids(pending_jobs, running_job_ids, routing_jobs)
+                    skippable_routing_job_ids = [ job_id for job_id in list(routing_jobs.keys()) if job_id not in reachable_routing_job_ids ]
 
-                    if not skippable_jobs:
+                    if not skippable_jobs and not skippable_routing_job_ids:
                         break
 
                     for job in skippable_jobs:
@@ -138,6 +140,12 @@ class WorkflowRunner:
                         del pending_jobs[job.id]
 
                         logging.debug("[task-%s] Job '%s:%s' skipped: no reachable dependencies.", context.task_id, job.id, self.id)
+
+                    for job_id in skippable_routing_job_ids:
+                        skipped_job_ids.add(job_id)
+                        del routing_jobs[job_id]
+
+                        logging.debug("[task-%s] Routing target '%s:%s' skipped: no live routing source.", context.task_id, job_id, self.id)
 
                 if not pending_jobs:
                     break
@@ -242,21 +250,31 @@ class WorkflowRunner:
                         next_job_id = completed_job_output.job_id
                         job_elapsed = job_time_trackers[completed_job_id].elapsed()
 
-                        # Unrouted candidates are dead for this run. Move them
-                        # out of routing_jobs so skip propagation can dead-lock
-                        # their downstream dependents.
-                        for unrouted_id in self.jobs[completed_job_id].get_routing_jobs() - { next_job_id }:
-                            if unrouted_id in routing_jobs:
-                                del routing_jobs[unrouted_id]
-                                skipped_job_ids.add(unrouted_id)
+                        if next_job_id is not None and next_job_id not in self.jobs:
+                            raise RuntimeError(f"Job '{completed_job_id}' routed to unknown target '{next_job_id}'.")
 
-                        if next_job_id in completed_job_ids:
-                            rewind_job_ids = self._get_dependent_job_ids(next_job_id, completed_job_ids | { completed_job_id })
+                        # Rewind the chosen target if it has already finished.
+                        # Pull in everything downstream of it via depends_on
+                        # and routing so the fresh routing decision can take
+                        # effect; peer rewound routing targets go back to
+                        # routing_jobs to await a new selection.
+                        if next_job_id in completed_job_ids or next_job_id in skipped_job_ids:
+                            rewind_job_ids = self._get_dependent_job_ids(next_job_id, completed_job_ids | skipped_job_ids | { completed_job_id })
 
                             for rewind_job_id in rewind_job_ids:
                                 completed_job_ids.discard(rewind_job_id)
+                                skipped_job_ids.discard(rewind_job_id)
                                 context.sources["jobs"].pop(rewind_job_id, None)
-                                pending_jobs[rewind_job_id] = create_job(rewind_job_id, self.jobs[rewind_job_id], self.global_configs)
+                                job_time_trackers.pop(rewind_job_id, None)
+
+                                new_job = create_job(rewind_job_id, self.jobs[rewind_job_id], self.global_configs)
+
+                                if rewind_job_id != next_job_id and rewind_job_id in routing_target_ids:
+                                    routing_jobs[rewind_job_id] = new_job
+                                    pending_jobs.pop(rewind_job_id, None)
+                                else:
+                                    pending_jobs[rewind_job_id] = new_job
+                                    routing_jobs.pop(rewind_job_id, None)
 
                             if completed_job_id in rewind_job_ids:
                                 is_job_completed = False
@@ -293,9 +311,7 @@ class WorkflowRunner:
                                 raise
 
                             running_job_ids.add(next_job_id)
-                        else:
-                            context.complete_job(completed_job_id, completed_job_output)
-
+                        elif next_job_id is None:
                             await context.job_event_notifier.notify(
                                 "completed",
                                 completed_job_id,
@@ -306,6 +322,24 @@ class WorkflowRunner:
                             )
 
                             logging.info("[task-%s] Job '%s:%s' completed without routing.", context.task_id, completed_job_id, self.id)
+                        elif next_job_id in pending_jobs or next_job_id in running_job_ids:
+                            # Rewound into pending (or already in flight);
+                            # the main loop will schedule it on next pass.
+                            await context.job_event_notifier.notify(
+                                "routed",
+                                completed_job_id,
+                                self.jobs[completed_job_id].type.value,
+                                context=context,
+                                elapsed=job_elapsed,
+                                next_job_id=next_job_id
+                            )
+
+                            logging.info("[task-%s] Routing to job '%s' from job '%s'.", context.task_id, next_job_id, completed_job_id)
+                        else:
+                            raise RuntimeError(
+                                f"Job '{completed_job_id}' routed to '{next_job_id}', "
+                                f"but '{next_job_id}' is not pending, running, or a live routing candidate."
+                            )
                     else:
                         if isinstance(completed_job_output, (StreamIterator, AsyncIterator)):
                             job_time_tracker = job_time_trackers[completed_job_id]
@@ -361,17 +395,6 @@ class WorkflowRunner:
                                 output = { **output, **completed_job_output }
                             else:
                                 output = completed_job_output
-
-                        # on_error.to never fired for this job. Retire the
-                        # fallback target so its dependents skip-propagate.
-                        completed_job = self.jobs[completed_job_id]
-
-                        if completed_job.on_error and completed_job.on_error.to:
-                            error_job_id = completed_job.on_error.to
-
-                            if error_job_id in routing_jobs:
-                                del routing_jobs[error_job_id]
-                                skipped_job_ids.add(error_job_id)
 
                     running_job_ids.remove(completed_job_id)
                     del scheduled_job_tasks[completed_job_id]
@@ -513,7 +536,33 @@ class WorkflowRunner:
         return True
 
     def _is_terminal_job(self, job_id: str) -> bool:
-        return all(job_id not in self._flatten_job_depends_on(job) for other_id, job in self.jobs.items() if other_id != job_id)
+        for other_id, other_job in self.jobs.items():
+            if other_id == job_id:
+                continue
+
+            if job_id in self._flatten_job_depends_on(other_job):
+                return False
+
+        return True
+
+    def _get_reachable_routing_job_ids(
+        self,
+        pending_jobs: Dict[str, Job],
+        running_job_ids: Set[str],
+        routing_jobs: Dict[str, Job],
+    ) -> Set[str]:
+        reachable: Set[str] = set()
+        frontier: List[str] = [ *pending_jobs.keys(), *running_job_ids ]
+
+        while frontier:
+            job_id = frontier.pop()
+
+            for target_id in self.jobs[job_id].get_routing_jobs():
+                if target_id in routing_jobs and target_id not in reachable:
+                    reachable.add(target_id)
+                    frontier.append(target_id)
+
+        return reachable
 
     def _get_dependent_job_ids(self, root_job_id: str, candidate_job_ids: Set[str]) -> Set[str]:
         dependents: Set[str] = set()
@@ -527,6 +576,11 @@ class WorkflowRunner:
             for other_id, other_job in self.jobs.items():
                 if job_id in self._flatten_job_depends_on(other_job):
                     _visit(other_id)
+
+            # Routing-downstream: a rewound router must also reset the branch
+            # it previously chose so a new routing decision can pick differently.
+            for target_id in self.jobs[job_id].get_routing_jobs():
+                _visit(target_id)
 
         _visit(root_job_id)
 

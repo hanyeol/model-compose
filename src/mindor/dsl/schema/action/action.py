@@ -60,6 +60,7 @@ ActionConfig = Union[
     AudioSynchronizerActionConfig,
     AudioPlaybackActionConfig,
     AudioMixerActionConfig,
+    VoipChannelActionConfig,
     Model3DLoaderActionConfig,
     Model3DConverterActionConfig,
     Model3DRendererActionConfig,

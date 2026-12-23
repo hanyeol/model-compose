@@ -63,6 +63,7 @@ from .audio_silence_detector import *
 from .audio_synchronizer import *
 from .audio_playback import *
 from .audio_mixer import *
+from .voip_channel import *
 from .music_segment_detector import *
 from .music_analyzer import *
 from .music_pitch_corrector import *

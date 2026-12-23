@@ -75,6 +75,7 @@ ComponentConfig = Annotated[
         AudioSynchronizerComponentConfig,
         AudioPlaybackComponentConfig,
         AudioMixerComponentConfig,
+        VoipChannelComponentConfig,
         Model3DLoaderComponentConfig,
         Model3DConverterComponentConfig,
         Model3DRendererComponentConfig,

@@ -65,6 +65,7 @@ class ComponentType(str, Enum):
     AUDIO_SYNCHRONIZER                = "audio-synchronizer"
     AUDIO_PLAYBACK                    = "audio-playback"
     AUDIO_MIXER                       = "audio-mixer"
+    VOIP_CHANNEL                      = "voip-channel"
     MUSIC_SEGMENT_DETECTOR            = "music-segment-detector"
     MUSIC_ANALYZER                    = "music-analyzer"
     MUSIC_PITCH_CORRECTOR             = "music-pitch-corrector"

@@ -1,6 +1,6 @@
 # `image-to-3d`
 
-Custom families: `anigen`, `pixal3d`, `pixal3d-mv`, `world-mirror`, `hi3d`, `triposplat`. **All six require `runtime: virtualenv`**. Pick `anigen` for rigged characters, `pixal3d` / `pixal3d-mv` for PBR meshes (single-view or posed multi-view), `world-mirror` for scene-scale multi-view reconstruction, `triposplat` for 3DGS, and `hi3d` to refine a coarse mesh another component produced.
+Custom families: `anigen`, `pixal3d`, `pixal3d-mv`, `world-mirror`, `hi3d`, `triposplat`, `idol`. **All seven require `runtime: virtualenv`**. Pick `anigen` for rigged characters, `pixal3d` / `pixal3d-mv` for PBR meshes (single-view or posed multi-view), `world-mirror` for scene-scale multi-view reconstruction, `triposplat` or `idol` for 3DGS, and `hi3d` to refine a coarse mesh another component produced.
 
 ---
 
@@ -211,4 +211,49 @@ VAST-AI's single-image to 3D Gaussian splat model (SIGGRAPH 2026). Uses a Densit
         guidance_scale: ${input.guidance_scale as number | 3.0}
         num_gaussians: ${input.num_gaussians as integer | 262144}
         erode_radius: ${input.erode_radius as integer | 1}
+  ```
+
+---
+
+### Idol
+
+speridlabs's single-image to 3D Gaussian splat model. Flow-matching DiT + octree + Gaussian decoders with a user-chosen count up to 1,048,576 — the 1M ceiling is useful for hair, foliage, and soft silhouettes. Writes `.ply` (SparkJS / SuperSplat / Three.js compatible); BiRefNet background removal is built in. `fast: true` swaps in a fused CUDA kernel path (Ampere+, `kernels==0.19.0`) for sub-2 s inference on consumer GPUs.
+
+Two image encoders are gated on Hugging Face (`facebook/dinov3-vith16plus-pretrain-lvd1689m`, `black-forest-labs/FLUX.2-dev`); the YAML below wires them to ungated byte-identical mirrors so no access request is needed. The `allow_patterns: ["vae/*"]` filter on the FLUX.2 mirror keeps the download to the ~165 MB VAE subfolder instead of pulling the full 32B DiT alongside it.
+
+- **Checkpoints**: `speridlabs/idol` + two encoder mirrors (`bschooled/dinov3-vith16plus-pretrain-lvd1689m`, `unsloth/FLUX.2-dev`)
+- **Format / Driver**: `ply` / `custom` (`idol`)
+- **Devices**: CUDA (Ampere+ for `fast`; MPS / CPU also work without `fast`)
+- **Runtime**: `virtualenv` (installs `idol-sdk` from GitHub; no PyPI release)
+- **Demands (estimated)**: ~7-8 GB VRAM at 262k Gaussians; higher at 1M
+- **License**: Apache-2.0 (code) + speridlabs upstream research license (weights)
+- **YAML snippet**:
+  ```yaml
+  component:
+    type: model
+    task: image-to-3d
+    driver: custom
+    family: idol
+    model: speridlabs/idol
+    device: cuda
+    runtime: virtualenv
+    # Swap the two gated encoders for ungated mirrors.
+    dinov3:
+      repository: bschooled/dinov3-vith16plus-pretrain-lvd1689m
+    flux2_vae:
+      repository: unsloth/FLUX.2-dev
+      allow_patterns: ["vae/*"]  # only the ~165 MB VAE subfolder
+    dinov3_dtype: bf16   # bf16 | fp32
+    optimize: true       # CUDA-only: torch.compile, batched CFG, TF32, cuDNN SDPA
+    fast: false          # fused CUDA kernels; requires Ampere+ and kernels==0.19.0
+    max_concurrent_count: 1
+    action:
+      image: ${input.image as image}
+      seed: ${input.seed as integer}
+      params:
+        mode: ${input.mode as string | synthetic}  # synthetic | real
+        steps: ${input.steps as integer | 50}
+        cfg_strength: ${input.cfg_strength as number | 3.0}
+        rescale_t: ${input.rescale_t as number | 3.0}
+        num_gaussians: ${input.num_gaussians as integer | 262144}  # 32768..1048576
   ```

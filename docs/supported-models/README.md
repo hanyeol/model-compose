@@ -55,6 +55,7 @@ The snippets omit the surrounding `controller:` / `workflow:` blocks — pair th
 - [hand-detection.md](hand-detection.md) — Hand landmarks (MediaPipe).
 - [active-speaker-detection.md](active-speaker-detection.md) — AV active-speaker scoring.
 - [human-mesh-recovery.md](human-mesh-recovery.md) — Image/video → SMPL mesh.
+- [face-mesh-recovery.md](face-mesh-recovery.md) — Image → GNM Head mesh + 729 dense facial landmarks.
 
 ### Audio & speech
 - [speech-to-text.md](speech-to-text.md) — ASR (Whisper, Voxtral, etc.).

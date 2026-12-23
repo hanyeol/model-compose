@@ -68,7 +68,27 @@ class HuggingfaceImageTextScoringTaskAction(ImageTextScoringTaskAction):
         """Return (cosines, logits) as N_img × N_text tensors. logits is None if the model has no logit_scale."""
         import torch
 
-        inputs = self.processor(images=images, text=texts, return_tensors="pt", padding=True, truncation=True)
+        # SigLIP's text tower pools the last position and is trained with texts padded to a fixed length,
+        # so dynamic padding corrupts the pooled representation and makes scores depend on batch-mate lengths.
+        if self.driver.config.architecture == HuggingfaceImageTextScoringModelArchitecture.SIGLIP:
+            max_length = self.model.config.text_config.max_position_embeddings
+            inputs = self.processor(
+                images=images,
+                text=texts,
+                return_tensors="pt",
+                padding="max_length",
+                max_length=max_length,
+                truncation=True,
+            )
+        else:
+            inputs = self.processor(
+                images=images,
+                text=texts,
+                return_tensors="pt",
+                padding=True,
+                truncation=True
+            )
+
         inputs = { key: value.to(self.device) for key, value in inputs.items() }
 
         with torch.inference_mode():

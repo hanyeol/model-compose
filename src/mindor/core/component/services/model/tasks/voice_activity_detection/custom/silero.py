@@ -8,8 +8,10 @@ from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, VoiceActivityDetectionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.foundation.streaming.audio import AudioBufferStreamer
+from mindor.core.foundation.streaming.audio import AudioBufferStreamer, PcmStreamResource
 from mindor.core.foundation.streaming.media import MediaSource
+from mindor.core.utils.audio import encode_waveform_to_pcm
+from mindor.core.utils.numpy.buffers import FrameRingBuffer
 from ......base import ComponentActionContext
 from ....base import ModelTaskDriver
 from ..common import VoiceActivityDetectionTaskAction, VoiceSegmenter
@@ -128,7 +130,7 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
             return_seconds=False,
         )
 
-        return [ self._build_segment(tensor, timestamp, sample_rate) for timestamp in timestamps ]
+        return [ self._build_segment(tensor, timestamp, sample_rate, params["return_audio"]) for timestamp in timestamps ]
 
     async def _stream_detections(
         self,
@@ -142,6 +144,11 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
         segmenter = self._create_segmenter(sample_rate, params)
         offset = 0  # samples consumed so far
 
+        if params["return_audio"]:
+            frame_buffer = FrameRingBuffer(window_size)
+        else:
+            frame_buffer = None
+
         self.model.reset_states()
 
         try:
@@ -150,28 +157,56 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
                     tensor = torch.from_numpy(frame)
                     prob = self.model(tensor, sample_rate).item()
 
+                    if params["return_audio"]:
+                        frame_buffer.append(frame)
+
                     segment = segmenter.feed(prob, offset)
 
                     if segment is not None:
                         # audio_length is not known ahead of time; clamp trailing padding to current offset + pad.
-                        yield { "type": "segment", **self._build_padded_segment(
-                            *segment,
-                            offset + segmenter.speech_pad_samples,
-                            sample_rate,
-                            segmenter.speech_pad_samples,
-                        ) }
+                        chunk = {
+                            "type": "segment",
+                            **self._build_padded_segment(
+                                *segment,
+                                offset + segmenter.speech_pad_samples,
+                                sample_rate,
+                                segmenter.speech_pad_samples,
+                            )
+                        }
+
+                        if params["return_audio"]:
+                            padded_start = max(0, segment[0] - segmenter.speech_pad_samples)
+                            padded_end = min(offset + window_size, segment[1] + segmenter.speech_pad_samples)
+                            chunk["audio"] = _encode_pcm_segment(frame_buffer.extract(padded_start, padded_end), sample_rate)
+                            frame_buffer.trim_before(padded_end)
+
+                        yield chunk
+                    elif not segmenter.triggered and segmenter.temp_end == 0:
+                        if params["return_audio"]:
+                            # Idle: retain only speech_pad_samples of lookback for the next trigger.
+                            frame_buffer.trim_before(offset + window_size - segmenter.speech_pad_samples)
 
                     offset += window_size
 
             trailing = segmenter.flush(offset)
 
             if trailing is not None:
-                yield { "type": "segment", **self._build_padded_segment(
-                    *trailing,
-                    offset,
-                    sample_rate,
-                    segmenter.speech_pad_samples,
-                ) }
+                chunk = {
+                    "type": "segment",
+                    **self._build_padded_segment(
+                        *trailing,
+                        offset,
+                        sample_rate,
+                        segmenter.speech_pad_samples,
+                    )
+                }
+
+                if params["return_audio"]:
+                    padded_start = max(0, trailing[0] - segmenter.speech_pad_samples)
+                    padded_end = min(offset, trailing[1] + segmenter.speech_pad_samples)
+                    chunk["audio"] = _encode_pcm_segment(frame_buffer.extract(padded_start, padded_end), sample_rate)
+
+                yield chunk
         finally:
             self.model.reset_states()
 
@@ -195,15 +230,30 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
             speech_pad_samples=int(params["speech_padding_time"] * sample_rate),
         )
 
-    def _build_segment(self, waveform: torch.Tensor, timestamp: Dict[str, int], sample_rate: int) -> Dict[str, Any]:
+    def _build_segment(
+        self,
+        waveform: torch.Tensor,
+        timestamp: Dict[str, int],
+        sample_rate: int,
+        return_audio: bool,
+    ) -> Dict[str, Any]:
         start_sample = int(timestamp["start"])
         end_sample = int(timestamp["end"])
 
-        return {
+        segment: Dict[str, Any] = {
             "start_time": start_sample / sample_rate,
             "end_time":   end_sample / sample_rate,
             "confidence": self._compute_confidence(waveform, start_sample, end_sample, sample_rate),
         }
+
+        # silero's returned timestamps already include its own speech_pad_ms, so
+        # the slice below carries the full padded segment.
+        if return_audio:
+            clamped_start = max(0, start_sample)
+            clamped_end = min(int(waveform.shape[-1]), end_sample)
+            segment["audio"] = _encode_pcm_segment(waveform[clamped_start:clamped_end], sample_rate)
+
+        return segment
 
     def _build_padded_segment(
         self,
@@ -293,3 +343,13 @@ class SileroVoiceActivityDetectionTaskDriver(ModelTaskDriver):
             self.model,
             self.device
         ).run(context)
+
+def _encode_pcm_segment(waveform: Any, sample_rate: int) -> PcmStreamResource:
+    pcm_bytes, channels = encode_waveform_to_pcm(waveform, format="s16le")
+
+    return PcmStreamResource(pcm_bytes, attrs={
+        "sample_rate": sample_rate,
+        "channels":    channels,
+        "bit_depth":   16,
+        "format":      "s16le",
+    })

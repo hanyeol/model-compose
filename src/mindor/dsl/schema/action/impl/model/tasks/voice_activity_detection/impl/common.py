@@ -12,6 +12,7 @@ class VoiceActivityDetectionParamsConfig(BaseModel):
 class VoiceActivityDetectionModelActionConfig(CommonModelActionConfig):
     audio: Union[str, List[str]] = Field(..., description="Audio to analyze, or a list of audios.")
     sample_rate: Union[int, str] = Field(default=16000, description="Sample rate of the input audio in Hz; typically 16000 or 8000.")
+    return_audio: Union[bool, str] = Field(default=False, description="Whether each detected segment's PCM audio is included alongside its timestamps in the result.")
     batch_size: Union[int, str] = Field(default=1, description="Number of audio inputs processed per batch.")
     streaming: Union[bool, str] = Field(default=False, description="Whether detected speech segments are emitted incrementally as they are confirmed.")
     params: VoiceActivityDetectionParamsConfig = Field(default_factory=VoiceActivityDetectionParamsConfig, description="Threshold and duration parameters controlling voice activity detection.")

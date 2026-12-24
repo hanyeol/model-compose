@@ -8,11 +8,11 @@ class CustomPoseDetectionTaskDriver:
         config = owner.config
 
         if config.family == PoseDetectionModelFamily.BLAZEPOSE:
-            from .mediapipe import BlazePosePoseDetectionTaskDriver
+            from .blazepose import BlazePosePoseDetectionTaskDriver
             return BlazePosePoseDetectionTaskDriver(owner, daemon)
 
         if config.family == PoseDetectionModelFamily.YOLO:
-            from .ultralytics import YoloPoseDetectionTaskDriver
+            from .yolo import YoloPoseDetectionTaskDriver
             return YoloPoseDetectionTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

@@ -1,5 +1,5 @@
 from .common import *
 from .insightface import *
-from .mediapipe import *
-from .ultralytics import *
+from .blazeface import *
+from .yolo import *
 from .custom import *

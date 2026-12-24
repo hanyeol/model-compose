@@ -1,3 +1,3 @@
 from .common import *
-from .mediapipe import *
+from .blazehand import *
 from .custom import *

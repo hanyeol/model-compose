@@ -8,7 +8,7 @@ class CustomImageSegmentationTaskDriver:
         config = owner.config
 
         if config.family == ImageSegmentationModelFamily.SAM:
-            from .ultralytics import SamImageSegmentationTaskDriver
+            from .sam import SamImageSegmentationTaskDriver
             return SamImageSegmentationTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

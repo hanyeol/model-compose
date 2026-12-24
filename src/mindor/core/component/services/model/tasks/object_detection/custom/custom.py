@@ -8,7 +8,7 @@ class CustomObjectDetectionTaskDriver:
         config = owner.config
 
         if config.family == ObjectDetectionModelFamily.YOLO:
-            from .ultralytics import YoloObjectDetectionTaskDriver
+            from .yolo import YoloObjectDetectionTaskDriver
             return YoloObjectDetectionTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

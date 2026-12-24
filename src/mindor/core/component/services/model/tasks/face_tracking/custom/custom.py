@@ -12,7 +12,7 @@ class CustomFaceTrackingTaskDriver:
             return InsightfaceFaceTrackingTaskDriver(owner, daemon)
 
         if config.family == FaceTrackingModelFamily.YOLO:
-            from .ultralytics import YoloFaceTrackingTaskDriver
+            from .yolo import YoloFaceTrackingTaskDriver
             return YoloFaceTrackingTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

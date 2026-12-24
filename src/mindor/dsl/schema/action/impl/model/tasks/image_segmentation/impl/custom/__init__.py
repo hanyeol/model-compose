@@ -1,2 +1,2 @@
-from .ultralytics import *
+from .sam import *
 from .custom import *

@@ -353,7 +353,9 @@ class WanVideoToVideoTaskDriver(ModelTaskDriver):
         # The preprocess modules under wan/modules/animate/preprocess import each other with
         # bare `from pose2d import ...` statements, so the directory must be on sys.path.
         import wan as wan_pkg
+
         preprocess_dir = os.path.join(os.path.dirname(wan_pkg.__file__), "modules", "animate", "preprocess")
+
         if preprocess_dir not in sys.path:
             sys.path.insert(0, preprocess_dir)
 

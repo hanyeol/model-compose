@@ -1,6 +1,6 @@
 from typing import Union, Annotated
 from pydantic import Field
-from .mediapipe import BlazeHandHandDetectionModelComponentConfig
+from .blazehand import BlazeHandHandDetectionModelComponentConfig
 
 CustomHandDetectionModelComponentConfig = Annotated[
     Union[

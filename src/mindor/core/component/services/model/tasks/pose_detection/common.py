@@ -48,6 +48,7 @@ class PoseDetectionTaskAction(ModelTaskComponentAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         max_detection_count      = await context.render_scalar(self.config.max_detection_count, int)
         skeleton_format          = await context.render_scalar(self.config.skeleton_format, str)
+        crop_margin_ratio        = await context.render_scalar(self.config.crop_margin_ratio, float)
         return_keypoints         = await context.render_scalar(self.config.return_keypoints, bool)
         return_keypoints_3d      = await context.render_scalar(self.config.return_keypoints_3d, bool)
         return_segmentation_mask = await context.render_scalar(self.config.return_segmentation_mask, bool)
@@ -63,6 +64,9 @@ class PoseDetectionTaskAction(ModelTaskComponentAction):
         if skeleton_format not in ("natural", "openpose"):
             raise ValueError(f"'skeleton_format' must be 'natural' or 'openpose', got {skeleton_format!r}")
 
+        if crop_margin_ratio < 0.0:
+            raise ValueError(f"'crop_margin_ratio' must be >= 0.0, got {crop_margin_ratio}")
+
         for name, value in [
             ("min_confidence",          min_confidence),
             ("min_presence_confidence", min_presence_confidence),
@@ -74,6 +78,7 @@ class PoseDetectionTaskAction(ModelTaskComponentAction):
         return {
             "max_detection_count":      max_detection_count,
             "skeleton_format":          skeleton_format,
+            "crop_margin_ratio":        crop_margin_ratio,
             "return_keypoints":         return_keypoints,
             "return_keypoints_3d":      return_keypoints_3d,
             "return_segmentation_mask": return_segmentation_mask,

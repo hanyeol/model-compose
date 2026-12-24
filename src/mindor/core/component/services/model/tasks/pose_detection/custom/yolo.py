@@ -91,7 +91,7 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
             else:
                 keypoints = None
 
-            pose["bounding_box"] = self._serialize_bounding_box(boxes_xyxy[index])
+            pose["bounding_box"] = self._serialize_bounding_box(boxes_xyxy[index], width, height, params["crop_margin_ratio"])
             pose["score"] = float(boxes_confidences[index])
 
             if params["return_keypoints"]:
@@ -132,10 +132,23 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
 
         return keypoints
 
-    def _serialize_bounding_box(self, box_xyxy: np.ndarray) -> Dict[str, int]:
+    def _serialize_bounding_box(self, box_xyxy: np.ndarray, width: int, height: int, padding: float) -> Dict[str, int]:
         x1, y1, x2, y2 = box_xyxy
 
-        return { "x": int(x1), "y": int(y1), "width": int(x2 - x1), "height": int(y2 - y1) }
+        if padding > 0.0:
+            box_w = x2 - x1
+            box_h = y2 - y1
+            x1 -= box_w * padding
+            y1 -= box_h * padding
+            x2 += box_w * padding
+            y2 += box_h * padding
+
+        x1 = max(0, int(x1))
+        y1 = max(0, int(y1))
+        x2 = min(width, int(x2))
+        y2 = min(height, int(y2))
+
+        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
 
 class YoloPoseDetectionTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):

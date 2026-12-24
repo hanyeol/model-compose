@@ -86,7 +86,8 @@ class BlazePosePoseDetectionTaskAction(PoseDetectionTaskAction):
             pose: Dict[str, Any] = {}
 
             keypoints = self._serialize_keypoints(landmarks, width, height, params["min_presence_confidence"])
-            pose["bounding_box"] = topology.keypoints_to_bounding_box(keypoints)
+            bounding_box = topology.keypoints_to_bounding_box(keypoints)
+            pose["bounding_box"] = self._serialize_bounding_box(bounding_box, width, height, params["crop_margin_ratio"])
 
             if params["skeleton_format"] == "openpose":
                 keypoints = blazepose.to_body_18(keypoints)
@@ -115,6 +116,26 @@ class BlazePosePoseDetectionTaskAction(PoseDetectionTaskAction):
             "width":  width,
             "height": height,
         }
+
+    @staticmethod
+    def _serialize_bounding_box(box: Optional[Dict[str, int]], width: int, height: int, padding: float) -> Optional[Dict[str, int]]:
+        if box is None:
+            return None
+
+        x, y, w, h = box["x"], box["y"], box["width"], box["height"]
+
+        if padding > 0.0:
+            x -= int(w * padding)
+            y -= int(h * padding)
+            w += int(w * padding * 2)
+            h += int(h * padding * 2)
+
+        x1 = max(0, x)
+        y1 = max(0, y)
+        x2 = min(width, x + w)
+        y2 = min(height, y + h)
+
+        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
 
     def _serialize_keypoints(self, landmarks: List[NormalizedLandmark], width: int, height: int, min_visibility: float) -> List[Dict[str, Any]]:
         keypoints: List[Dict[str, Any]] = []

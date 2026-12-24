@@ -97,18 +97,17 @@ Idol 代码以 **Apache 2.0 License** 发布；模型权重遵循上游 speridla
 
 ### 组件字段
 
-| 字段           | 描述                                                                                    | 默认值               |
-|----------------|-----------------------------------------------------------------------------------------|----------------------|
-| `task`         | 必须为 `image-to-3d`。                                                                  | —                    |
-| `driver`       | 必须为 `custom`。                                                                       | —                    |
-| `family`       | 必须为 `idol`。                                                                         | —                    |
-| `model`        | Idol 模型仓库（HuggingFace 仓库或本地路径）。                                           | `speridlabs/idol`    |
-| `device`       | 计算设备。推荐 `cuda`；关闭 `fast` 时 `mps` / `cpu` 也可工作。                          | `auto`               |
-| `dinov3`       | 覆盖门控的 DINOv3 ViT-H+/16 编码器。接受 repo ID 或子模块配置。                         | upstream（门控）     |
-| `flux2_vae`    | 覆盖门控的 FLUX.2 VAE 编码器。接受 repo ID 或子模块配置。                               | upstream（门控）     |
-| `dinov3_dtype` | DINOv3 编码器精度（`bf16` 或 `fp32`）。                                                 | `bf16`               |
-| `optimize`     | 启用 CUDA 专属采样优化（torch.compile、批量 CFG、TF32、cuDNN SDPA）。                   | `true`               |
-| `fast`         | 使用融合 CUDA fast 采样器。需要 `kernels==0.19.0` 与 Ampere+（sm_80+）。                | `false`              |
+| 字段             | 描述                                                                                                                                              | 默认值               |
+|------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|
+| `task`           | 必须为 `image-to-3d`。                                                                                                                            | —                    |
+| `driver`         | 必须为 `custom`。                                                                                                                                 | —                    |
+| `family`         | 必须为 `idol`。                                                                                                                                   | —                    |
+| `model`          | Idol 模型仓库（HuggingFace 仓库或本地路径）。                                                                                                     | `speridlabs/idol`    |
+| `device`         | 计算设备。推荐 `cuda`；关闭 `fast` 时 `mps` / `cpu` 也可工作。                                                                                    | `auto`               |
+| `image_encoder`  | 覆盖图像条件编码器（当前为 DINOv3 ViT-H+/16）。标准子模块配置 — 在此处用 `precision`（`bfloat16` / `float16` / `float32`）控制编码器 dtype。      | upstream（门控）     |
+| `vae`            | 覆盖潜在 VAE（当前为 FLUX.2 VAE）。标准子模块配置。                                                                                               | upstream（门控）     |
+| `optimize`       | 启用 CUDA 专属采样优化（torch.compile、批量 CFG、TF32、cuDNN SDPA）。                                                                             | `true`               |
+| `fast`           | 使用融合 CUDA fast 采样器。需要 `kernels==0.19.0` 与 Ampere+（sm_80+）。                                                                          | `false`              |
 
 ### 动作字段
 
@@ -126,7 +125,7 @@ Idol 代码以 **Apache 2.0 License** 发布；模型权重遵循上游 speridla
 
 ## 说明
 
-- **两个门控编码器**：Idol 默认依赖 `facebook/dinov3-vith16plus-pretrain-lvd1689m` 与 `black-forest-labs/FLUX.2-dev`。两者在 Hugging Face 上都需要先接受条款才能下载。打包配置把它们换成 `bschooled/dinov3-vith16plus-pretrain-lvd1689m` 与 `unsloth/FLUX.2-dev`，均为非门控仓库，编码器部分的权重与上游 byte-identical。
+- **两个门控编码器**：Idol 默认依赖 `facebook/dinov3-vith16plus-pretrain-lvd1689m`（图像编码器）与 `black-forest-labs/FLUX.2-dev`（VAE）。两者在 Hugging Face 上都需要先接受条款才能下载。打包配置通过基于角色的 `image_encoder` / `vae` 字段把它们换成 `bschooled/dinov3-vith16plus-pretrain-lvd1689m` 与 `unsloth/FLUX.2-dev`，均为非门控仓库，编码器部分的权重与上游 byte-identical。
 - **FLUX.2 VAE 部分下载**：`unsloth/FLUX.2-dev` 同时托管 320 亿参数的完整 DiT 与 VAE。`allow_patterns: ["vae/*"]` 过滤器把下载量限制在约 165 MB —— FLUX.2 VAE 权重是 Idol 唯一需要的部分。
 - **GitHub pip 包**：idol-sdk 是可安装的 pip 包但未发布到 PyPI。驱动在首次 setup 时从 `speridlabs/idol-sdk@main` 安装。
 - **隔离运行时**：模型工作进程运行在 `.venv/idol`，使 idol 的 torch 构建不会与控制器的 site-packages 冲突。

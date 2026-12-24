@@ -22,17 +22,17 @@ component:
   device: cuda
   model: speridlabs/idol
   # Idol's two upstream image encoders are gated on Hugging Face
-  # (facebook/dinov3-vith16plus-pretrain-lvd1689m and black-forest-labs/FLUX.2-dev).
+  # (facebook/dinov3-vith16plus-pretrain-lvd1689m for `image_encoder`, black-forest-labs/FLUX.2-dev for `vae`).
   # Swap in ungated mirrors below; the DiT / decoder weights still come from the main `speridlabs/idol` repo.
-  dinov3:
+  image_encoder:
     repository: bschooled/dinov3-vith16plus-pretrain-lvd1689m
-  flux2_vae:
+    # `bfloat16` is the production default; `float32` is for debugging encoder-side numerics. `float16` is also accepted.
+    precision: bfloat16
+  vae:
     repository: unsloth/FLUX.2-dev
     # FLUX.2-dev also hosts the full 32B DiT; restrict the download to the VAE subfolder so only ~165MB is pulled.
     allow_patterns:
       - vae/*
-  # `bf16` is the production default; `fp32` is for debugging encoder-side numerics on CPU / MPS.
-  dinov3_dtype: bf16
   # CUDA-only: torch.compile, batched CFG, TF32 and cuDNN attention during sampling. No-op on MPS / CPU.
   optimize: true
   # Fused CUDA fast sampler. Requires `kernels==0.19.0` and Ampere+ (sm_80+). Disable on T4 / consumer Turing.

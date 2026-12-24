@@ -97,18 +97,17 @@ Idol 코드는 **Apache 2.0 License**로 공개되어 있고, 모델 가중치�
 
 ### 컴포넌트 필드
 
-| 필드           | 설명                                                                                    | 기본값               |
-|----------------|-----------------------------------------------------------------------------------------|----------------------|
-| `task`         | `image-to-3d`로 고정.                                                                   | —                    |
-| `driver`       | `custom`으로 고정.                                                                      | —                    |
-| `family`       | `idol`로 고정.                                                                          | —                    |
-| `model`        | Idol 모델 저장소(HuggingFace repo 또는 로컬 경로).                                      | `speridlabs/idol`    |
-| `device`       | 컴퓨트 디바이스. `cuda` 권장. `fast` 비활성화 시 `mps` / `cpu`도 동작.                  | `auto`               |
-| `dinov3`       | 게이트된 DINOv3 ViT-H+/16 인코더 오버라이드. repo ID 또는 서브모듈 설정 수용.           | upstream (게이트)    |
-| `flux2_vae`    | 게이트된 FLUX.2 VAE 인코더 오버라이드. repo ID 또는 서브모듈 설정 수용.                 | upstream (게이트)    |
-| `dinov3_dtype` | DINOv3 인코더 정밀도(`bf16` 또는 `fp32`).                                               | `bf16`               |
-| `optimize`     | CUDA 전용 샘플링 최적화(torch.compile, 배치 CFG, TF32, cuDNN SDPA).                     | `true`               |
-| `fast`         | fused CUDA fast 샘플러 사용. `kernels==0.19.0`과 Ampere+(sm_80+) 필요.                  | `false`              |
+| 필드             | 설명                                                                                                                                              | 기본값               |
+|------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|
+| `task`           | `image-to-3d`로 고정.                                                                                                                             | —                    |
+| `driver`         | `custom`으로 고정.                                                                                                                                | —                    |
+| `family`         | `idol`로 고정.                                                                                                                                    | —                    |
+| `model`          | Idol 모델 저장소(HuggingFace repo 또는 로컬 경로).                                                                                                | `speridlabs/idol`    |
+| `device`         | 컴퓨트 디바이스. `cuda` 권장. `fast` 비활성화 시 `mps` / `cpu`도 동작.                                                                            | `auto`               |
+| `image_encoder`  | 이미지 조건화 인코더(현재 DINOv3 ViT-H+/16) 오버라이드. 표준 서브모듈 설정 — 인코더 dtype은 `precision`(`bfloat16` / `float16` / `float32`)으로 지정.| upstream (게이트)    |
+| `vae`            | 잠재 VAE(현재 FLUX.2 VAE) 오버라이드. 표준 서브모듈 설정.                                                                                         | upstream (게이트)    |
+| `optimize`       | CUDA 전용 샘플링 최적화(torch.compile, 배치 CFG, TF32, cuDNN SDPA).                                                                               | `true`               |
+| `fast`           | fused CUDA fast 샘플러 사용. `kernels==0.19.0`과 Ampere+(sm_80+) 필요.                                                                            | `false`              |
 
 ### 액션 필드
 
@@ -126,7 +125,7 @@ Idol 코드는 **Apache 2.0 License**로 공개되어 있고, 모델 가중치�
 
 ## 참고 사항
 
-- **두 개의 게이트 인코더**: Idol은 기본적으로 `facebook/dinov3-vith16plus-pretrain-lvd1689m`과 `black-forest-labs/FLUX.2-dev`에 의존합니다. 둘 다 Hugging Face에서 약관 수락 후에만 다운로드할 수 있습니다. 번들된 설정은 이를 `bschooled/dinov3-vith16plus-pretrain-lvd1689m`과 `unsloth/FLUX.2-dev`로 교체합니다 — 둘 다 비게이트이고 인코더 가중치는 upstream과 byte-identical입니다.
+- **두 개의 게이트 인코더**: Idol은 기본적으로 `facebook/dinov3-vith16plus-pretrain-lvd1689m`(이미지 인코더)과 `black-forest-labs/FLUX.2-dev`(VAE)에 의존합니다. 둘 다 Hugging Face에서 약관 수락 후에만 다운로드할 수 있습니다. 번들된 설정은 역할 기반 `image_encoder` / `vae` 필드를 통해 이들을 `bschooled/dinov3-vith16plus-pretrain-lvd1689m`과 `unsloth/FLUX.2-dev`로 교체합니다 — 둘 다 비게이트이고 인코더 가중치는 upstream과 byte-identical입니다.
 - **FLUX.2 VAE 부분 다운로드**: `unsloth/FLUX.2-dev`는 VAE와 함께 320억 파라미터 전체 DiT도 포함합니다. `allow_patterns: ["vae/*"]` 필터가 다운로드를 약 165 MB로 유지합니다 — Idol이 실제로 필요한 건 FLUX.2 VAE 가중치뿐입니다.
 - **GitHub pip 패키지**: idol-sdk는 설치 가능한 pip 패키지지만 PyPI에 배포되지 않았습니다. 드라이버가 첫 설정 시 `speridlabs/idol-sdk@main`에서 설치합니다.
 - **격리 런타임**: 모델 워커가 `.venv/idol`에서 실행되므로 idol의 torch 빌드가 컨트롤러 site-packages와 충돌하지 않습니다.

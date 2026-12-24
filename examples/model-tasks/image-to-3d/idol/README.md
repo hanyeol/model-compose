@@ -97,18 +97,17 @@ Compared to mesh-based image-to-3D output:
 
 ### Component Fields
 
-| Field          | Description                                                                                | Default              |
-|----------------|--------------------------------------------------------------------------------------------|----------------------|
-| `task`         | Must be `image-to-3d`.                                                                     | —                    |
-| `driver`       | Must be `custom`.                                                                          | —                    |
-| `family`       | Must be `idol`.                                                                            | —                    |
-| `model`        | Idol model repository (HuggingFace repo or local path).                                    | `speridlabs/idol`    |
-| `device`       | Compute device. `cuda` recommended; `mps` / `cpu` work without `fast`.                     | `auto`               |
-| `dinov3`       | Override the gated DINOv3 ViT-H+/16 encoder. Accepts a repo ID or a submodule config.      | upstream (gated)     |
-| `flux2_vae`    | Override the gated FLUX.2 VAE encoder. Accepts a repo ID or a submodule config.            | upstream (gated)     |
-| `dinov3_dtype` | Precision for the DINOv3 encoder (`bf16` or `fp32`).                                       | `bf16`               |
-| `optimize`     | Enable CUDA-only sampling optimizations (torch.compile, batched CFG, TF32, cuDNN SDPA).    | `true`               |
-| `fast`         | Use the fused CUDA fast sampler. Requires `kernels==0.19.0` and Ampere+ (sm_80+).          | `false`              |
+| Field             | Description                                                                                                                                                 | Default              |
+|-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|
+| `task`            | Must be `image-to-3d`.                                                                                                                                      | —                    |
+| `driver`          | Must be `custom`.                                                                                                                                           | —                    |
+| `family`          | Must be `idol`.                                                                                                                                             | —                    |
+| `model`           | Idol model repository (HuggingFace repo or local path).                                                                                                     | `speridlabs/idol`    |
+| `device`          | Compute device. `cuda` recommended; `mps` / `cpu` work without `fast`.                                                                                      | `auto`               |
+| `image_encoder`   | Overrides the image-conditioning encoder (currently DINOv3 ViT-H+/16). Standard submodule config — set `precision` here (`bfloat16` / `float16` / `float32`) to control the encoder dtype. | upstream (gated)     |
+| `vae`             | Overrides the latent VAE (currently FLUX.2 VAE). Standard submodule config.                                                                                 | upstream (gated)     |
+| `optimize`        | Enable CUDA-only sampling optimizations (torch.compile, batched CFG, TF32, cuDNN SDPA).                                                                     | `true`               |
+| `fast`            | Use the fused CUDA fast sampler. Requires `kernels==0.19.0` and Ampere+ (sm_80+).                                                                           | `false`              |
 
 ### Action Fields
 
@@ -126,7 +125,7 @@ Compared to mesh-based image-to-3D output:
 
 ## Notes
 
-- **Two gated encoders**: Idol depends on `facebook/dinov3-vith16plus-pretrain-lvd1689m` and `black-forest-labs/FLUX.2-dev` by default. Both require accepting terms on Hugging Face before download. The bundled config swaps them for `bschooled/dinov3-vith16plus-pretrain-lvd1689m` and `unsloth/FLUX.2-dev`, both ungated and byte-identical to the upstream weights for the encoder portions.
+- **Two gated encoders**: Idol depends on `facebook/dinov3-vith16plus-pretrain-lvd1689m` (image encoder) and `black-forest-labs/FLUX.2-dev` (VAE) by default. Both require accepting terms on Hugging Face before download. The bundled config swaps them via the role-based `image_encoder` / `vae` fields for `bschooled/dinov3-vith16plus-pretrain-lvd1689m` and `unsloth/FLUX.2-dev`, both ungated and byte-identical to the upstream weights for the encoder portions.
 - **FLUX.2 VAE subset download**: `unsloth/FLUX.2-dev` hosts the full 32B DiT alongside the VAE. The `allow_patterns: ["vae/*"]` filter keeps the download to ~165 MB — the FLUX.2 VAE weights are the only part Idol needs.
 - **Pip package via GitHub**: idol-sdk is a proper installable package but is not published on PyPI. The driver installs it from `speridlabs/idol-sdk@main` on first setup.
 - **Isolated runtime**: The model worker runs in `.venv/idol` so idol's torch build does not clash with the controller's site-packages.

@@ -531,19 +531,56 @@ class NativeAudioProcessorAction(AudioProcessorAction):
         return AudioBufferStreamIterator.from_single(await self._run_in_executor(_normalize))
 
     async def _peak_limit(self, audio: AudioBufferStreamIterator, params: Dict[str, Any]) -> AudioBufferStreamIterator:
-        # Needs the global peak (HARD) or shared dispatch with SMOOTH → collect.
-        audio = await audio.collect()
+        if params["mode"] == AudioProcessorPeakLimitMode.SMOOTH:
+            from pedalboard import Pedalboard, Limiter
+            import numpy as np
 
-        def _peak_limit() -> AudioBuffer:
-            if params["mode"] == AudioProcessorPeakLimitMode.HARD:
-                return self._peak_limit_hard(audio, params["level"])
+            board = Pedalboard([
+                Limiter(
+                    threshold_db=params["level"],
+                    release_ms=params["release_time"] * 1000.0
+                ),
+            ])
+            is_multi_channel = audio.channels > 1
 
-            if params["mode"] == AudioProcessorPeakLimitMode.SMOOTH:
-                return self._peak_limit_smooth(audio, params["level"], params["release_time"])
+            def _process(waveform):
+                waveform_2d = waveform if is_multi_channel else waveform[np.newaxis, :]
+                waveform = board(waveform_2d, audio.sample_rate, reset=False)
 
-            raise ValueError(f"Unsupported peak-limit mode: {params['mode']}")
+                return waveform if is_multi_channel else waveform[0]
 
-        return AudioBufferStreamIterator.from_single(await self._run_in_executor(_peak_limit))
+            async def _stream() -> AsyncIterator[AudioBuffer]:
+                async for chunk in audio:
+                    waveform = await self._run_in_executor(_process, chunk.waveform)
+
+                    yield AudioBuffer(waveform, audio.sample_rate)
+
+            return AudioBufferStreamIterator(
+                source=_stream(),
+                sample_rate=audio.sample_rate,
+                channels=audio.channels,
+            )
+
+        if params["mode"] == AudioProcessorPeakLimitMode.HARD:
+            # Needs the global peak to compute the scale factor → collect.
+            audio = await audio.collect()
+
+            def _peak_limit_hard() -> AudioBuffer:
+                import numpy as np
+
+                waveform = np.asarray(audio.waveform, dtype=np.float32)
+
+                if waveform.size > 0:
+                    peak = float(np.abs(waveform).max())
+
+                    if peak > params["level"] and peak > 0:
+                        waveform = waveform * (params["level"] / peak)
+
+                return AudioBuffer(waveform, audio.sample_rate)
+
+            return AudioBufferStreamIterator.from_single(await self._run_in_executor(_peak_limit_hard))
+
+        raise ValueError(f"Unsupported peak-limit mode: {params['mode']}")
 
     async def _trim_edges(self, audio: AudioBufferStreamIterator, params: Dict[str, Any]) -> AudioBufferStreamIterator:
         import numpy as np
@@ -580,6 +617,7 @@ class NativeAudioProcessorAction(AudioProcessorAction):
                 pad_each = int(audio.sample_rate * params["padding"])
                 headroom = (waveform.size - trimmed.size) // 2
                 pad = min(pad_each, max(headroom, 0))
+
                 if pad > 0:
                     trimmed = np.pad(trimmed, (pad, pad), mode="constant")
 
@@ -868,33 +906,6 @@ class NativeAudioProcessorAction(AudioProcessorAction):
             Resample(target_sample_rate=audio.sample_rate, quality=Resample.Quality.WindowedSinc),
         ])
         waveform = board(waveform_2d.astype(np.float32), audio.sample_rate)
-        waveform = waveform if is_multi_channel else waveform[0]
-
-        return AudioBuffer(waveform, audio.sample_rate)
-
-    def _peak_limit_hard(self, audio: AudioBuffer, level: float) -> AudioBuffer:
-        import numpy as np
-
-        waveform = np.asarray(audio.waveform, dtype=np.float32)
-
-        if waveform.size > 0:
-            peak = float(np.abs(waveform).max())
-
-            if peak > level and peak > 0:
-                waveform = waveform * (level / peak)
-
-        return AudioBuffer(waveform, audio.sample_rate)
-
-    def _peak_limit_smooth(self, audio: AudioBuffer, level: float, release_time: float) -> AudioBuffer:
-        from pedalboard import Pedalboard, Limiter
-        import numpy as np
-
-        waveform = np.asarray(audio.waveform, dtype=np.float32)
-        is_multi_channel = waveform.ndim == 2
-        waveform_2d = waveform if is_multi_channel else waveform[np.newaxis, :]
-
-        board = Pedalboard([ Limiter(threshold_db=level, release_ms=release_time * 1000.0) ])
-        waveform = board(waveform_2d, audio.sample_rate)
         waveform = waveform if is_multi_channel else waveform[0]
 
         return AudioBuffer(waveform, audio.sample_rate)

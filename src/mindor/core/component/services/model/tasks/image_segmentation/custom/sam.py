@@ -139,7 +139,9 @@ class SamImageSegmentationTaskAction(ImageSegmentationTaskAction):
         return { "x": x1, "y": y1, "width": x2 - x1 + 1, "height": y2 - y1 + 1 }
 
     def _mask_to_pil_image(self, mask: np.ndarray) -> PILImage.Image:
-        return PILImage.fromarray((mask.astype("uint8") * 255), mode="L")
+        import numpy as np
+
+        return PILImage.fromarray(mask.astype(np.uint8) * 255, mode="L")
 
 class SamImageSegmentationTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):

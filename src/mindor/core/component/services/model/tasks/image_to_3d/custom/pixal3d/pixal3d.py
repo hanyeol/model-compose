@@ -157,7 +157,7 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
             coords=mesh.coords,
             attr_layout=self.pipeline.pbr_attr_layout,
             grid_size=grid_size,
-            aabb=[[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
+            aabb=[ [ -0.5, -0.5, -0.5 ], [ 0.5, 0.5, 0.5 ] ],
             decimation_target=params["decimation_target"],
             texture_size=params["texture_size"],
             remesh=True,
@@ -169,10 +169,10 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
         # Pixal3D emits meshes in a rotated basis; align to the +Y-up / +Z-forward
         # convention expected by trimesh / glTF viewers.
         rotation = np.array([
-            [-1,  0,  0,  0],
-            [ 0,  0, -1,  0],
-            [ 0, -1,  0,  0],
-            [ 0,  0,  0,  1],
+            [ -1,  0,  0,  0 ],
+            [  0,  0, -1,  0 ],
+            [  0, -1,  0,  0 ],
+            [  0,  0,  0,  1 ],
         ], dtype=np.float64)
         glb.apply_transform(rotation)
 
@@ -216,17 +216,16 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
         import torch
         import numpy as np
 
-        pil_rgb = image.convert("RGB")
-        width, height = pil_rgb.size
-        image_np = np.array(pil_rgb).astype(np.float32) / 255.0
-        image_tensor = torch.from_numpy(image_np).permute(2, 0, 1).to(self.device)
+        image = image.convert("RGB")
+        width, _ = image.size
+
+        image = np.array(image).astype(np.float32) / 255.0
+        image = torch.from_numpy(image).permute(2, 0, 1).to(self.device)
 
         with torch.no_grad():
-            output = self.moge_model.infer(image_tensor)
+            prediction = self.moge_model.infer(image)
 
-        intrinsics = output["intrinsics"].squeeze().cpu().numpy()
-        fx_normalized = intrinsics[0, 0]
-        fx = fx_normalized * width
+        fx = prediction["intrinsics"].squeeze().cpu().numpy()[0, 0] * width
 
         return 2 * math.atan(width / (2 * fx))
 

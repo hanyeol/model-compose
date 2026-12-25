@@ -1481,7 +1481,9 @@ component:
 
 ### 10.3.24 object-detection
 
-在图像中检测目标，返回每个目标的边界框、类别标签和置信度分数。使用 Ultralytics YOLO。
+在图像中检测目标，返回每个目标的边界框、类别标签和置信度分数。支持两种驱动：`custom` 使用 Ultralytics YOLO 在检查点学过的固定类别（默认 COCO 80 类）内检测，`huggingface` 使用 OWLv2 / OWLViT，在推理时通过自由文本标签查询进行 **open-vocabulary** 检测。
+
+**YOLO（固定类别）：**
 
 ```yaml
 component:
@@ -1492,12 +1494,30 @@ component:
   action:
     image: ${input.image as image}
     labels: [ person, dog ]      # 可选：类别过滤
-    crop_margin_ratio: 0.05   # 为返回的裁剪图像添加 5% 边距（bounding_box 坐标不变）
+    return_image: true           # 在每个检测项中包含裁剪的 PIL 图像
     params:
       min_confidence: 0.4
+      crop_margin_ratio: 0.05    # 仅扩大裁剪图像 5%（bounding_box 坐标不变）
 ```
 
-支持任意 Ultralytics YOLO 检测（或分割）`.pt` 检查点。完整选项和结果结构请参见 [Model Component 参考](../reference/compose/components/model.md#object-detection)。
+**OWLv2 / OWLViT（open-vocabulary）：**
+
+```yaml
+component:
+  type: model
+  task: object-detection
+  driver: huggingface
+  architecture: owlv2        # 或：owlvit
+  model: google/owlv2-base-patch16-ensemble
+  action:
+    image: ${input.image as image}
+    labels: ${input.labels as list}   # 自由文本查询 — 必填
+    params:
+      min_confidence: 0.1
+      iou_threshold: 0.3
+```
+
+`custom` 驱动支持任意 Ultralytics YOLO 检测（或分割）`.pt` 检查点。`huggingface` 驱动支持 Hub 上任意 `Owlv2ForObjectDetection` 或 `OwlViTForObjectDetection` 检查点；`labels` 变为必填的自由文本查询列表，结果中的 `label` 字段原样返回匹配到的查询字符串。完整选项和结果结构请参见 [Model Component 参考](../reference/compose/components/model.md#object-detection)。
 
 ### 10.3.25 image-segmentation
 

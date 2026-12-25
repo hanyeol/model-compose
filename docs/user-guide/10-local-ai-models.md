@@ -1547,7 +1547,9 @@ Accepts the same input shapes as face-tracking. `return_track_image` attaches on
 
 ### 10.3.25 object-detection
 
-Detects objects in an image and returns per-object bounding boxes with class labels and confidence scores. Uses Ultralytics YOLO.
+Detects objects in an image and returns per-object bounding boxes with class labels and confidence scores. Two drivers are available: `custom` with Ultralytics YOLO for closed-vocabulary detection (COCO 80 by default), and `huggingface` with OWLv2 / OWLViT for **open-vocabulary** detection driven by free-text label queries.
+
+**YOLO (closed-vocabulary):**
 
 ```yaml
 component:
@@ -1558,12 +1560,30 @@ component:
   action:
     image: ${input.image as image}
     labels: [ person, dog ]      # Optional class filter
-    crop_margin_ratio: 0.05   # Add 5% margin around each returned crop image
+    return_image: true           # Include a cropped PIL image on each detection
     params:
       min_confidence: 0.4
+      crop_margin_ratio: 0.05    # Grow each crop image by 5% on each side (bbox stays raw)
 ```
 
-Any Ultralytics YOLO detection (or segmentation) `.pt` checkpoint is accepted. See the [Model Component reference](../reference/compose/components/model.md#object-detection) for the full option list and result shape.
+**OWLv2 / OWLViT (open-vocabulary):**
+
+```yaml
+component:
+  type: model
+  task: object-detection
+  driver: huggingface
+  architecture: owlv2        # or: owlvit
+  model: google/owlv2-base-patch16-ensemble
+  action:
+    image: ${input.image as image}
+    labels: ${input.labels as list}   # Free-text queries — required
+    params:
+      min_confidence: 0.1
+      iou_threshold: 0.3
+```
+
+Any Ultralytics YOLO detection (or segmentation) `.pt` checkpoint works for the `custom` driver. For `huggingface`, use any `Owlv2ForObjectDetection` or `OwlViTForObjectDetection` checkpoint on the Hub; `labels` becomes a required list of free-text queries, and the emitted `label` in the result is the exact query string that matched. See the [Model Component reference](../reference/compose/components/model.md#object-detection) for the full option list and result shape.
 
 ### 10.3.26 image-segmentation
 

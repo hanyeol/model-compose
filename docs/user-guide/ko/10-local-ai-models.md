@@ -1481,7 +1481,9 @@ face-tracking과 동일한 입력 형태를 받습니다. `return_track_image`�
 
 ### 10.3.24 object-detection
 
-이미지에서 객체를 검출하고, 객체별로 바운딩 박스, 클래스 라벨, 신뢰도 점수를 반환합니다. Ultralytics YOLO를 사용합니다.
+이미지에서 객체를 검출하고, 객체별로 바운딩 박스, 클래스 라벨, 신뢰도 점수를 반환합니다. 두 가지 드라이버를 지원합니다: `custom`은 Ultralytics YOLO로 체크포인트가 학습된 고정 클래스(기본 COCO 80종) 안에서 검출하고, `huggingface`는 OWLv2 / OWLViT로 추론 시점에 자유 텍스트 라벨 쿼리를 받아 **open-vocabulary** 검출을 수행합니다.
+
+**YOLO (고정 클래스):**
 
 ```yaml
 component:
@@ -1492,12 +1494,30 @@ component:
   action:
     image: ${input.image as image}
     labels: [ person, dog ]      # 선택: 클래스 필터
-    crop_margin_ratio: 0.05   # 반환되는 크롭 이미지에 5% 여백 추가 (bounding_box 좌표는 그대로)
+    return_image: true           # 각 detection에 크롭된 PIL 이미지 포함
     params:
       min_confidence: 0.4
+      crop_margin_ratio: 0.05    # 크롭 이미지만 5% 확장 (bounding_box 좌표는 그대로)
 ```
 
-Ultralytics YOLO 검출(또는 세그멘테이션) `.pt` 체크포인트 어느 것이나 사용할 수 있습니다. 전체 옵션과 결과 스키마는 [Model Component 레퍼런스](../reference/compose/components/model.md#object-detection)를 참고하세요.
+**OWLv2 / OWLViT (open-vocabulary):**
+
+```yaml
+component:
+  type: model
+  task: object-detection
+  driver: huggingface
+  architecture: owlv2        # 또는: owlvit
+  model: google/owlv2-base-patch16-ensemble
+  action:
+    image: ${input.image as image}
+    labels: ${input.labels as list}   # 자유 텍스트 쿼리 — 필수
+    params:
+      min_confidence: 0.1
+      iou_threshold: 0.3
+```
+
+`custom` 드라이버는 Ultralytics YOLO 검출(또는 세그멘테이션) `.pt` 체크포인트 어느 것이나 사용할 수 있습니다. `huggingface` 드라이버는 Hub의 `Owlv2ForObjectDetection` 또는 `OwlViTForObjectDetection` 체크포인트를 그대로 사용하며, `labels`는 자유 텍스트 쿼리 리스트로 필수이고 결과의 `label` 필드에는 매칭된 쿼리 문자열이 그대로 담깁니다. 전체 옵션과 결과 스키마는 [Model Component 레퍼런스](../reference/compose/components/model.md#object-detection)를 참고하세요.
 
 ### 10.3.25 image-segmentation
 

@@ -1290,10 +1290,11 @@ Detect faces in an image and return bounding boxes (with optional facial landmar
 |-------|------|---------|-------------|
 | `image` | image/array | **required** | Input image, list of images, or async stream of images |
 | `max_detection_count` | int | `0` | Maximum number of faces returned per image. `0` disables the limit. |
+| `return_image` | bool | `false` | Include each face's cropped image in the result, grown by `params.crop_margin_ratio`. |
 | `return_landmarks` | bool | `false` | Include facial keypoints in the result (6 for BlazeFace, up to 106 for InsightFace `antelopev2`). |
-| `crop_margin_ratio` | float | `0.0` | Margin added around each returned face crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. |
 | `batch_size` | int | `1` | Number of images to process per batch |
 | `params.min_confidence` | float | `0.5` | Minimum detection confidence threshold (0.0 - 1.0). Passed to the InsightFace detector as `det_thresh`. |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned face crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. Takes effect only when `return_image: true`. |
 
 **Family-Specific Fields (`insightface`):**
 
@@ -1374,6 +1375,7 @@ component:
     {
       "bounding_box": { "x": 320, "y": 180, "width": 220, "height": 280 },
       "score": 0.97,
+      "image": "<PIL.Image>",
       "landmarks": [{ "x": 123, "y": 45 }, ...]
     }
   ],
@@ -1381,6 +1383,8 @@ component:
   "height": 720
 }
 ```
+
+`bounding_box` reflects the detector's output clipped to the image bounds — `params.crop_margin_ratio` never widens it. `image` is included only when `return_image: true`, and contains a PIL image cropped at the bounding box grown by `params.crop_margin_ratio` on each side (clipped to the image bounds); `null` when the padded box has no valid overlap with the frame.
 
 When the input is a list, the action returns a list of result dicts. When the input is an async stream, the action returns an async iterator that yields per-frame result dicts.
 
@@ -1419,7 +1423,6 @@ Track faces across a sequence of video frames. Per-frame detections are grouped 
 | `return_detection_image` | bool | `false` | Include a face crop on every per-frame detection entry (one per detected face per frame, not one per segment). Requires `return_detections: true`. Keeps a padded sub-crop per detected face until the run ends, so memory scales with `frames × faces per frame` — enable only when a downstream step classifies each frame independently. |
 | `return_frame_image` | bool | `false` | Include the source frame image on each per-frame detection entry. Requires `return_detections: true`. |
 | `return_metadata` | bool | `false` | Include processing metadata (`frame_count`, ...) in the result. In streaming mode, appended as a terminal `metadata` chunk. |
-| `crop_margin_ratio` | float | `0.0` | Margin added around each returned face crop image, as a ratio of the box's own width/height; does not affect the reported bounding box, embeddings, or clustering. |
 | `max_detection_count_per_frame` | int | `0` | Maximum number of faces to keep per frame. `0` disables the limit. |
 | `batch_size` | int | `1` | Number of frame batches per iteration. |
 | `streaming` | bool | `false` | Emit per-frame detections and confirmed track/segment events incrementally as an event stream instead of a single result dict. See [Streaming chunks](#streaming-chunks-face-tracking) below. |
@@ -1430,6 +1433,7 @@ Track faces across a sequence of video frames. Per-frame detections are grouped 
 | `params.max_track_distance` | float | `1.5` | Maximum distance a track may move between consecutive detections, as a multiple of the face size. `0` disables the check. `insightface` only. |
 | `params.rejoin_gap` | float | `merge_gap` | Extra seconds a lost track remains a rejoin candidate. `insightface` only. |
 | `params.bounding_box_smoothing` | float | `null` | EMA weight blended with the previous frame's bounding box; `null` or `0.0` disables smoothing. Larger values produce a heavier tail and a slower response to movement (clamped to `[0, 1]`). Useful for suppressing per-frame bbox jitter before downstream steps crop or composite on top of the tracked region. |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned face crop image, as a ratio of the box's own width/height; does not affect the reported bounding box, embeddings, or clustering. Applies when `return_track_image` or `return_detection_image` is enabled. |
 
 At least one of `return_tracks` or `return_detections` must be `true`. `return_track_image` requires `return_tracks: true`; `return_detection_image` and `return_frame_image` require `return_detections: true`.
 
@@ -1769,10 +1773,12 @@ Detect human bodies in an image and return per-pose keypoints (2D, optionally 3D
 | `max_detection_count` | int | `1` | Maximum number of poses to detect per image (>= 1) |
 | `skeleton_format` | string | `"natural"` | Skeleton topology shared by keypoints and the skeleton image. One of `"natural"` (family's native layout) or `"openpose"` (BODY_18, ControlNet-ready). |
 | `skeleton_background` | color/null | `null` | Skeleton canvas background: `null` yields a transparent RGBA PNG; a color (e.g. `"#000000"`) flattens to that solid RGB fill. |
+| `return_image` | bool | `false` | Include each pose's cropped image in the result, grown by `params.crop_margin_ratio`. |
 | `return_keypoints` | bool | `true` | Include 2D pose keypoints (pixel coordinates) in the result (layout determined by `skeleton_format`) |
 | `return_skeleton_image` | bool | `false` | Include a rendered per-pose skeleton image (see `skeleton_format` / `skeleton_background`) |
 | `batch_size` | int | `1` | Number of images to process per batch |
 | `params.min_confidence` | float | `0.5` | Minimum pose-detection confidence threshold (0.0 - 1.0) |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned pose crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. Takes effect only when `return_image: true`. |
 
 **Family-Specific Fields:**
 
@@ -1826,6 +1832,8 @@ component:
 {
   "poses": [
     {
+      "bounding_box": { "x": 420, "y": 80, "width": 320, "height": 540 },
+      "image": "<PIL.Image>",
       "keypoints": [
         { "x": 320, "y": 240, "z": -0.12, "visibility": 0.99, "presence": 0.98 },
         ...
@@ -1850,6 +1858,9 @@ BlazePose returns **33 keypoints** per detected pose (see [MediaPipe pose landma
 {
   "poses": [
     {
+      "bounding_box": { "x": 420, "y": 80, "width": 320, "height": 540 },
+      "score": 0.91,
+      "image": "<PIL.Image>",
       "keypoints": [
         { "x": 320, "y": 240, "visibility": 0.94 },
         ...
@@ -1862,6 +1873,8 @@ BlazePose returns **33 keypoints** per detected pose (see [MediaPipe pose landma
 ```
 
 YOLOv8-pose returns **17 COCO keypoints** per detected pose (nose, eyes, ears, shoulders, elbows, wrists, hips, knees, ankles). `visibility` is the per-keypoint confidence score. YOLO does not produce 3D keypoints or segmentation masks.
+
+`bounding_box` reflects the detector's output clipped to the image bounds — `params.crop_margin_ratio` never widens it. `image` is included only when `return_image: true`, and contains a PIL image cropped at the bounding box grown by `params.crop_margin_ratio` on each side (clipped to the image bounds); `null` when the padded box has no valid overlap with the frame.
 
 List and async-stream inputs behave the same way as face detection.
 
@@ -1885,16 +1898,17 @@ Detect hands in an image and return per-hand keypoints (21 landmarks per hand, 2
 | `image` | image/array | **required** | Input image, list of images, or async stream of images |
 | `max_detection_count` | int | `2` | Maximum number of hands to detect per image (>= 1) |
 | `skeleton_format` | string | `"natural"` | Layout used when rendering the skeleton image. One of `"natural"` (HSV palette on the MediaPipe 21-point topology) or `"openpose"` (per-finger color scheme, ControlNet-friendly). |
+| `return_image` | bool | `false` | Include each hand's cropped image in the result, grown by `params.crop_margin_ratio`. |
 | `return_keypoints` | bool | `true` | Include 2D keypoints (21 per hand, pixel coordinates) in the result |
 | `return_keypoints_3d` | bool | `false` | Include real-world 3D keypoints in meters (wrist-centered) |
 | `return_segmentation_mask` | bool | `false` | Include a per-hand grayscale mask. Hand Landmarker emits no real segmentation, so this is synthesized as the convex hull of the 21 keypoints — useful as a coarse "hand region" mask for inpaint/ControlNet pipelines but not a true silhouette. |
 | `return_skeleton_image` | bool | `false` | Include a rendered per-hand skeleton image (see `skeleton_format` / `skeleton_background`). |
 | `skeleton_background` | color/null | `null` | Skeleton canvas background: `null` yields a transparent RGBA PNG; a color (e.g. `"#000000"`) flattens to that solid RGB fill. |
-| `crop_margin_ratio` | float | `0.0` | Margin added around each returned bounding box, as a ratio of the box's own width/height |
 | `batch_size` | int | `1` | Number of images to process per batch |
 | `params.min_confidence` | float | `0.5` | Minimum palm-detection confidence a hand must reach (0.0 - 1.0) |
 | `params.min_presence_confidence` | float | `0.5` | Minimum keypoint-presence confidence (0.0 - 1.0) |
 | `params.min_tracking_confidence` | float | `0.5` | Minimum tracking confidence. Reserved for future video running mode. |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned hand crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. Takes effect only when `return_image: true`. |
 
 **Example — BlazeHand:**
 
@@ -1925,6 +1939,7 @@ component:
       "handedness": "Right",
       "handedness_score": 0.98,
       "bounding_box": { "x": 420, "y": 300, "width": 180, "height": 210 },
+      "image": "<PIL.Image>",
       "keypoints": [
         { "x": 440, "y": 480, "z": 0.00 },
         ...
@@ -1943,6 +1958,8 @@ component:
 ```
 
 BlazeHand returns **21 keypoints** per detected hand following the MediaPipe Hand landmarks model (wrist + 4 joints per finger × 5 fingers; see [MediaPipe hand landmark diagram](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker#hand_landmarker_model)). `handedness` is `"Left"` or `"Right"` from the model's perspective (mirrored from the image subject). Per-keypoint `visibility`/`presence` are not emitted — the Hand Landmarker regresses all 21 points even when occluded, so hand-level confidence lives in `handedness_score` instead. `keypoints_3d`, `segmentation_mask`, and `skeleton_image` are only present when their corresponding `return_*` flag is enabled.
+
+`bounding_box` is derived from the convex hull of the 21 keypoints clipped to the image bounds — `params.crop_margin_ratio` never widens it. `image` is included only when `return_image: true`, and contains a PIL image cropped at the bounding box grown by `params.crop_margin_ratio` on each side (clipped to the image bounds); `null` when the keypoints yielded no bounding box or the padded box has no valid overlap with the frame.
 
 List and async-stream inputs behave the same way as face detection.
 
@@ -1982,7 +1999,6 @@ Track people (as poses) across a sequence of video frames. Per-frame pose detect
 | `return_detection_image` | bool | `false` | Include a body crop on every per-frame detection entry (one per detected pose per frame, not one per segment). Requires `return_detections: true`. Keeps a padded sub-crop per detected pose until the run ends, so memory scales with `frames × poses per frame`. |
 | `return_frame_image` | bool | `false` | Include the source frame image on each per-frame detection entry. Requires `return_detections: true`. |
 | `return_metadata` | bool | `false` | Include processing metadata (`frame_count`, ...) in the result. In streaming mode, appended as a terminal `metadata` chunk. |
-| `crop_margin_ratio` | float | `0.0` | Margin added around each returned pose crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. |
 | `max_detection_count_per_frame` | int | `0` | Maximum number of poses to keep per frame. `0` disables the limit. |
 | `batch_size` | int | `1` | Number of frame batches per iteration. |
 | `streaming` | bool | `false` | Emit per-frame detections and confirmed track/segment events incrementally as an event stream. See [Streaming chunks](#streaming-chunks-pose-tracking) below. |
@@ -1990,6 +2006,7 @@ Track people (as poses) across a sequence of video frames. Per-frame pose detect
 | `params.min_presence_confidence` | float | `0.5` | Minimum presence confidence a keypoint must reach to be kept. |
 | `params.min_pose_size` | int | `0` | Minimum pose bounding box size in pixels. `0` disables the filter. |
 | `params.min_frame_count` | int | `1` | Discard tracks that appear in fewer than this many frames. |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned pose crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. Applies when `return_track_image` or `return_detection_image` is enabled. |
 | `params.merge_gap` | float | `0.5` | Extra seconds a person may be undetected before their segment is split; consecutive frames always merge. |
 
 At least one of `return_tracks` or `return_detections` must be `true`. `return_track_image` requires `return_tracks: true`; `return_detection_image` and `return_frame_image` require `return_detections: true`.
@@ -2085,7 +2102,23 @@ Downstream consumers should treat the latest `track` chunk for a given `track_id
 
 ### Object Detection
 
-Detect objects in an image and return per-object bounding boxes with class labels and confidence scores. This task uses `driver: custom` with a `family` field to select the model family.
+Detect objects in an image and return per-object bounding boxes with class labels and confidence scores. Two drivers are supported: `custom` runs Ultralytics YOLO with a fixed class vocabulary baked into the checkpoint (COCO 80 by default), while `huggingface` runs OWLv2 / OWLViT for **open-vocabulary** detection driven by free-text label queries at inference time.
+
+**Common Action Fields:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `image` | image/array | **required** | Input image, list of images, or async stream of images |
+| `labels` | list[str] | `null` for `custom`, **required** for `huggingface` | Class labels detections are restricted to. For `custom`/`yolo` these are names from the checkpoint's vocabulary (unknown labels raise an error listing available labels); for `huggingface`/`owlv2`/`owlvit` these are free-text queries driving open-vocabulary detection |
+| `max_detection_count` | int | `300` | Maximum detections per image (>= 1) |
+| `return_image` | bool | `false` | Include each object's cropped image in the result, grown by `params.crop_margin_ratio`. |
+| `batch_size` | int | `1` | Number of images to process per batch |
+| `params.min_confidence` | float | `0.25` | Minimum detection confidence threshold (0.0 - 1.0). Open-vocabulary detectors tend to produce lower absolute scores — start around `0.1` for OWLv2/OWLViT. |
+| `params.iou_threshold` | float | `0.7` | IoU threshold for non-maximum suppression (0.0 - 1.0) |
+| `params.agnostic_nms` | bool | `false` | Perform class-agnostic NMS across all labels |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned object crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. Takes effect only when `return_image: true`. |
+
+#### Driver: custom (YOLO)
 
 **Component Settings:**
 
@@ -2095,19 +2128,6 @@ Detect objects in an image and return per-object bounding boxes with class label
 | `driver` | string | `custom` | Model driver |
 | `family` | string | **required** | Model family (currently `yolo`) |
 | `model` | string | `__default__` | Path or URL of the model checkpoint. `__default__` auto-downloads YOLOv11n (`yolo11n.pt`) to `~/.cache/mindor/models/ultralytics/`. Any Ultralytics YOLO detection or segmentation checkpoint (`.pt`) is accepted; masks from segmentation checkpoints are ignored. |
-
-**Action Fields:**
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `image` | image/array | **required** | Input image, list of images, or async stream of images |
-| `labels` | list[str] | `null` | Restrict detections to these class labels. Unknown labels raise an error listing available labels. If omitted, all classes are returned |
-| `max_detection_count` | int | `300` | Maximum detections per image (>= 1) |
-| `crop_margin_ratio` | float | `0.0` | Margin added around each returned object crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. |
-| `batch_size` | int | `1` | Number of images to process per batch |
-| `params.min_confidence` | float | `0.25` | Minimum detection confidence threshold (0.0 - 1.0) |
-| `params.iou_threshold` | float | `0.7` | IoU threshold for non-maximum suppression (0.0 - 1.0) |
-| `params.agnostic_nms` | bool | `false` | Perform class-agnostic NMS across all labels |
 
 **Example:**
 
@@ -2120,11 +2140,43 @@ component:
   action:
     image: ${input.image as image}
     labels: [ person, dog ]
-    crop_margin_ratio: 0.05
+    return_image: true
     params:
       min_confidence: 0.4
+      crop_margin_ratio: 0.05
     output:
       objects: ${result.objects}
+```
+
+#### Driver: huggingface (OWLv2 / OWLViT)
+
+Open-vocabulary detector — `labels` are free-text queries ("a red polo shirt", "a Buddha statue") rather than fixed class names, so the model is not limited to the vocabulary a checkpoint was trained on. The emitted `label` in the result is the exact query string that matched, and `label_id` is its index in the submitted `labels` list. Grounding DINO is not supported — its post-processing returns matched phrase strings rather than query indices and needs separate handling.
+
+**Component Settings:**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `task` | string | **required** | Must be `object-detection` |
+| `driver` | string | **required** | Must be `huggingface` |
+| `architecture` | string | **required** | Open-vocabulary detector family — `owlv2` or `owlvit` |
+| `model` | model | **required** | HuggingFace repo ID or local path (e.g. `google/owlv2-base-patch16-ensemble`, `google/owlvit-base-patch32`) |
+
+**Example:**
+
+```yaml
+component:
+  type: model
+  task: object-detection
+  driver: huggingface
+  architecture: owlv2
+  model: google/owlv2-base-patch16-ensemble
+  device: cuda
+  action:
+    image: ${input.image as image}
+    labels: ${input.labels as list}
+    params:
+      min_confidence: 0.1
+      iou_threshold: 0.3
 ```
 
 **Result Shape:**
@@ -2136,7 +2188,8 @@ component:
       "label": "person",
       "label_id": 0,
       "score": 0.87,
-      "bounding_box": { "x": 320, "y": 180, "width": 220, "height": 460 }
+      "bounding_box": { "x": 320, "y": 180, "width": 220, "height": 460 },
+      "image": "<PIL.Image>"
     }
   ],
   "width": 1920,
@@ -2144,7 +2197,7 @@ component:
 }
 ```
 
-`bounding_box` uses top-left origin as `{x, y, width, height}` in pixel coordinates and reflects the detector's output as-is. `crop_margin_ratio` only widens the returned crop image around that box. List and async-stream inputs behave the same way as face detection.
+`bounding_box` uses top-left origin as `{x, y, width, height}` in pixel coordinates and reflects the detector's output clipped to the image bounds — `params.crop_margin_ratio` never widens it. `image` is included only when `return_image: true`, and contains a PIL image cropped at the bounding box grown by `params.crop_margin_ratio` on each side (clipped to the image bounds); `null` when the padded box has no valid overlap with the frame. List and async-stream inputs behave the same way as face detection.
 
 ### Object Tracking
 
@@ -2173,7 +2226,6 @@ Track objects across a sequence of video frames. Per-frame detections are groupe
 | `return_detection_image` | bool | `false` | Include an object crop on every per-frame detection entry (one per detected object per frame, not one per segment). Requires `return_detections: true`. Keeps a padded sub-crop per detected object until the run ends, so memory scales with `frames × objects per frame`. |
 | `return_frame_image` | bool | `false` | Include the source frame image on each per-frame detection entry. Requires `return_detections: true`. |
 | `return_metadata` | bool | `false` | Include processing metadata (`frame_count`, ...) in the result. In streaming mode, appended as a terminal `metadata` chunk. |
-| `crop_margin_ratio` | float | `0.0` | Margin added around each returned object crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. |
 | `max_detection_count_per_frame` | int | `0` | Maximum number of objects to keep per frame. `0` disables the limit. |
 | `batch_size` | int | `1` | Number of frame batches per iteration. |
 | `streaming` | bool | `false` | Emit per-frame detections and confirmed track/segment events incrementally as an event stream. See [Streaming chunks](#streaming-chunks-object-tracking) below. |
@@ -2183,6 +2235,7 @@ Track objects across a sequence of video frames. Per-frame detections are groupe
 | `params.min_object_size` | int | `0` | Minimum object bounding box size in pixels. `0` disables the filter. |
 | `params.min_frame_count` | int | `1` | Discard tracks that appear in fewer than this many frames. |
 | `params.merge_gap` | float | `0.5` | Extra seconds an object may be undetected before its segment is split; consecutive frames always merge. |
+| `params.crop_margin_ratio` | float | `0.0` | Margin added around each returned object crop image, as a ratio of the box's own width/height; does not affect the reported bounding box. Applies when `return_track_image` or `return_detection_image` is enabled. |
 
 At least one of `return_tracks` or `return_detections` must be `true`. `return_track_image` requires `return_tracks: true`; `return_detection_image` and `return_frame_image` require `return_detections: true`.
 
@@ -2249,7 +2302,7 @@ component:
 - `tracks[i].track_id` is the tracker's persistent id — stable across a segment; the same id can span multiple segments if the object leaves and re-enters the frame.
 - `tracks[i].label` / `label_id` are taken from the highest-scoring frame in the track.
 - `tracks[i].score` is the highest detection confidence across all frames in the track.
-- `tracks[i].segments[j].image` is present only when `return_track_image` is enabled — the highest-scoring frame in that segment, cropped at the detected bounding box (with `crop_margin_ratio` applied).
+- `tracks[i].segments[j].image` is present only when `return_track_image` is enabled — the highest-scoring frame in that segment, cropped at the detected bounding box (with `params.crop_margin_ratio` applied).
 - `detections[]` is present only when `return_detections` is enabled — one entry per analyzed frame, each with an `objects[]` list tagged by `track_id`.
 - `detections[i].objects[j].image` is present only when `return_detection_image` is enabled — the object crop at the detected bounding box in the frame's native resolution.
 - `detections[i].objects[j].interpolated: true` appears when the object was filled in for a gap between real detections in the same track. Interpolated entries have no `image` even under `return_detection_image`.
@@ -2328,7 +2381,6 @@ jobs:
     component: yolo-detector
     action:
       image: ${input.image as image}
-      crop_margin_ratio: 0.1
   - id: segment
     component: sam-segmenter
     action:

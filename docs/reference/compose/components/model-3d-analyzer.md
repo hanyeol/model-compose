@@ -2,6 +2,8 @@
 
 The 3D model analyzer component measures geometric, topological, and physical properties of a 3D asset — center of mass, bounds, volume, surface area, topology, connected components, convex hull, OBB, inertia, mesh quality, holes, principal axes, curvature, point density, and color stats — without transforming the asset. Use it for asset QA, 3D-printing suitability checks, physics setup, scene budgeting, and any pipeline that needs to *inspect* a model before deciding what to do with it.
 
+For models built by [`model-3d-assembler`](model-3d-assembler.md) it also inspects the assembly: which parts actually engage, overlaps between unconnected parts, degrees of freedom, whether it stands on its own, and how firmly its joints hold.
+
 ## Basic Configuration
 
 ```yaml
@@ -32,7 +34,7 @@ component:
 | `batch_size` | integer | `null` | Number of input models to process in a single batch |
 | `output` | string | `null` | Output template applied to the collected result |
 
-Supported metrics: `mass-center`, `bounds`, `volume`, `surface-area`, `topology`, `connected-components`, `convex-hull`, `oriented-bounding-box`, `inertia`, `mesh-quality`, `hole-detection`, `principal-axes`, `curvature`, `point-density`, `color-stats`.
+Supported metrics: `mass-center`, `bounds`, `volume`, `surface-area`, `topology`, `connected-components`, `convex-hull`, `oriented-bounding-box`, `inertia`, `mesh-quality`, `hole-detection`, `principal-axes`, `curvature`, `point-density`, `color-stats`, and the assembly metrics `engagements`, `interference`, `degrees-of-freedom`, `statics`, `joint-strength`.
 
 ### Curvature Metric Fields (`metric: curvature`)
 
@@ -45,6 +47,21 @@ Supported metrics: `mass-center`, `bounds`, `volume`, `surface-area`, `topology`
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `k` | integer | `1` | Number of nearest neighbors (excluding the point itself) used to estimate local density |
+
+### Assembly Metric Fields (`engagements`, `interference`, `degrees-of-freedom`, `statics`, `joint-strength`)
+
+These read the assembly graph that `model-3d-assembler` stores in the model's glTF scene extras (`mindor_assembly`): instances and their placements, the catalog data of the parts they use, how they were joined, and the connection rules. Lengths are in the catalog's unit.
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `rules` | object / string | `null` | Connection rules overriding the ones stored in the model: an object, a YAML/JSON file path or a file (see [model-3d-assembler](model-3d-assembler.md#connection-rules)) |
+
+| Metric | Field | Type | Default | Description |
+|--------|-------|------|---------|-------------|
+| `interference` | `threshold` | float | `0.05` | Smallest overlap volume (cubic catalog units) reported |
+| `degrees-of-freedom` | `friction_locked` | boolean | `false` | Use each joint type's `locked` freedoms (friction holds sliding) instead of `free` (strict) |
+| `degrees-of-freedom` | `include_virtual` | boolean | `true` | Count joints the assembly declares `virtual: true` (motion with no physical part behind it) |
+| `statics` | `contact_tolerance` | float | rules' `statics.contact_tolerance` (0.3) | Vertices this close to the lowest point count as ground support |
 
 The remaining metrics expose no fields beyond the common ones.
 
@@ -73,6 +90,11 @@ Welding uses trimesh's absolute merge tolerance (`trimesh.tol.merge`, 1e-8 in fi
 | `curvature` | ✅ | ❌ | |
 | `point-density` | ❌ | ✅ | Requires at least 2 points and `k < point_count` |
 | `color-stats` | ✅ | ✅ | Sampled from vertex colors only; texture (UV) colors are ignored |
+| `engagements` | assembled model | ❌ | glTF scene written by `model-3d-assembler` |
+| `interference` | assembled model | ❌ | Each instance welded on its own; instances that are not closed volumes are listed in `skipped` |
+| `degrees-of-freedom` | assembled model | ❌ | Kits are expanded into their member parts |
+| `statics` | assembled model | ❌ | Gravity along −`up_axis` of the catalog frame |
+| `joint-strength` | assembled model | ❌ | |
 
 ## Supported Drivers
 
@@ -89,7 +111,7 @@ component:
     model_3d: ${input.model_3d as model-3d}
 ```
 
-**Requires:** `trimesh`, `numpy`, `scipy` (Python packages)
+**Requires:** `trimesh`, `numpy`, `scipy`, `manifold3d` (boolean overlaps for `interference`), `pyyaml` (rules overrides given as YAML) — Python packages
 
 ## Output Format
 
@@ -320,6 +342,106 @@ Sampled from `vertex_colors` on meshes and `colors` on point clouds. `has_colors
 }
 ```
 
+### Engagements Output (`metric: engagements`)
+
+A male feature of one instance engages a female feature of another when their kinds form a rule pair and they are coaxial and overlap (segments) or coincide (points). `issues` flags male features the rules' `insertion` checks find missing or too shallow.
+
+```python
+{
+  "engagement_count": 20,
+  "engagements": [
+    { "male": "pin_a", "mport": "a", "female": "base_lo", "fport": "h0", "kind": "pin/pin_hole", "overlap": 7.0 },
+    { "male": "pin_a", "mport": "b", "female": "base_hi", "fport": "h0", "kind": "pin/pin_hole", "overlap": 7.0 },
+    ...
+  ],
+  "warning_count": 0,
+  "issues": [
+    { "level": "info", "inst": "knob", "port": "a", "kind": "pin", "issue": "not-inserted",
+      "message": "pin is not inserted into any matching feature" },
+  ],
+}
+```
+
+`issue` is `not-inserted` (level from the check's `missing`), `shallow` (total overlap below `min_ratio` × length and no female feature filled) or `short-engagement` (overlap with a given female kind below `min_overlap`).
+
+### Interference Output (`metric: interference`)
+
+Overlap volume of every instance pair whose bounds meet. Pairs that are meant to touch — placement edges, engagements, closure checks, flex contacts — are `fits` (interference fits, snap lips); the others are `collisions`.
+
+```python
+{
+  "fit_count":       4,
+  "collision_count": 0,
+  "fits":            [ { "a": "base_lo", "b": "pin_a", "volume": 2.184 }, ... ],
+  "collisions":      [],
+  "skipped":         [],
+}
+```
+
+### Degrees of Freedom Output (`metric: degrees-of-freedom`)
+
+Every instance gets a twist in R⁶; each engagement restricts the relative twist of its two instances to the motion its rule allows (`R` turn, `T` slide, `S` ball), declared joints and gear meshes add constraints and grounded instances are fixed. Idle spins of axisymmetric parts (`spin_axis`) about their own axis are removed.
+
+```python
+{
+  "mobility":        1,                       # remaining degrees of freedom
+  "part_mobility":   { "crank": 1, "g8_in": 1, "g24_mid": 1, ... },
+  "raw_nullity":     3,
+  "idle_removed":    2,
+  "modes":           [ [ "ax_in", "bush_in", "g8_in", "crank", "knob", ... ] ],   # instances moving in each mode
+  "virtual_joints":  [],
+  "mesh_geometry":   [ { "pair": [ "g8_in", "g24_mid" ], "center_distance_error": 0.0 } ],
+  "floating":        [],                      # instances joined to nothing
+  "joints":          20,
+  "friction_locked": True,
+  "include_virtual": True,
+  "kits":            {},                      # kit instance -> its member instances
+}
+```
+
+When `mobility` is above 1 the modes are one basis of the free motion; a different basis is equally valid, so compare `mobility` and `part_mobility` rather than the mode lists.
+
+### Statics Output (`metric: statics`)
+
+Mass from the catalog (`mass_g`, or the instance's own `mass_g`), centre of mass from each part's `com_mm`, support from the vertices within `contact_tolerance` of the lowest point. The assembly stands when the centre of mass projects inside the support polygon; `tip_angle_deg` is the smallest tilt that tips it over (negative when it already falls).
+
+```python
+{
+  "total_mass_g":    19.81,
+  "weight_N":        0.194,
+  "com":             [ 53.48, 0.0, 16.76 ],
+  "com_height":      20.66,
+  "ground_z":        -3.9,
+  "support_points":  1200,
+  "support_parts":   [ "ax_in", "ax_mid", "ax_out", "bush_in", "bush_mid", "bush_out" ],
+  "support_polygon": [ [ 20.5, 0.0 ], [ 20.51, -0.26 ], ... ],
+  "heavy_parts":     [ { "inst": "g40_out", "part": "3649", "mass_g": 5.524, "basis": "<catalog mass_basis>" }, ... ],
+  "mass_unreliable": [],                      # parts whose catalog mass is flagged as an estimate
+  "support_area":    318.4,
+  "stable":          True,
+  "tip_angle_deg":   9.6,
+  "tip_margin":      3.5,
+  "tip_direction":   [ 0.0, -1.0 ],
+}
+```
+
+### Joint Strength Output (`metric: joint-strength`)
+
+Strength of every engagement from the rules' `strength.pairs` models, totals per port-type pair, and each instance's friction hold against its own weight.
+
+```python
+{
+  "joints": [
+    { "male": "pin_a", "mport": "a", "female": "base_lo", "fport": "h0", "kind": "pin/pin_hole",
+      "pull_N": 35.02, "push_N": 35.02, "torque_Nmm": 16.71, "normal_N": 34.32, "grade": "C", "fit": "friction" },
+    ...
+  ],
+  "by_kind":          { "pin/pin_hole": { "count": 4, "modeled": 4, "pull_N_sum": 140.08, "grade": "C", "fits": { "friction": 4 } } },
+  "weakest_hold":     [ { "inst": "base_lo", "part": "32278", "weight_N": 0.0387, "friction_hold_N": 70.04, "ratio": 1808.4 } ],
+  "no_friction_hold": [ "ax_in", "bush_in", "g8_in", ... ],   # held only by shape (axles, gears)
+}
+```
+
 ## Multiple Actions Configuration
 
 ```yaml
@@ -422,6 +544,30 @@ components:
         model_3d: ${input.model_3d as model-3d}
 ```
 
+### Assembly Inspection
+
+Assemble once, then fan the model out to the assembly metrics (all read the same file):
+
+```yaml
+workflow:
+  jobs:
+    - id: assemble
+      component: assembler            # type: model-3d-assembler
+      input: ${input}
+    - id: collisions
+      component: analyzer
+      action: interference
+      depends_on: [ assemble ]
+      input: { model_3d: "${jobs.assemble.output.model_3d}" }
+    - id: mobility
+      component: analyzer
+      action: degrees-of-freedom
+      depends_on: [ assemble ]
+      input: { model_3d: "${jobs.assemble.output.model_3d}" }
+```
+
+A complete pipeline is in `examples/media-processing/model-3d-assembler`.
+
 ## Best Practices
 
 1. **Prefer `volume` over `surface-area` for 3D-printing cost estimates** — printing cost scales with material volume, not surface area. Only use `surface-area` for support-generation or finish estimates.
@@ -432,3 +578,5 @@ components:
 6. **Prefer `principal-axes` over `inertia` for auto-orientation of open meshes**: vertex-PCA runs on any geometry; volumetric principal vectors require a closed mesh.
 7. **Scope `point-density.k` to your sampling budget**: `k=1` is enough for nearest-neighbor spacing stats; raise `k` only when you need smoothed local density (query cost grows roughly linearly).
 8. **This component is read-only**: pair with `model-3d-converter` (format normalization, mesh/point-cloud sanitation) or external repair tools when you also want to transform the asset.
+9. **Run `degrees-of-freedom` both ways for mechanisms**: `friction_locked: false` shows every motion the joint shapes allow; `friction_locked: true` shows what actually moves when friction holds sliding fits. A mechanism that should turn by one input has `mobility: 1` in the locked run.
+10. **Treat `collisions` as the failure signal, not `fits`**: overlaps between connected parts are expected (friction ribs, snap lips). Gate on `collision_count == 0` and on `engagements` issues with `level: warn`.

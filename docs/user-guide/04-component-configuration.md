@@ -68,7 +68,8 @@ model-compose provides various component types for performing different tasks.
 | `audio-processor` | Audio DSP chain | Rate/time (resample, speed, pitch-shift), EQ (highpass, lowpass, bell, shelves), dynamics (compressor, gate, limiter), spatial (chorus, delay, reverb), level (gain, normalize RMS/peak/LUFS), edit (trim edges/silence, fade in/out), and voice anonymization via pedalboard + librosa + soxr + pyloudnorm |
 | `model-3d-loader` | Load 3D models | Ingest 3D asset files into the pipeline as a `Model3DStreamResource` — trimesh for exchange formats (glb/gltf/obj/ply/stl/fbx), headless Blender for `.blend` scenes with object selection and modifier evaluation |
 | `model-3d-converter` | Convert 3D models | Transcode 3D assets between formats (glb/gltf/obj/stl/ply/dae/off/3mf) via trimesh |
-| `model-3d-analyzer` | Analyze 3D model properties | Measure 3D asset properties without transforming it — mass center, bounds, volume, surface area, topology, connected components, convex hull, OBB, inertia, mesh quality, holes, principal axes, curvature, point density, color stats — via trimesh (+ scipy for point density) |
+| `model-3d-analyzer` | Analyze 3D model properties | Measure 3D asset properties without transforming it — mass center, bounds, volume, surface area, topology, connected components, convex hull, OBB, inertia, mesh quality, holes, principal axes, curvature, point density, color stats — via trimesh (+ scipy for point density); on assembled models also engagements, interference, degrees of freedom, statics and joint strength |
+| `model-3d-assembler` | Assemble 3D models from parts | Place catalog parts by mating their ports, following an assembly spec; parts catalog and connection rules are data; output is a glTF scene carrying the assembly graph |
 | `camera-pose-estimator` | Recover camera poses from photos | Structure-from-Motion reconstruction (SIFT + incremental mapping) via COLMAP/pycolmap; returns per-image poses plus a COLMAP-format workspace ready for 3DGS/NeRF/mesh downstream |
 | `media-inspector` | Inspect media metadata | Probe codecs, duration, resolution, EXIF/GPS via ffprobe or exiftool without decoding |
 | `media-downloader` | Download media from URL | Fetch audio or video from YouTube, Vimeo, etc. via yt-dlp; returns a stream ready for downstream processing |
@@ -139,6 +140,7 @@ model-compose provides various component types for performing different tasks.
 - 3D model loading (glb/gltf/obj/ply/stl/fbx/.blend into a canonical `Model3DStreamResource`; Blender driver for scene object/collection selection and modifier evaluation) → `model-3d-loader`
 - 3D model format conversion (glb/gltf/obj/stl/ply/dae/off/3mf) → `model-3d-converter`
 - 3D model analysis (mass center, bounds, volume, surface area, topology, connected components, convex hull, OBB, inertia, mesh quality, holes, principal axes, curvature, point density, color stats) → `model-3d-analyzer`
+- Assembling parts by their ports, then checking engagements, collisions, mobility, tip-over and joint strength → `model-3d-assembler` + `model-3d-analyzer`
 - Camera pose recovery from photos (Structure-from-Motion via COLMAP; produces COLMAP-format workspace for 3DGS/NeRF/mesh pipelines) → `camera-pose-estimator`
 - Web scraping → `web-scraper`
 

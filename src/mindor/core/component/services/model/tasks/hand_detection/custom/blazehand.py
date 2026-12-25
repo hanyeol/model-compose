@@ -56,10 +56,9 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
             with vision.HandLandmarker.create_from_options(options) as landmarker:
                 for image in images:
                     rgb_frame = np.asarray(image.convert("RGB"))
-                    height, width = rgb_frame.shape[:2]
 
                     prediction = landmarker.detect(MPImage(image_format=ImageFormat.SRGB, data=rgb_frame))
-                    results.append(self._serialize_detection_result(prediction, width, height, params))
+                    results.append(self._serialize_detection_result(image, prediction, params))
 
             return results
 
@@ -67,13 +66,13 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
 
     def _serialize_detection_result(
         self,
+        image: PILImage.Image,
         prediction: HandLandmarkerResult,
-        width: int,
-        height: int,
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
         # MediaPipe internal field names (hand_landmarks/hand_world_landmarks/handedness) stay inside this method.
         # Outward keys are normalized to keypoints / keypoints_3d / handedness.
+        width, height      = image.size
         landmarks_lists    = prediction.hand_landmarks or []
         landmarks_3d_lists = prediction.hand_world_landmarks or []
         handedness_lists   = prediction.handedness or []
@@ -89,7 +88,10 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
 
             hand["handedness"]       = handedness.category_name if handedness else None
             hand["handedness_score"] = float(handedness.score) if handedness else 0.0
-            hand["bounding_box"]     = self._serialize_bounding_box(bounding_box, width, height, params["crop_margin_ratio"])
+            hand["bounding_box"]     = self._serialize_bounding_box(bounding_box, width, height)
+
+            if params["return_image"]:
+                hand["image"] = self._crop_hand_image(image, bounding_box, params["crop_margin_ratio"])
 
             if params["return_keypoints"]:
                 hand["keypoints"] = keypoints
@@ -140,10 +142,30 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
         ]
 
     @staticmethod
-    def _serialize_bounding_box(box: Optional[Dict[str, int]], width: int, height: int, padding: float) -> Optional[Dict[str, int]]:
+    def _serialize_bounding_box(box: Optional[Dict[str, int]], width: int, height: int) -> Optional[Dict[str, int]]:
         if box is None:
             return None
 
+        x1 = max(0, box["x"])
+        y1 = max(0, box["y"])
+        x2 = min(width,  box["x"] + box["width"])
+        y2 = min(height, box["y"] + box["height"])
+
+        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+
+    @staticmethod
+    def _crop_hand_image(image: PILImage.Image, box: Optional[Dict[str, int]], padding: float) -> Optional[PILImage.Image]:
+        """Crop `image` at the detected bounding box grown by `padding` on each
+        side (as a ratio of the box's own width/height) before clipping to the
+        image bounds. The returned bounding box in the result stays
+        detector-raw so downstream area/overlap checks still match the
+        detector's output.
+        Returns None when the input box is None, or when the padded box has
+        no valid overlap with the frame (fully outside or zero-area)."""
+        if box is None:
+            return None
+
+        width, height = image.size
         x, y, w, h = box["x"], box["y"], box["width"], box["height"]
 
         if padding > 0.0:
@@ -152,12 +174,15 @@ class BlazeHandHandDetectionTaskAction(HandDetectionTaskAction):
             w += int(w * padding * 2)
             h += int(h * padding * 2)
 
-        x1 = max(0, x)
-        y1 = max(0, y)
-        x2 = min(width, x + w)
-        y2 = min(height, y + h)
+        cx1 = max(0, x)
+        cy1 = max(0, y)
+        cx2 = min(width,  x + w)
+        cy2 = min(height, y + h)
 
-        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+
+        return image.crop((cx1, cy1, cx2, cy2))
 
 class BlazeHandHandDetectionTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):

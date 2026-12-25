@@ -48,22 +48,23 @@ class ObjectDetectionTaskAction(ModelTaskComponentAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         labels              = await context.render_variable(self.config.labels)
         max_detection_count = await context.render_scalar(self.config.max_detection_count, int)
-        crop_margin_ratio   = await context.render_scalar(self.config.crop_margin_ratio, float)
+        return_image        = await context.render_scalar(self.config.return_image, bool)
         min_confidence      = await context.render_scalar(self.config.params.min_confidence, float)
         iou_threshold       = await context.render_scalar(self.config.params.iou_threshold, float)
         agnostic_nms        = await context.render_scalar(self.config.params.agnostic_nms, bool)
+        crop_margin_ratio   = await context.render_scalar(self.config.params.crop_margin_ratio, float)
 
         if max_detection_count < 1:
             raise ValueError(f"'max_detection_count' must be >= 1, got {max_detection_count}")
-
-        if crop_margin_ratio < 0.0:
-            raise ValueError(f"'crop_margin_ratio' must be >= 0.0, got {crop_margin_ratio}")
 
         if not 0.0 <= min_confidence <= 1.0:
             raise ValueError(f"'min_confidence' must be between 0.0 and 1.0, got {min_confidence}")
 
         if not 0.0 <= iou_threshold <= 1.0:
             raise ValueError(f"'iou_threshold' must be between 0.0 and 1.0, got {iou_threshold}")
+
+        if crop_margin_ratio < 0.0:
+            raise ValueError(f"'crop_margin_ratio' must be >= 0.0, got {crop_margin_ratio}")
 
         if labels is not None and not isinstance(labels, list):
             labels = [ labels ]
@@ -74,10 +75,11 @@ class ObjectDetectionTaskAction(ModelTaskComponentAction):
         return {
             "labels":              labels,
             "max_detection_count": max_detection_count,
-            "crop_margin_ratio":   crop_margin_ratio,
+            "return_image":        return_image,
             "min_confidence":      min_confidence,
             "iou_threshold":       iou_threshold,
             "agnostic_nms":        agnostic_nms,
+            "crop_margin_ratio":   crop_margin_ratio,
         }
 
     @abstractmethod

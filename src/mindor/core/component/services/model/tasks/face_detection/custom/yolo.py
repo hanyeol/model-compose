@@ -77,8 +77,7 @@ class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
             results: List[Dict[str, Any]] = []
 
             for image, prediction in zip(images, predictions):
-                width, height = image.size
-                results.append(self._serialize_detection_result(prediction, width, height, params))
+                results.append(self._serialize_detection_result(image, prediction, params))
 
             return results
 
@@ -86,11 +85,11 @@ class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
 
     def _serialize_detection_result(
         self,
+        image: PILImage.Image,
         prediction: Any,
-        width: int,
-        height: int,
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
+        width, height = image.size
         faces: List[Dict[str, Any]] = []
 
         boxes = prediction.boxes
@@ -100,10 +99,15 @@ class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
             scores = boxes.conf.cpu().tolist()
 
             for (x1, y1, x2, y2), score in zip(xyxy, scores):
-                faces.append({
-                    "bounding_box": self._serialize_bounding_box(x1, y1, x2, y2, width, height, params["crop_margin_ratio"]),
+                face: Dict[str, Any] = {
+                    "bounding_box": self._serialize_bounding_box(x1, y1, x2, y2, width, height),
                     "score":        float(score),
-                })
+                }
+
+                if params["return_image"]:
+                    face["image"] = self._crop_face_image(image, (x1, y1, x2, y2), params["crop_margin_ratio"])
+
+                faces.append(face)
 
         return {
             "faces":  faces,
@@ -112,24 +116,48 @@ class YoloFaceDetectionTaskAction(FaceDetectionTaskAction):
         }
 
     @staticmethod
-    def _serialize_bounding_box(x1: float, y1: float, x2: float, y2: float, width: int, height: int, padding: float) -> Dict[str, int]:
-        x = int(x1)
-        y = int(y1)
-        w = int(x2 - x1)
-        h = int(y2 - y1)
-
-        if padding > 0.0:
-            x -= int(w * padding)
-            y -= int(h * padding)
-            w += int(w * padding * 2)
-            h += int(h * padding * 2)
-
-        cx1 = max(0, x)
-        cy1 = max(0, y)
-        cx2 = min(width,  x + w)
-        cy2 = min(height, y + h)
+    def _serialize_bounding_box(x1: float, y1: float, x2: float, y2: float, width: int, height: int) -> Dict[str, int]:
+        cx1 = max(0, int(x1))
+        cy1 = max(0, int(y1))
+        cx2 = min(width,  int(x2))
+        cy2 = min(height, int(y2))
 
         return { "x": cx1, "y": cy1, "width": cx2 - cx1, "height": cy2 - cy1 }
+
+    @staticmethod
+    def _crop_face_image(
+        image: PILImage.Image,
+        bounding_box: Tuple[float, float, float, float],
+        padding: float,
+    ) -> Optional[PILImage.Image]:
+        """Crop `image` at the detected bounding box grown by `padding` on each
+        side (as a ratio of the box's own width/height) before clipping to the
+        image bounds. `bounding_box` is the detector-raw `(x1, y1, x2, y2)` in
+        the frame's coordinate system; the returned bounding box in the result
+        stays detector-raw so downstream area/overlap checks still match the
+        detector's output.
+        Returns None when the padded box has no valid overlap with the frame
+        (fully outside or zero-area)."""
+        width, height = image.size
+        x1, y1, x2, y2 = bounding_box
+
+        if padding > 0.0:
+            w = x2 - x1
+            h = y2 - y1
+            x1 -= w * padding
+            y1 -= h * padding
+            x2 += w * padding
+            y2 += h * padding
+
+        cx1 = max(0, int(x1))
+        cy1 = max(0, int(y1))
+        cx2 = min(width,  int(x2))
+        cy2 = min(height, int(y2))
+
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+
+        return image.crop((cx1, cy1, cx2, cy2))
 
 class YoloFaceDetectionTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):

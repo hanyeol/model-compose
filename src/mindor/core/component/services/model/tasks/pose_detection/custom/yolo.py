@@ -57,8 +57,7 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
             )
 
             for image, prediction in zip(images, predictions):
-                width, height = image.size
-                results.append(self._serialize_detection_result(prediction, width, height, params))
+                results.append(self._serialize_detection_result(image, prediction, params))
 
             return results
 
@@ -66,11 +65,11 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
 
     def _serialize_detection_result(
         self,
+        image: PILImage.Image,
         prediction: Results,
-        width: int,
-        height: int,
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
+        width, height         = image.size
         keypoints_xy          = prediction.keypoints.xy.cpu().numpy()
         keypoints_confidences = prediction.keypoints.conf.cpu().numpy() if prediction.keypoints.conf is not None else None
         boxes_xyxy            = prediction.boxes.xyxy.cpu().numpy()
@@ -91,8 +90,11 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
             else:
                 keypoints = None
 
-            pose["bounding_box"] = self._serialize_bounding_box(boxes_xyxy[index], width, height, params["crop_margin_ratio"])
+            pose["bounding_box"] = self._serialize_bounding_box(boxes_xyxy[index], width, height)
             pose["score"] = float(boxes_confidences[index])
+
+            if params["return_image"]:
+                pose["image"] = self._crop_pose_image(image, boxes_xyxy[index], params["crop_margin_ratio"])
 
             if params["return_keypoints"]:
                 pose["keypoints"] = keypoints
@@ -132,7 +134,26 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
 
         return keypoints
 
-    def _serialize_bounding_box(self, box_xyxy: np.ndarray, width: int, height: int, padding: float) -> Dict[str, int]:
+    def _serialize_bounding_box(self, box_xyxy: np.ndarray, width: int, height: int) -> Dict[str, int]:
+        x1, y1, x2, y2 = box_xyxy
+
+        x1 = max(0, int(x1))
+        y1 = max(0, int(y1))
+        x2 = min(width, int(x2))
+        y2 = min(height, int(y2))
+
+        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+
+    @staticmethod
+    def _crop_pose_image(image: PILImage.Image, box_xyxy: np.ndarray, padding: float) -> Optional[PILImage.Image]:
+        """Crop `image` at the detected bounding box grown by `padding` on each
+        side (as a ratio of the box's own width/height) before clipping to the
+        image bounds. The returned bounding box in the result stays
+        detector-raw so downstream area/overlap checks still match the
+        detector's output.
+        Returns None when the padded box has no valid overlap with the frame
+        (fully outside or zero-area)."""
+        width, height = image.size
         x1, y1, x2, y2 = box_xyxy
 
         if padding > 0.0:
@@ -143,12 +164,15 @@ class YoloPoseDetectionTaskAction(PoseDetectionTaskAction):
             x2 += box_w * padding
             y2 += box_h * padding
 
-        x1 = max(0, int(x1))
-        y1 = max(0, int(y1))
-        x2 = min(width, int(x2))
-        y2 = min(height, int(y2))
+        cx1 = max(0, int(x1))
+        cy1 = max(0, int(y1))
+        cx2 = min(width,  int(x2))
+        cy2 = min(height, int(y2))
 
-        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+
+        return image.crop((cx1, cy1, cx2, cy2))
 
 class YoloPoseDetectionTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):

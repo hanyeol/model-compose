@@ -61,8 +61,7 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
             )
 
             for image, prediction in zip(images, predictions):
-                width, height = image.size
-                results.append(self._serialize_detection_result(prediction, width, height, params["crop_margin_ratio"]))
+                results.append(self._serialize_detection_result(image, prediction, params))
 
             return results
 
@@ -90,11 +89,11 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
 
     def _serialize_detection_result(
         self,
+        image: PILImage.Image,
         prediction: Results,
-        width: int,
-        height: int,
-        crop_margin_ratio: float,
+        params: Dict[str, Any],
     ) -> Dict[str, Any]:
+        width, height = image.size
         objects: List[Dict[str, Any]] = []
 
         if prediction.boxes is not None and len(prediction.boxes) > 0:
@@ -105,12 +104,17 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
 
             for index in range(boxes_xyxy.shape[0]):
                 label_id = int(boxes_cls[index])
-                objects.append({
+                object: Dict[str, Any] = {
                     "label":        names[label_id] if label_id in names else None,
                     "label_id":     label_id,
                     "score":        float(boxes_confidences[index]),
-                    "bounding_box": self._serialize_bounding_box(boxes_xyxy[index], width, height, crop_margin_ratio),
-                })
+                    "bounding_box": self._serialize_bounding_box(boxes_xyxy[index], width, height),
+                }
+
+                if params["return_image"]:
+                    object["image"] = self._crop_object_image(image, boxes_xyxy[index], params["crop_margin_ratio"])
+
+                objects.append(object)
 
         return {
             "objects": objects,
@@ -118,7 +122,26 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
             "height":  height,
         }
 
-    def _serialize_bounding_box(self, box_xyxy: np.ndarray, width: int, height: int, padding: float) -> Dict[str, int]:
+    def _serialize_bounding_box(self, box_xyxy: np.ndarray, width: int, height: int) -> Dict[str, int]:
+        x1, y1, x2, y2 = box_xyxy
+
+        x1 = max(0, int(x1))
+        y1 = max(0, int(y1))
+        x2 = min(width, int(x2))
+        y2 = min(height, int(y2))
+
+        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+
+    @staticmethod
+    def _crop_object_image(image: PILImage.Image, box_xyxy: np.ndarray, padding: float) -> Optional[PILImage.Image]:
+        """Crop `image` at the detected bounding box grown by `padding` on each
+        side (as a ratio of the box's own width/height) before clipping to the
+        image bounds. The returned bounding box in the result stays
+        detector-raw so downstream area/overlap checks still match the
+        detector's output.
+        Returns None when the padded box has no valid overlap with the frame
+        (fully outside or zero-area)."""
+        width, height = image.size
         x1, y1, x2, y2 = box_xyxy
 
         if padding > 0.0:
@@ -129,12 +152,15 @@ class YoloObjectDetectionTaskAction(ObjectDetectionTaskAction):
             x2 += box_w * padding
             y2 += box_h * padding
 
-        x1 = max(0, int(x1))
-        y1 = max(0, int(y1))
-        x2 = min(width, int(x2))
-        y2 = min(height, int(y2))
+        cx1 = max(0, int(x1))
+        cy1 = max(0, int(y1))
+        cx2 = min(width,  int(x2))
+        cy2 = min(height, int(y2))
 
-        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+
+        return image.crop((cx1, cy1, cx2, cy2))
 
 class YoloObjectDetectionTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):

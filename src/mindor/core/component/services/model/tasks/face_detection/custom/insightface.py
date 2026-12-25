@@ -70,13 +70,10 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
             results: List[Dict[str, Any]] = []
 
             for image in images:
-                rgb_frame = np.asarray(image.convert("RGB"))
-                height, width = rgb_frame.shape[:2]
-
-                bgr_frame = cv2.cvtColor(rgb_frame, cv2.COLOR_RGB2BGR)
+                bgr_frame = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
                 detections = self.model.get(bgr_frame, max_num=params["max_detection_count"])
 
-                results.append(self._serialize_detection_result(detections, width, height, params))
+                results.append(self._serialize_detection_result(image, detections, params))
 
             return results
 
@@ -85,18 +82,21 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
 
     def _serialize_detection_result(
         self,
+        image: PILImage.Image,
         detections: List[Face],
-        width: int,
-        height: int,
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
+        width, height = image.size
         faces: List[Dict[str, Any]] = []
 
         for detection in detections:
             face: Dict[str, Any] = {
-                "bounding_box": self._serialize_bounding_box(detection.bbox, width, height, params["crop_margin_ratio"]),
+                "bounding_box": self._serialize_bounding_box(detection.bbox, width, height),
                 "score":        float(getattr(detection, "det_score", 0.0)),
             }
+
+            if params["return_image"]:
+                face["image"] = self._crop_face_image(image, detection.bbox, params["crop_margin_ratio"])
 
             if params["return_embedding"]:
                 embedding_attr = "normed_embedding" if params["normalize_embeddings"] else "embedding"
@@ -114,8 +114,10 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
             if params["return_gender_age"]:
                 gender = getattr(detection, "gender", None)
                 age    = getattr(detection, "age", None)
+
                 if gender is not None:
                     face["gender"] = self._gender_to_label(int(gender))
+
                 if age is not None:
                     face["age"] = int(age)
 
@@ -128,23 +130,45 @@ class InsightfaceFaceDetectionTaskAction(FaceDetectionTaskAction):
         }
 
     @staticmethod
-    def _serialize_bounding_box(bbox: np.ndarray, width: int, height: int, padding: float) -> Dict[str, int]:
+    def _serialize_bounding_box(bbox: np.ndarray, width: int, height: int) -> Dict[str, int]:
         x1, y1, x2, y2 = [ int(v) for v in bbox ]
-        w = x2 - x1
-        h = y2 - y1
-
-        if padding > 0.0:
-            x1 -= int(w * padding)
-            y1 -= int(h * padding)
-            w  += int(w * padding * 2)
-            h  += int(h * padding * 2)
 
         cx1 = max(0, x1)
         cy1 = max(0, y1)
-        cx2 = min(width,  x1 + w)
-        cy2 = min(height, y1 + h)
+        cx2 = min(width,  x2)
+        cy2 = min(height, y2)
 
         return { "x": cx1, "y": cy1, "width": cx2 - cx1, "height": cy2 - cy1 }
+
+    @staticmethod
+    def _crop_face_image(image: PILImage.Image, bbox: np.ndarray, padding: float) -> Optional[PILImage.Image]:
+        """Crop `image` at the detected bounding box grown by `padding` on each
+        side (as a ratio of the box's own width/height) before clipping to the
+        image bounds. The returned bounding box in the result stays
+        detector-raw so downstream area/overlap checks still match the
+        detector's output.
+        Returns None when the padded box has no valid overlap with the frame
+        (fully outside or zero-area)."""
+        width, height = image.size
+        x1, y1, x2, y2 = [ int(v) for v in bbox ]
+
+        if padding > 0.0:
+            w = x2 - x1
+            h = y2 - y1
+            x1 -= int(w * padding)
+            y1 -= int(h * padding)
+            x2 += int(w * padding)
+            y2 += int(h * padding)
+
+        cx1 = max(0, x1)
+        cy1 = max(0, y1)
+        cx2 = min(width,  x2)
+        cy2 = min(height, y2)
+
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+
+        return image.crop((cx1, cy1, cx2, cy2))
 
     @staticmethod
     def _gender_to_label(gender: int) -> str:

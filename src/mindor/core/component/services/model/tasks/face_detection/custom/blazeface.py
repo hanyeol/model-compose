@@ -55,7 +55,7 @@ class BlazeFaceFaceDetectionTaskAction(FaceDetectionTaskAction):
 
                     prediction = detector.detect(MPImage(image_format=ImageFormat.SRGB, data=rgb_frame))
 
-                    results.append(self._serialize_detection_result(prediction, width, height, params))
+                    results.append(self._serialize_detection_result(image, prediction, params))
 
             return results
 
@@ -63,18 +63,21 @@ class BlazeFaceFaceDetectionTaskAction(FaceDetectionTaskAction):
 
     def _serialize_detection_result(
         self,
+        image: PILImage.Image,
         prediction: FaceDetectorResult,
-        width: int,
-        height: int,
         params: Dict[str, Any],
     ) -> Dict[str, Any]:
+        width, height = image.size
         faces: List[Dict[str, Any]] = []
 
         for detection in prediction.detections:
             face: Dict[str, Any] = {
-                "bounding_box": self._serialize_bounding_box(detection.bounding_box, width, height, params["crop_margin_ratio"]),
+                "bounding_box": self._serialize_bounding_box(detection.bounding_box, width, height),
                 "score":        float(detection.categories[0].score) if detection.categories else 0.0,
             }
+
+            if params["return_image"]:
+                face["image"] = self._crop_face_image(image, detection.bounding_box, params["crop_margin_ratio"])
 
             if params["return_landmarks"] and detection.keypoints:
                 face["landmarks"] = self._serialize_landmarks(detection.keypoints, width, height)
@@ -88,7 +91,24 @@ class BlazeFaceFaceDetectionTaskAction(FaceDetectionTaskAction):
         }
 
     @staticmethod
-    def _serialize_bounding_box(box: Any, width: int, height: int, padding: float) -> Dict[str, int]:
+    def _serialize_bounding_box(box: Any, width: int, height: int) -> Dict[str, int]:
+        x1 = max(0, int(box.origin_x))
+        y1 = max(0, int(box.origin_y))
+        x2 = min(width,  int(box.origin_x) + int(box.width))
+        y2 = min(height, int(box.origin_y) + int(box.height))
+
+        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+
+    @staticmethod
+    def _crop_face_image(image: PILImage.Image, box: Any, padding: float) -> Optional[PILImage.Image]:
+        """Crop `image` at the detected bounding box grown by `padding` on each
+        side (as a ratio of the box's own width/height) before clipping to the
+        image bounds. The returned bounding box in the result stays
+        detector-raw so downstream area/overlap checks still match the
+        detector's output.
+        Returns None when the padded box has no valid overlap with the frame
+        (fully outside or zero-area)."""
+        width, height = image.size
         x = int(box.origin_x)
         y = int(box.origin_y)
         w = int(box.width)
@@ -100,12 +120,15 @@ class BlazeFaceFaceDetectionTaskAction(FaceDetectionTaskAction):
             w += int(w * padding * 2)
             h += int(h * padding * 2)
 
-        x1 = max(0, x)
-        y1 = max(0, y)
-        x2 = min(width, x + w)
-        y2 = min(height, y + h)
+        cx1 = max(0, x)
+        cy1 = max(0, y)
+        cx2 = min(width,  x + w)
+        cy2 = min(height, y + h)
 
-        return { "x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1 }
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+
+        return image.crop((cx1, cy1, cx2, cy2))
 
     def _serialize_landmarks(self, keypoints: List[NormalizedKeypoint], width: int, height: int) -> List[Dict[str, int]]:
         landmarks: List[Dict[str, int]] = []

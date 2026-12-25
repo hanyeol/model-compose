@@ -7,6 +7,7 @@ from mindor.dsl.schema.component import ModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component import FireRedTextToSpeechPreset
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
+from mindor.dsl.schema.action import CommonTextToSpeechModelActionConfig
 from mindor.dsl.schema.action import FireRedTextToSpeechModelCloneActionConfig
 from mindor.dsl.schema.action import FireRedTextToSpeechModelDesignActionConfig
 from mindor.dsl.schema.action import FireRedTextToSpeechModelEditActionConfig
@@ -80,13 +81,13 @@ _FIREREDTTS3_DIALECT_MAP: Dict[str, str] = {
 }
 
 class FireRedTextToSpeechTaskAction(TextToSpeechTaskAction):
-    config: Any
+    config: CommonTextToSpeechModelActionConfig
     driver: FireRedTextToSpeechTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
-        config: Any,
+        config: CommonTextToSpeechModelActionConfig,
         driver: FireRedTextToSpeechTaskDriver,
         model: Any,
         sample_rate: int,

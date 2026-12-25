@@ -99,7 +99,7 @@ class SileroVoiceActivityDetectionTaskAction(VoiceActivityDetectionTaskAction):
         for audio in audios:
             if streaming:
                 async def _stream_waveform_generator(audio=audio):
-                    async for chunk in AudioBufferStreamer(audio, window_size, channel="mono", sample_rate=sample_rate):
+                    async for chunk in AudioBufferStreamer(audio, sample_rate=sample_rate, channel="mono", frame_size=window_size):
                         yield chunk.waveform
                 waveforms.append(_stream_waveform_generator())
             else:

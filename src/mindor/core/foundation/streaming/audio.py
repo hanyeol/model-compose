@@ -673,9 +673,9 @@ class AudioBufferStreamer:
     def __init__(
         self,
         source: MediaSource,
-        frame_size: Optional[int] = None,
-        channel: Optional[Union[int, Literal["mono"]]] = None,
         sample_rate: Optional[int] = None,
+        channel: Optional[Union[int, Literal["mono"]]] = None,
+        frame_size: Optional[int] = None,
         hop_size: Optional[int] = None,
         pad_final: bool = True,
         start_time: Optional[float] = None,

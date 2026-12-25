@@ -140,7 +140,7 @@ class VoipChannelAction(ComponentAction):
         try:
             async for sources in BatchSourceIterator(audio, batch_size=1):
                 for source in sources:
-                    async for chunk in AudioBufferStreamer(source, frame_size, channel="mono", sample_rate=call.sample_rate):
+                    async for chunk in AudioBufferStreamer(source, sample_rate=call.sample_rate, channel="mono", frame_size=frame_size):
                         yield chunk.as_pcm_bytes()
         finally:
             # A flush or hangup stops playback midway. Release what was being read

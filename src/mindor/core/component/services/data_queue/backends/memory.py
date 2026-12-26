@@ -7,6 +7,7 @@ from mindor.dsl.schema.action import (
     DataQueueActionMethod,
     MemoryDataQueueEnqueueActionConfig,
     MemoryDataQueueDequeueActionConfig,
+    MemoryDataQueueDiscardActionConfig,
 )
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ..base import DataQueueDriver, DataQueueDriverType, register_data_queue_driver
@@ -37,6 +38,9 @@ class MemoryDataQueueDriver(DataQueueDriver):
 
         if action.method == DataQueueActionMethod.DEQUEUE:
             return await self._dequeue(action, context)
+
+        if action.method == DataQueueActionMethod.DISCARD:
+            return await self._discard(action, context)
 
         raise ValueError(f"Unsupported data queue action method: {action.method}")
 
@@ -71,6 +75,12 @@ class MemoryDataQueueDriver(DataQueueDriver):
         queue = self._get_or_create_queue(session)
 
         return MemoryDataQueueDequeueIterator(queue)
+
+    async def _discard(self, action: MemoryDataQueueDiscardActionConfig, context: ComponentActionContext) -> None:
+        session = await self._resolve_session(action, context)
+        self._sessions.pop(session, None)
+
+        return None
 
     async def _resolve_session(self, action: DataQueueActionConfig, context: ComponentActionContext) -> str:
         session = await context.render_variable(action.session)

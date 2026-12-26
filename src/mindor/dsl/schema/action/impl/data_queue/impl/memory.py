@@ -3,6 +3,7 @@ from pydantic import Field
 from .common import (
     CommonDataQueueEnqueueActionConfig,
     CommonDataQueueDequeueActionConfig,
+    CommonDataQueueDiscardActionConfig,
 )
 
 class MemoryDataQueueEnqueueActionConfig(CommonDataQueueEnqueueActionConfig):
@@ -11,10 +12,14 @@ class MemoryDataQueueEnqueueActionConfig(CommonDataQueueEnqueueActionConfig):
 class MemoryDataQueueDequeueActionConfig(CommonDataQueueDequeueActionConfig):
     pass
 
+class MemoryDataQueueDiscardActionConfig(CommonDataQueueDiscardActionConfig):
+    pass
+
 MemoryDataQueueActionConfig = Annotated[
     Union[
         MemoryDataQueueEnqueueActionConfig,
         MemoryDataQueueDequeueActionConfig,
+        MemoryDataQueueDiscardActionConfig,
     ],
     Field(discriminator="method")
 ]

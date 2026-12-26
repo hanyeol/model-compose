@@ -6,6 +6,7 @@ from ...common import CommonActionConfig
 class DataQueueActionMethod(str, Enum):
     ENQUEUE = "enqueue"
     DEQUEUE = "dequeue"
+    DISCARD = "discard"
 
 class CommonDataQueueActionConfig(CommonActionConfig):
     method: DataQueueActionMethod = Field(..., description="Queue operation this action performs.")
@@ -18,3 +19,6 @@ class CommonDataQueueEnqueueActionConfig(CommonDataQueueActionConfig):
 
 class CommonDataQueueDequeueActionConfig(CommonDataQueueActionConfig):
     method: Literal[DataQueueActionMethod.DEQUEUE]
+
+class CommonDataQueueDiscardActionConfig(CommonDataQueueActionConfig):
+    method: Literal[DataQueueActionMethod.DISCARD]

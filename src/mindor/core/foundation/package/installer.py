@@ -4,6 +4,7 @@ from packaging.requirements import Requirement, SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import Version, InvalidVersion
 from importlib.metadata import version, metadata, PackageNotFoundError
+from mindor.core.foundation.platform_dirs import app_cache_dir
 from mindor.core.utils.github import download_github_tarball
 from mindor.core.utils.locks import AsyncFileLock
 from mindor.core.utils.shell import run_command
@@ -112,6 +113,11 @@ async def install_packages(
     if process.returncode != 0:
         raise subprocess.CalledProcessError(process.returncode, command)
 
+def _git_source_cache_dir(module_name: str, revision: Optional[str]) -> Path:
+    """Return the current account's cache path for one GitHub source revision."""
+    return Path(app_cache_dir("git-sources")) / module_name / (revision or "HEAD")
+
+
 async def install_package_from_github(
     module_name: str,
     repo_url: str,
@@ -124,7 +130,7 @@ async def install_package_from_github(
 ) -> None:
     """Fetch a GitHub repository and install selected pieces of it locally.
 
-    Downloads once into ``$TMPDIR/mindor-git-sources/<module_name>/<revision>``
+    Downloads once into ``<app cache>/git-sources/<module_name>/<revision>``
     (or ``.../<module_name>/HEAD`` when ``revision`` is not pinned), optionally
     patches the cached tree via ``submodules``, then processes ``source_path``,
     ``subdirs``, and ``bundle`` against it. Keying the cache by revision keeps
@@ -171,7 +177,7 @@ async def install_package_from_github(
     tarball otherwise. The tarball fallback silently drops submodules — repos
     that require them will surface as import/build failures further down.
     """
-    clone_dir = Path(tempfile.gettempdir()) / "mindor-git-sources" / module_name / (revision or "HEAD")
+    clone_dir = _git_source_cache_dir(module_name, revision)
     use_git = shutil.which("git") is not None
 
     if not clone_dir.exists():

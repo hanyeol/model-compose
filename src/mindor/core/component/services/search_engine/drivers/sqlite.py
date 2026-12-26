@@ -244,6 +244,7 @@ class SQLiteSearchEngineAction(SearchEngineAction):
                 field_defs.append(quote_identifier(field.name))
 
         columns_sql = ", ".join(field_defs)
+
         # KEYWORD fields share the FTS5 column store with TEXT fields; the distinction
         # is preserved in _search_meta so higher-level logic can treat them differently
         # (e.g. filtered search by field name).

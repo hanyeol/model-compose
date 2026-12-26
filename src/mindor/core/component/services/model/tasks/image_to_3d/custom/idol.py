@@ -141,13 +141,13 @@ class IdolImageTo3DTaskDriver(ModelTaskDriver):
             "transformers>=4.56",
             "diffusers>=0.40",
             "accelerate>=1.0",
-            "huggingface_hub>=0.34.0,<1.0",
             "safetensors>=0.4",
             "tensordict>=0.8",
             "numpy>=1.26",
             "pillow>=10.0",
             "plyfile>=1.0",
             "tqdm>=4.66",
+            "huggingface_hub>=0.34.0,<1.0",
         ]
 
         # The `fast` CUDA sampler pulls a fused kernel bundle; keep it off the

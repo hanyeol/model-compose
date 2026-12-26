@@ -212,9 +212,9 @@ class SeedVR2VideoUpscalingTaskDriver(ModelTaskDriver):
             "peft>=0.17.0",
             "rotary_embedding_torch>=0.5.3",
             "opencv-python",
-            "huggingface_hub>=0.20,<0.26",
             "imageio",
             "imageio-ffmpeg",
+            "huggingface_hub>=0.20,<0.26",
         ]
 
     async def _setup(self) -> None:

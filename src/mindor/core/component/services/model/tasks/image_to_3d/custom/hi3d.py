@@ -137,13 +137,13 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
             "diffusers>=0.30",
             "accelerate",
             "safetensors",
-            "huggingface_hub>=0.34.0,<1.0",
             "trimesh>=4.0",
             "numpy>=1.26,<2",
             "spconv-cu120==2.3.6",
             "einops",
             "omegaconf",
             "scipy",
+            "huggingface_hub>=0.34.0,<1.0",
         ]
 
     async def _setup(self) -> None:

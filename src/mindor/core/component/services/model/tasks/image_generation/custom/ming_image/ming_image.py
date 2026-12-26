@@ -399,8 +399,8 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             "peft>=0.17",
             "Pillow>=10",
             "numpy>=1.23",
-            "huggingface_hub>=0.34,<1.0",
             "einops",
+            "huggingface_hub>=0.34,<1.0",
         ]
 
     async def _setup(self) -> None:

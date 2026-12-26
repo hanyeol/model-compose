@@ -123,9 +123,9 @@ class RealEsrganVideoUpscalingTaskDriver(ModelTaskDriver):
             "numpy",
             "opencv-python",
             "tqdm",
-            "huggingface_hub>=0.20,<0.26",
             "imageio",
             "imageio-ffmpeg",
+            "huggingface_hub>=0.20,<0.26",
         ]
 
     async def _setup(self) -> None:

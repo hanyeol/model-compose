@@ -6,8 +6,9 @@ from .common import CommonObjectDetectionModelComponentConfig
 from ...common import ModelDriverType
 
 class HuggingfaceObjectDetectionModelArchitecture(str, Enum):
-    OWLV2  = "owlv2"
-    OWLVIT = "owlvit"
+    OWLV2          = "owlv2"
+    OWLVIT         = "owlvit"
+    GROUNDING_DINO = "grounding-dino"
 
 class HuggingfaceObjectDetectionModelComponentConfig(CommonObjectDetectionModelComponentConfig):
     driver: Literal[ModelDriverType.HUGGINGFACE]

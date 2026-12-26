@@ -1,16 +1,15 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Union, Tuple, Type, Optional, Dict, List, Any
-from mindor.dsl.schema.action import ModelActionConfig, HuggingfaceObjectDetectionModelActionConfig
-from mindor.dsl.schema.component import HuggingfaceObjectDetectionModelArchitecture
+from abc import abstractmethod
+from typing import Union, Tuple, Optional, Dict, List, Any
+from mindor.dsl.schema.action import HuggingfaceObjectDetectionModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.variable.image import convert_images
 from mindor.core.foundation.cancellation import CancellationToken
-from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
-from ...base import ComponentActionContext, ModelTaskDriver
-from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
-from .common import ObjectDetectionTaskAction
+from ....base import ComponentActionContext
+from ....base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
+from ..common import ObjectDetectionTaskAction
 from PIL import Image as PILImage
 
 if TYPE_CHECKING:
@@ -21,22 +20,36 @@ if TYPE_CHECKING:
 
 class HuggingfaceObjectDetectionTaskAction(ObjectDetectionTaskAction):
     config: HuggingfaceObjectDetectionModelActionConfig
-    driver: HuggingfaceObjectDetectionTaskDriver
+    driver: HuggingfaceObjectDetectionBaseDriver
 
     def __init__(
         self,
         owner: ComponentService,
         config: HuggingfaceObjectDetectionModelActionConfig,
-        driver: HuggingfaceObjectDetectionTaskDriver,
+        driver: HuggingfaceObjectDetectionBaseDriver,
         model: PreTrainedModel,
         processor: ProcessorMixin,
-        device: torch.device,
+        device: torch.device
     ):
         super().__init__(owner, config, driver)
 
         self.model: PreTrainedModel = model
         self.processor: ProcessorMixin = processor
         self.device: torch.device = device
+
+    async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
+        params = await super()._resolve_params(context)
+
+        text_threshold = await context.render_scalar(self.config.params.text_threshold, float)
+
+        if not 0.0 <= text_threshold <= 1.0:
+            raise ValueError(f"'text_threshold' must be between 0.0 and 1.0, got {text_threshold}")
+
+        params.update({
+            "text_threshold": text_threshold,
+        })
+
+        return params
 
     async def _detect_batch(
         self,
@@ -48,14 +61,10 @@ class HuggingfaceObjectDetectionTaskAction(ObjectDetectionTaskAction):
             import torch
 
             images_ = convert_images(images, "RGB")
-
-            # OWLv2/OWLViT take one query list per image. Broadcast the shared
-            # label set across the batch; text padding handles the per-image
-            # token-count difference internally.
-            text_queries = [ params["labels"] ] * len(images_)
+            text = self._build_label_text(params["labels"], len(images_))
 
             inputs = self.processor(
-                text=text_queries,
+                text=text,
                 images=images_,
                 return_tensors="pt",
                 padding=True,
@@ -65,27 +74,30 @@ class HuggingfaceObjectDetectionTaskAction(ObjectDetectionTaskAction):
             with torch.inference_mode():
                 outputs = self.model(**inputs)
 
-            # `post_process_grounded_object_detection` rescales boxes from the
-            # model's input resolution back to the original image pixel space.
             target_sizes = torch.tensor(
                 [ (image.height, image.width) for image in images_ ],
                 device=self.device,
             )
-            predictions = self.processor.post_process_grounded_object_detection(
-                outputs=outputs,
-                threshold=params["min_confidence"],
-                target_sizes=target_sizes,
-                text_labels=text_queries,
-            )
+            predictions = self._post_process(outputs, inputs, text, target_sizes, params)
 
-            results: List[Dict[str, Any]] = []
-
-            for image, prediction in zip(images_, predictions):
-                results.append(self._serialize_detection_result(image, prediction, params))
-
-            return results
+            return [ self._serialize_detection_result(image, prediction, params) for image, prediction in zip(images_, predictions) ]
 
         return await self._run_in_executor(_detect)
+
+    @abstractmethod
+    def _build_label_text(self, labels: List[str], batch_size: int) -> Any:
+        pass
+
+    @abstractmethod
+    def _post_process(
+        self,
+        outputs: Any,
+        inputs: Dict[str, Tensor],
+        text: Any,
+        target_sizes: Tensor,
+        params: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        pass
 
     def _serialize_detection_result(
         self,
@@ -169,42 +181,9 @@ class HuggingfaceObjectDetectionTaskAction(ObjectDetectionTaskAction):
 
         return image.crop((cx1, cy1, cx2, cy2))
 
-@register_model_task_driver(ModelTaskType.OBJECT_DETECTION, ModelDriverType.HUGGINGFACE)
-class HuggingfaceObjectDetectionTaskDriver(HuggingfaceMultimodalModelTaskDriver):
+class HuggingfaceObjectDetectionBaseDriver(HuggingfaceMultimodalModelTaskDriver):
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
         return [
             *super()._get_setup_requirements(),
             *torch_requirements("torchvision"),
         ]
-
-    def _get_model_class(self) -> Type[PreTrainedModel]:
-        if self.config.architecture == HuggingfaceObjectDetectionModelArchitecture.OWLV2:
-            from transformers import Owlv2ForObjectDetection
-            return Owlv2ForObjectDetection
-
-        if self.config.architecture == HuggingfaceObjectDetectionModelArchitecture.OWLVIT:
-            from transformers import OwlViTForObjectDetection
-            return OwlViTForObjectDetection
-
-        raise ValueError(f"Unknown architecture: {self.config.architecture}")
-
-    def _get_processor_class(self) -> Type[ProcessorMixin]:
-        if self.config.architecture == HuggingfaceObjectDetectionModelArchitecture.OWLV2:
-            from transformers import Owlv2Processor
-            return Owlv2Processor
-
-        if self.config.architecture == HuggingfaceObjectDetectionModelArchitecture.OWLVIT:
-            from transformers import OwlViTProcessor
-            return OwlViTProcessor
-
-        raise ValueError(f"Unknown architecture: {self.config.architecture}")
-
-    async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
-        return await HuggingfaceObjectDetectionTaskAction(
-            self.owner,
-            action,
-            self,
-            self.model,
-            self.processor,
-            self.device,
-        ).run(context)

@@ -14,6 +14,8 @@ from ..base import DataQueueDriver, DataQueueDriverType, register_data_queue_dri
 from ..base import ComponentActionContext
 import asyncio
 
+_DISCARD_SENTINEL = object()
+
 class MemoryDataQueueFullError(Exception):
     pass
 
@@ -23,7 +25,12 @@ class MemoryDataQueueDequeueIterator(StreamIterator):
 
     async def _iterate_stream(self) -> AsyncIterator[Any]:
         while True:
-            yield await self.queue.get()
+            item = await self.queue.get()
+
+            if item is _DISCARD_SENTINEL:
+                return
+
+            yield item
 
 @register_data_queue_driver(DataQueueDriverType.MEMORY)
 class MemoryDataQueueDriver(DataQueueDriver):
@@ -78,7 +85,10 @@ class MemoryDataQueueDriver(DataQueueDriver):
 
     async def _discard(self, action: MemoryDataQueueDiscardActionConfig, context: ComponentActionContext) -> None:
         session = await self._resolve_session(action, context)
-        self._sessions.pop(session, None)
+        queue = self._sessions.pop(session, None)
+
+        if queue is not None:
+            queue.put_nowait(_DISCARD_SENTINEL)
 
         return None
 

@@ -84,7 +84,7 @@ class PcmStreamResource(StreamResource):
     def tee(self, sources: List[AsyncIterator[bytes]]) -> List[PcmStreamResource]:
         return [
             PcmStreamResource(
-                samples=TeeStreamResource(source),
+                samples=TeeStreamResource(source, content_type=self.content_type, filename=self.filename),
                 attrs=self.attrs,
                 filename=self.filename,
             )
@@ -129,8 +129,9 @@ class WavStreamResource(StreamResource):
         self.source: StreamResource = self._resolve_source(source)
         self.attrs: Dict[str, Any] = attrs or {}
 
-        # tee branches already carry the emitted header; don't re-prepend.
-        self._is_raw_samples = bool(self.attrs) and not isinstance(source, TeeStreamResource)
+        # A source that already reports audio/wav (IPC-restored stream, tee branch of a
+        # WavStreamResource, uploaded WAV file) carries the header itself — don't re-prepend.
+        self._is_raw_samples = bool(self.attrs) and self.source.content_type != "audio/wav"
 
     def as_pcm_stream(self) -> Optional[PcmStreamResource]:
         if self._is_raw_samples:
@@ -150,7 +151,7 @@ class WavStreamResource(StreamResource):
     def tee(self, sources: List[AsyncIterator[bytes]]) -> List[WavStreamResource]:
         return [
             WavStreamResource(
-                source=TeeStreamResource(source),
+                source=TeeStreamResource(source, content_type=self.content_type, filename=self.filename),
                 attrs=self.attrs,
                 filename=self.filename,
             )
@@ -216,7 +217,7 @@ class AudioStreamResource(StreamResource):
     def tee(self, sources: List[AsyncIterator[bytes]]) -> List[AudioStreamResource]:
         return [
             AudioStreamResource(
-                source=TeeStreamResource(source),
+                source=TeeStreamResource(source, content_type=self.content_type, filename=self.filename),
                 format=self.format,
                 attrs=self.attrs,
                 filename=self.filename,

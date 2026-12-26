@@ -42,8 +42,9 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
 
-        task         = await context.render_variable(self.config.task)
-        chunk_length = await context.render_scalar(self.config.chunk_length, int)
+        task           = await context.render_variable(self.config.task)
+        initial_prompt = await context.render_variable(self.config.initial_prompt)
+        chunk_length   = await context.render_scalar(self.config.chunk_length, int)
 
         transcribe_params: Dict[str, Any] = await self._resolve_transcribe_params(context)
 
@@ -52,6 +53,9 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
 
         if task is not None:
             transcribe_params["task"] = task
+
+        if initial_prompt is not None:
+            transcribe_params["initial_prompt"] = initial_prompt
 
         if chunk_length is not None:
             transcribe_params["chunk_length"] = chunk_length
@@ -68,14 +72,16 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
         return params
 
     async def _resolve_transcribe_params(self, context: ComponentActionContext) -> Dict[str, Any]:
-        num_beams                   = await context.render_variable(self.config.params.num_beams)
-        temperature                 = await context.render_variable(self.config.params.temperature)
-        compression_ratio_threshold = await context.render_variable(self.config.params.compression_ratio_threshold)
-        log_prob_threshold          = await context.render_variable(self.config.params.log_prob_threshold)
-        no_speech_threshold         = await context.render_variable(self.config.params.no_speech_threshold)
-        vad_filter                  = await context.render_scalar(self.config.params.vad_filter, bool)
-        vad_parameters              = await self._resolve_vad_parameters(self.config.params.vad_parameters, context) if self.config.params.vad_parameters is not None else None
-        condition_on_previous_text  = await context.render_scalar(self.config.params.condition_on_previous_text, bool)
+        num_beams                       = await context.render_variable(self.config.params.num_beams)
+        temperature                     = await context.render_variable(self.config.params.temperature)
+        no_repeat_ngram_size            = await context.render_scalar(self.config.params.no_repeat_ngram_size, int)
+        condition_on_previous_text      = await context.render_scalar(self.config.params.condition_on_previous_text, bool)
+        compression_ratio_threshold     = await context.render_variable(self.config.params.compression_ratio_threshold)
+        log_prob_threshold              = await context.render_variable(self.config.params.log_prob_threshold)
+        no_speech_threshold             = await context.render_variable(self.config.params.no_speech_threshold)
+        hallucination_silence_threshold = await context.render_scalar(self.config.params.hallucination_silence_threshold, float)
+        vad_filter                      = await context.render_scalar(self.config.params.vad_filter, bool)
+        vad_parameters                  = await self._resolve_vad_parameters(self.config.params.vad_parameters, context) if self.config.params.vad_parameters is not None else None
 
         params: Dict[str, Any] = {
             "beam_size": num_beams,
@@ -83,6 +89,12 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
 
         if temperature is not None:
             params["temperature"] = temperature
+
+        if no_repeat_ngram_size is not None:
+            params["no_repeat_ngram_size"] = no_repeat_ngram_size
+
+        if condition_on_previous_text is not None:
+            params["condition_on_previous_text"] = condition_on_previous_text
 
         if compression_ratio_threshold is not None:
             params["compression_ratio_threshold"] = compression_ratio_threshold
@@ -93,14 +105,17 @@ class FasterWhisperSpeechToTextTaskAction(SpeechToTextTaskAction):
         if no_speech_threshold is not None:
             params["no_speech_threshold"] = no_speech_threshold
 
+        if hallucination_silence_threshold is not None:
+            params["hallucination_silence_threshold"] = hallucination_silence_threshold
+
+            # Hallucination detection needs per-word timings to measure silent gaps.
+            params["word_timestamps"] = True
+
         if vad_filter is not None:
             params["vad_filter"] = vad_filter
 
         if vad_parameters is not None:
             params["vad_parameters"] = vad_parameters
-
-        if condition_on_previous_text is not None:
-            params["condition_on_previous_text"] = condition_on_previous_text
 
         return params
 

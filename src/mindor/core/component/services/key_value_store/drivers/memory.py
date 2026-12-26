@@ -88,6 +88,60 @@ class MemoryKeyValueStoreAction(KeyValueStoreAction):
 
             return results
 
+    async def _increment(
+        self,
+        keys: List[str],
+        *,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[Dict[str, Any]]:
+        async with self.lock:
+            results: List[Dict[str, Any]] = []
+
+            for key in keys:
+                value = self._get_active_value(key)
+
+                if value is None:
+                    value = params["by"]
+                    expires_at = (time.monotonic() + params["ttl"]) if params["ttl"] is not None else None
+                else:
+                    if not isinstance(value, int) or isinstance(value, bool):
+                        raise TypeError(f"increment target {key!r} is not an integer: {type(value).__name__}")
+                    value = value + params["by"]
+                    expires_at = self.store[key][1]
+
+                self.store[key] = (value, expires_at)
+                results.append({ "key": key, "value": value })
+
+            return results
+
+    async def _decrement(
+        self,
+        keys: List[str],
+        *,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[Dict[str, Any]]:
+        async with self.lock:
+            results: List[Dict[str, Any]] = []
+
+            for key in keys:
+                value = self._get_active_value(key)
+
+                if value is None:
+                    value = -params["by"]
+                    expires_at = (time.monotonic() + params["ttl"]) if params["ttl"] is not None else None
+                else:
+                    if not isinstance(value, int) or isinstance(value, bool):
+                        raise TypeError(f"decrement target {key!r} is not an integer: {type(value).__name__}")
+                    value = value - params["by"]
+                    expires_at = self.store[key][1]
+
+                self.store[key] = (value, expires_at)
+                results.append({ "key": key, "value": value })
+
+            return results
+
     def _get_active_value(self, key: str) -> Any:
         item = self.store.get(key)
 

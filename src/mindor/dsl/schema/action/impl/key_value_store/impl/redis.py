@@ -4,7 +4,9 @@ from .common import (
     CommonKeyValueGetActionConfig,
     CommonKeyValueSetActionConfig,
     CommonKeyValueDeleteActionConfig,
-    CommonKeyValueExistsActionConfig
+    CommonKeyValueExistsActionConfig,
+    CommonKeyValueIncrementActionConfig,
+    CommonKeyValueDecrementActionConfig
 )
 
 class RedisKeyValueGetActionConfig(CommonKeyValueGetActionConfig):
@@ -19,12 +21,20 @@ class RedisKeyValueDeleteActionConfig(CommonKeyValueDeleteActionConfig):
 class RedisKeyValueExistsActionConfig(CommonKeyValueExistsActionConfig):
     pass
 
+class RedisKeyValueIncrementActionConfig(CommonKeyValueIncrementActionConfig):
+    pass
+
+class RedisKeyValueDecrementActionConfig(CommonKeyValueDecrementActionConfig):
+    pass
+
 RedisKeyValueStoreActionConfig = Annotated[
     Union[
         RedisKeyValueGetActionConfig,
         RedisKeyValueSetActionConfig,
         RedisKeyValueDeleteActionConfig,
         RedisKeyValueExistsActionConfig,
+        RedisKeyValueIncrementActionConfig,
+        RedisKeyValueDecrementActionConfig,
     ],
     Field(discriminator="method")
 ]

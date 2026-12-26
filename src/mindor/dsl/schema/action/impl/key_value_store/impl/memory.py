@@ -4,7 +4,9 @@ from .common import (
     CommonKeyValueGetActionConfig,
     CommonKeyValueSetActionConfig,
     CommonKeyValueDeleteActionConfig,
-    CommonKeyValueExistsActionConfig
+    CommonKeyValueExistsActionConfig,
+    CommonKeyValueIncrementActionConfig,
+    CommonKeyValueDecrementActionConfig
 )
 
 class MemoryKeyValueGetActionConfig(CommonKeyValueGetActionConfig):
@@ -19,12 +21,20 @@ class MemoryKeyValueDeleteActionConfig(CommonKeyValueDeleteActionConfig):
 class MemoryKeyValueExistsActionConfig(CommonKeyValueExistsActionConfig):
     pass
 
+class MemoryKeyValueIncrementActionConfig(CommonKeyValueIncrementActionConfig):
+    pass
+
+class MemoryKeyValueDecrementActionConfig(CommonKeyValueDecrementActionConfig):
+    pass
+
 MemoryKeyValueStoreActionConfig = Annotated[
     Union[
         MemoryKeyValueGetActionConfig,
         MemoryKeyValueSetActionConfig,
         MemoryKeyValueDeleteActionConfig,
         MemoryKeyValueExistsActionConfig,
+        MemoryKeyValueIncrementActionConfig,
+        MemoryKeyValueDecrementActionConfig,
     ],
     Field(discriminator="method")
 ]

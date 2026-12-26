@@ -4,7 +4,9 @@ from .common import (
     CommonKeyValueGetActionConfig,
     CommonKeyValueSetActionConfig,
     CommonKeyValueDeleteActionConfig,
-    CommonKeyValueExistsActionConfig
+    CommonKeyValueExistsActionConfig,
+    CommonKeyValueIncrementActionConfig,
+    CommonKeyValueDecrementActionConfig
 )
 
 class SqliteKeyValueGetActionConfig(CommonKeyValueGetActionConfig):
@@ -19,12 +21,20 @@ class SqliteKeyValueDeleteActionConfig(CommonKeyValueDeleteActionConfig):
 class SqliteKeyValueExistsActionConfig(CommonKeyValueExistsActionConfig):
     pass
 
+class SqliteKeyValueIncrementActionConfig(CommonKeyValueIncrementActionConfig):
+    pass
+
+class SqliteKeyValueDecrementActionConfig(CommonKeyValueDecrementActionConfig):
+    pass
+
 SqliteKeyValueStoreActionConfig = Annotated[
     Union[
         SqliteKeyValueGetActionConfig,
         SqliteKeyValueSetActionConfig,
         SqliteKeyValueDeleteActionConfig,
         SqliteKeyValueExistsActionConfig,
+        SqliteKeyValueIncrementActionConfig,
+        SqliteKeyValueDecrementActionConfig,
     ],
     Field(discriminator="method")
 ]

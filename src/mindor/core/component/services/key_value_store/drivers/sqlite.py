@@ -10,17 +10,25 @@ from mindor.core.utils.sql import validate_identifier
 from ..base import KeyValueStoreDriver, KeyValueStoreDriverType, register_kv_store_service
 from ..base import ComponentActionContext
 from .common import KeyValueStoreAction
-import json, os, time
+import asyncio, json, os, time
 
 if TYPE_CHECKING:
     from aiosqlite import Connection as AsyncConnection
 
 _PURGE_INTERVAL_SECONDS = 60.0
+_BUSY_TIMEOUT_MS = 5000
 
 class SqliteKeyValueStoreAction(KeyValueStoreAction):
     config: SqliteKeyValueStoreActionConfig
 
-    def __init__(self, owner: ComponentService, config: SqliteKeyValueStoreActionConfig, connection: AsyncConnection, table: str, purge_state: Dict[str, float]):
+    def __init__(
+        self,
+        owner: ComponentService,
+        config: SqliteKeyValueStoreActionConfig,
+        connection: AsyncConnection,
+        table: str,
+        purge_state: Dict[str, float]
+    ):
         super().__init__(owner, config)
 
         self.connection: AsyncConnection = connection
@@ -90,6 +98,104 @@ class SqliteKeyValueStoreAction(KeyValueStoreAction):
         active_keys = await self._select_active_keys(keys)
 
         return [ { "key": key, "exists": key in active_keys } for key in keys ]
+
+    async def _increment(
+        self,
+        keys: List[str],
+        *,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[Dict[str, Any]]:
+        now = time.time()
+        results: List[Dict[str, Any]] = []
+
+        # BEGIN IMMEDIATE acquires a RESERVED lock up-front so concurrent writers
+        # serialize at the SQLite layer (busy_timeout handles the wait). Required
+        # because the SELECT→UPSERT pair straddles an await point.
+        await self.connection.execute("BEGIN IMMEDIATE")
+
+        try:
+            for key in keys:
+                async with self.connection.execute(
+                    f"SELECT value, expires_at FROM {self.table} "
+                    f"WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)",
+                    (key, now),
+                ) as cursor:
+                    row = await cursor.fetchone()
+
+                if row is None:
+                    value = params["by"]
+                    expires_at = (now + params["ttl"]) if params["ttl"] is not None else None
+                else:
+                    try:
+                        value = int(row[0]) + params["by"]
+                    except (TypeError, ValueError):
+                        raise TypeError(f"increment target {key!r} is not an integer: {row[0]!r}")
+                    expires_at = row[1]
+
+                await self.connection.execute(
+                    f"INSERT INTO {self.table} (key, value, expires_at) VALUES (?, ?, ?) "
+                    f"ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at",
+                    (key, str(value), expires_at),
+                )
+
+                results.append({ "key": key, "value": value })
+        except BaseException:
+            await self.connection.rollback()
+            raise
+
+        await self.connection.commit()
+
+        return results
+
+    async def _decrement(
+        self,
+        keys: List[str],
+        *,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[Dict[str, Any]]:
+        now = time.time()
+        results: List[Dict[str, Any]] = []
+
+        # BEGIN IMMEDIATE acquires a RESERVED lock up-front so concurrent writers
+        # serialize at the SQLite layer (busy_timeout handles the wait). Required
+        # because the SELECT→UPSERT pair straddles an await point.
+        await self.connection.execute("BEGIN IMMEDIATE")
+
+        try:
+            for key in keys:
+                async with self.connection.execute(
+                    f"SELECT value, expires_at FROM {self.table} "
+                    f"WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)",
+                    (key, now),
+                ) as cursor:
+                    row = await cursor.fetchone()
+
+                if row is None:
+                    value = -params["by"]
+                    expires_at = (now + params["ttl"]) if params["ttl"] is not None else None
+                else:
+                    try:
+                        value = int(row[0]) - params["by"]
+                    except (TypeError, ValueError):
+                        raise TypeError(f"decrement target {key!r} is not an integer: {row[0]!r}")
+                    expires_at = row[1]
+
+                await self.connection.execute(
+                    f"INSERT INTO {self.table} (key, value, expires_at) VALUES (?, ?, ?) "
+                    f"ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at",
+                    (key, str(value), expires_at),
+                )
+
+                results.append({ "key": key, "value": value })
+        except BaseException:
+            await self.connection.rollback()
+            raise
+
+        await self.connection.commit()
+
+        return results
 
     async def _select_active_keys(self, keys: List[str]) -> set:
         if not keys:
@@ -163,8 +269,8 @@ class SqliteKeyValueStoreDriver(KeyValueStoreDriver):
 
         validate_identifier(self.config.table, kind="sqlite table")
 
-        self.connection: Optional[AsyncConnection] = None
-        self.purge_state: Dict[str, float] = {}
+        self._pool: Optional[asyncio.Queue] = None
+        self._purge_state: Dict[str, float] = {}
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "aiosqlite" ]
@@ -174,44 +280,66 @@ class SqliteKeyValueStoreDriver(KeyValueStoreDriver):
 
         if self.config.path != ":memory:":
             parent = os.path.dirname(self.config.path)
+
             if parent:
                 os.makedirs(parent, exist_ok=True)
 
-        self.connection = await aiosqlite.connect(self.config.path)
+        # `:memory:` opens a private DB per connection, so pooling makes no sense
+        # there — fall back to a single-connection pool.
+        pool_size = 1 if self.config.path == ":memory:" else self.config.pool_size
+        self._pool = asyncio.Queue(maxsize=pool_size)
 
-        # WAL enables concurrent readers alongside a single writer and keeps
-        # writes off the main DB file until checkpoint. NORMAL sync trades a
-        # tiny durability window for much lower write latency — appropriate
-        # for a cache-shaped workload.
-        await self.connection.execute("PRAGMA journal_mode=WAL")
-        await self.connection.execute("PRAGMA synchronous=NORMAL")
-        await self.connection.execute(
-            f"CREATE TABLE IF NOT EXISTS {self.config.table} ("
-            f"  key TEXT PRIMARY KEY,"
-            f"  value TEXT,"
-            f"  expires_at REAL"
-            f")"
-        )
-        await self.connection.execute(
-            f"CREATE INDEX IF NOT EXISTS {self.config.table}_expires_at_idx "
-            f"ON {self.config.table} (expires_at) WHERE expires_at IS NOT NULL"
-        )
-        await self.connection.commit()
+        for index in range(pool_size):
+            connection = await aiosqlite.connect(self.config.path)
+
+            # WAL enables concurrent readers alongside a single writer and keeps
+            # writes off the main DB file until checkpoint. NORMAL sync trades a
+            # tiny durability window for much lower write latency — appropriate
+            # for a cache-shaped workload. busy_timeout lets concurrent writers
+            # (each on their own connection) retry BEGIN IMMEDIATE until the
+            # holder commits, instead of failing with SQLITE_BUSY.
+            await connection.execute("PRAGMA journal_mode=WAL")
+            await connection.execute("PRAGMA synchronous=NORMAL")
+            await connection.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
+
+            if index == 0:
+                await connection.execute(
+                    f"CREATE TABLE IF NOT EXISTS {self.config.table} ("
+                    f"  key TEXT PRIMARY KEY,"
+                    f"  value TEXT,"
+                    f"  expires_at REAL"
+                    f")"
+                )
+                await connection.execute(
+                    f"CREATE INDEX IF NOT EXISTS {self.config.table}_expires_at_idx "
+                    f"ON {self.config.table} (expires_at) WHERE expires_at IS NOT NULL"
+                )
+                await connection.commit()
+
+            self._pool.put_nowait(connection)
 
         await super()._start()
 
     async def _stop(self) -> None:
         await super()._stop()
 
-        if self.connection:
-            await self.connection.close()
-            self.connection = None
+        if self._pool is not None:
+            while not self._pool.empty():
+                connection = self._pool.get_nowait()
+                await connection.close()
+
+            self._pool = None
 
     async def _run(self, action: KeyValueStoreActionConfig, context: ComponentActionContext) -> Any:
-        return await SqliteKeyValueStoreAction(
-            self.owner,
-            action,
-            self.connection,
-            self.config.table,
-            self.purge_state
-        ).run(context)
+        connection = await self._pool.get()
+
+        try:
+            return await SqliteKeyValueStoreAction(
+                self.owner,
+                action,
+                connection,
+                self.config.table,
+                self._purge_state
+            ).run(context)
+        finally:
+            self._pool.put_nowait(connection)

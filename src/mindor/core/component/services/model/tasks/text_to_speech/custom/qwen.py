@@ -230,12 +230,12 @@ class QwenTextToSpeechTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "transformers",
             "qwen_tts",
             "numpy",
             "soundfile",
-            "huggingface_hub",
         ]
 
     async def _load_model(self) -> None:

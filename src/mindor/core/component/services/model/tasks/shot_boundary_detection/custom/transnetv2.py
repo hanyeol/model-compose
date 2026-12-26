@@ -191,6 +191,7 @@ class TransNetV2ShotBoundaryDetectionTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             "transnetv2@git+https://github.com/soCzech/TransNetV2.git",
             "ffmpeg-python",
             "tensorflow",

@@ -217,6 +217,7 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             # 4D-Humans leaves torch unpinned upstream; cap below 2.6 because
             # its `torch.load(weights_only=True)` default breaks hmr2 and
             # detectron2 checkpoint loading. 2.4/2.5 are confirmed working

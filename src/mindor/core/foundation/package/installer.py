@@ -30,7 +30,7 @@ async def install_packages(
     ignore co-installed-but-unrelated packages — e.g. `pip install --upgrade
     huggingface_hub` on an env with `diffusers==0.41` silently upgrades
     `huggingface_hub` to 2.x even though diffusers pins it `<2.0`
-    (hanyeol/model-compose#177). Grouping specs under one invocation lets
+    (#177). Grouping specs under one invocation lets
     the resolver pick a mutually compatible version set, or fail loudly.
 
     Each entry in `package_specs` follows pip syntax — a versioned requirement
@@ -74,7 +74,7 @@ async def install_packages(
     The flag is a no-op in venvs and on non-marked interpreters, so it
     is safe to pass whenever the target pip supports it. pip added the
     flag in 23.0.1, so older pips (Ubuntu 22.04's stock venv ships 22.0.2)
-    would reject it as an unknown option (hanyeol/model-compose#178) —
+    would reject it as an unknown option (#178) —
     skip it there. uv has always supported the flag.
     """
     install_specs, extra_options = _resolve_install_specs(package_specs, repository)
@@ -276,7 +276,7 @@ async def install_package_from_github(
             # and atomic rename-into-place make an outer lock redundant), the
             # subdirs/bundle paths do raw shutil copies with no upstream guarantee,
             # so without this lock two concurrent writers could race a half-
-            # populated tree into place (hanyeol/model-compose#28).
+            # populated tree into place (#28).
             async with AsyncFileLock(_MINDOR_INSTALL_ROOT / f".{package_name}.mindor.lock"):
                 # Re-check under the lock: another writer may have finished the
                 # install for this revision while we were waiting.
@@ -346,7 +346,7 @@ def is_package_installed(module_name: str, revision: Optional[str] = None) -> bo
     pin an upstream revision pass the pin here so venvs that were provisioned
     against an older pin surface as "not installed" and trigger reinstall,
     instead of silently continuing to import the stale copy
-    (hanyeol/model-compose#28).
+    (#28).
 
     `revision=None` skips the revision check — kept for callers that don't
     track revisions (pure PyPI packages).
@@ -451,7 +451,7 @@ def is_extra_requirement_satisfied(requirement: Requirement) -> bool:
     is treated as unsatisfied. Without that guard a typo'd extra silently
     passes — pip/uv don't error on unknown extras, so a misspelled name would
     skip the install path on first run and then be read as "already
-    satisfied" on every subsequent run (hanyeol/model-compose#82).
+    satisfied" on every subsequent run (#82).
     """
     distribution_name = canonicalize_name(requirement.name)
 

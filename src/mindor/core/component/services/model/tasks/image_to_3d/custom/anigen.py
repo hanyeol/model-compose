@@ -180,6 +180,7 @@ class AniGenImageTo3DTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.4,<2.6", "torchvision"),
             *flash_attn_requirements("torch>=2.4,<2.6", "flash-attn==2.8.3.post1"),
             "imageio>=2.31",

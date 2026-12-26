@@ -122,10 +122,10 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
         # Clef ships the `joint_schema_model` module inside its HF repo (no pip package),
         # so we only need the runtime deps the module imports.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.11", "torchvision"),
             "transformers>=5.10.2",
             "accelerate",
-            "huggingface_hub",
         ]
 
     async def _load_model(self) -> None:

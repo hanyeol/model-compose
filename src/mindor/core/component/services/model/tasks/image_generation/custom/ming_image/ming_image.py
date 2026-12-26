@@ -386,6 +386,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
         # so a >=5.x transformers refuses to load the bundled modules. diffusers
         # 0.36 is required for `RMSNorm` at `diffusers.models.normalization`.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "transformers==4.57.1",
             "diffusers==0.36.*",

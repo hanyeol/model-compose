@@ -73,6 +73,7 @@ class Pixal3DImageTo3DTaskBaseDriver(ModelTaskDriver):
         torch_spec, natten_spec = self._get_torch_and_natten_specs()
 
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements(torch_spec, "torchvision"),
             *flash_attn_requirements(torch_spec, "flash-attn==2.8.3.post1"),
             *natten_requirements(torch_spec, natten_spec),

@@ -360,6 +360,7 @@ class MinimaxH3ImageToVideoBaseDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         requirements: List[Union[str, Tuple[str, List[str]]]] = [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "diffusers>=0.40",
             "transformers>=4.45",

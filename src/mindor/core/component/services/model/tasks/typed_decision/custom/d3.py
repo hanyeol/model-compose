@@ -104,12 +104,12 @@ class D3TypedDecisionTaskDriver(ModelTaskDriver):
         # performance paths — d3 falls back to a pure-PyTorch implementation with a warning when
         # they're missing, so we skip them here and let users install manually if wanted.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "transformers==5.17.0",
             "accelerate",
             "safetensors",
             "pillow",
-            "huggingface_hub",
         ]
 
     async def _load_model(self) -> None:

@@ -55,7 +55,11 @@ class AudioProcessorAction(ComponentAction):
             return (await context.render_variable(self.config.output)) if not is_direct_output else result
 
     async def _prepare_input(self, context: ComponentActionContext) -> Any:
-        return await context.render_audio_buffer(self.config.audio, collect=False, frame_size=_STREAM_FRAME_SIZE)
+        # ``pad_final=False`` so trailing zeros from the streamer's frame
+        # padding don't leak into methods that collect the stream back (e.g.
+        # trim-silence), where the pad would both inflate the output past the
+        # original duration and get mis-classified as leading silence.
+        return await context.render_audio_buffer(self.config.audio, collect=False, frame_size=_STREAM_FRAME_SIZE, pad_final=False)
 
     async def _resolve_params(self, method: AudioProcessorActionMethod, context: ComponentActionContext) -> Dict[str, Any]:
         if method == AudioProcessorActionMethod.RESAMPLE:

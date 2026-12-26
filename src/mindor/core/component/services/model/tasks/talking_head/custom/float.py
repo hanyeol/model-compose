@@ -134,6 +134,7 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.4,<2.5", "torchvision", "torchaudio"),
             "diffusers>=0.28,<0.35",
             "transformers>=4.38.2,<4.49",
@@ -152,7 +153,6 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
             "albumentations",
             "timm",
             "av<14",
-            "huggingface_hub",
         ]
 
     async def _setup(self) -> None:

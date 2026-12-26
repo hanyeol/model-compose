@@ -200,6 +200,7 @@ class BasicPitchMusicTranscriptionTaskDriver(ModelTaskDriver):
         # tensorflow<2.15.1, which has no cp312 wheels, so the default resolve
         # fails on Python 3.12+ even though this driver only uses the ONNX path.
         return [
+            *(super()._get_setup_requirements() or []),
             ("onnxruntime", get_onnxruntime_distributions()),
             "librosa>=0.8.0",
             "mir_eval>=0.6",

@@ -42,7 +42,7 @@ class RequirementManager(ABC):
         # pip/uv as one invocation — the resolver then sees every requested
         # spec at once and can pick a mutually compatible version set, instead
         # of upgrading one package in isolation and silently breaking another
-        # that's already installed (hanyeol/model-compose#177).
+        # that's already installed (#177).
         package_specs: Dict[Optional[str], List[str]] = {}
 
         for package in packages:

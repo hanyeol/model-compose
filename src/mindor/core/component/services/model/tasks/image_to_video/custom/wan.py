@@ -144,10 +144,11 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Pin the torch range to a minor with a pre-built flash-attn wheel for
         # this host (e.g. torch 2.9 on an x86_64 CUDA 12 driver, where upstream
-        # has no torch 2.10 + cu12 wheel) — see hanyeol/model-compose#50.
+        # has no torch 2.10 + cu12 wheel) — see #50.
         torch_spec = flash_attn_torch_spec("torch>=2.9,<2.11", "flash-attn==2.8.3.post1")
 
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements(torch_spec, "torchvision"),
             *flash_attn_requirements(torch_spec, "flash-attn==2.8.3.post1"),
             "diffusers",

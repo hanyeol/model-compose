@@ -175,8 +175,9 @@ class ComponentActionContext:
         channel: Optional[Union[int, Literal["mono"]]] = None,
         collect: bool = True,
         frame_size: Optional[int] = None,
+        pad_final: bool = True,
     ) -> Optional[Union[AudioBuffer, AudioBufferStreamIterator, List[Optional[AudioBuffer]], AsyncIterator[Optional[AudioBuffer]]]]:
-        return await AudioBufferValueRenderer(sample_rate, channel, frame_size).render(await self.render_variable(value), collect)
+        return await AudioBufferValueRenderer(sample_rate, channel, frame_size, pad_final).render(await self.render_variable(value), collect)
 
     async def render_audio_buffer_array(
         self,

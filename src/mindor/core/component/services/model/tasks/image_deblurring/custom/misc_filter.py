@@ -110,6 +110,7 @@ class MiscFilterImageDeblurringTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             *cupy_requirements("cupy>=13.6,<14"),
             "mindor-misc-filter@git+https://github.com/hanyeol/mindor-misc-filter.git@6b4e524915d6",

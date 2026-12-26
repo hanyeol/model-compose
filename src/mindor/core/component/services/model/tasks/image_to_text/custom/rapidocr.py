@@ -183,6 +183,7 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             ("onnxruntime", get_onnxruntime_distributions()),
             "rapidocr>=3.8.0",  # first release with `Global.model_root_dir`
             "opencv-python",

@@ -557,7 +557,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
         self.llm_handler: Optional[LLMHandler] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        requirements: List[str] = []
+        requirements: List[str] = super()._get_setup_requirements() or []
 
         # Pre-pin torch to match ace-step's Linux pins (cu128 on x86_64, cu130 on aarch64).
         # Windows is left to ace-step's own torch==2.7.1+cu128 pin.

@@ -130,6 +130,7 @@ class Hi3DImageTo3DTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch==2.5.0", "torchvision==0.20.0"),
             *flash_attn_requirements("torch==2.5.0", "flash-attn==2.7.4.post1"),
             "transformers>=4.44",

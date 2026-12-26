@@ -254,6 +254,7 @@ class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         # users who want the ct2 (Linux NVIDIA) fast path can install
         # crisperwhisper[ct2] separately.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torchaudio"),
             "crisperwhisper[transformers]",
             "soxr"

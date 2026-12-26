@@ -416,6 +416,7 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.5,<2.6", "torchvision>=0.20,<0.21"),
             "gvhmr",
             "yacs",

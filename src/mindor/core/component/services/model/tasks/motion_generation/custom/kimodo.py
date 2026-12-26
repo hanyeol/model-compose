@@ -139,6 +139,7 @@ class KimodoMotionGenerationTaskDriver(ModelTaskDriver):
         # Kimodo pins torch via its own extras; install torch ahead of the package
         # so pip doesn't resolve a drifted version while building the environment.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "kimodo@git+https://github.com/nv-tlabs/kimodo.git",
         ]

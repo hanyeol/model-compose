@@ -305,6 +305,7 @@ class VibeVoiceSpeechToTextTaskDriver(ModelTaskDriver):
         # the ASR modules; install from GitHub for the real classes.
         # `transformers==4.51.3` matches the checkpoints' `transformers_version`.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "transformers==4.51.3",
             "soxr",

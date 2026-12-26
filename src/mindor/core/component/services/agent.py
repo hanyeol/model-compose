@@ -10,7 +10,7 @@ from mindor.core.workflow.schema import create_workflow_schemas
 from ..action.base import ComponentAction
 from ..base import ComponentType, register_component
 from ..context import ComponentActionContext
-import asyncio, ulid, json
+import asyncio, hashlib, ulid, json
 
 class AgentAction(ComponentAction):
     config: AgentActionConfig
@@ -121,7 +121,7 @@ class AgentAction(ComponentAction):
     def _extract_tool_calls(self, message: Dict[str, Any]) -> List[Dict[str, Any]]:
         return [
             {
-                "id": block.get("id", ""),
+                "id": block.get("id") or _stable_tool_call_id(block.get("name", ""), block.get("arguments", {})),
                 "name": block.get("name", ""),
                 "arguments": block.get("arguments", {}),
             }
@@ -356,3 +356,7 @@ class AgentComponent(ComponentService):
             self.config.instructions,
             self.config.max_iteration_count
         ).run(context)
+
+def _stable_tool_call_id(name: str, arguments: Any) -> str:
+    payload = f"{name}\x00{json.dumps(arguments, sort_keys=True, ensure_ascii=False)}"
+    return "call_" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]

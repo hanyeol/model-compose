@@ -282,6 +282,7 @@ class SamAudioAudioSourceSeparationTaskDriver(ModelTaskDriver):
         # perception-models, laion-clap fork); we install the top-level
         # `sam-audio` wheel which cascades those git installs via its pyproject.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio", "torchvision"),
             "sam-audio@git+https://github.com/facebookresearch/sam-audio.git",
         ]

@@ -234,6 +234,7 @@ class CosyvoiceTextToSpeechTaskDriver(ModelTaskDriver):
         # We still declare the runtime deps so the environment matches what the
         # inference paths expect.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch==2.10.0", "torchaudio==2.10.0"),
             # torchaudio >=2.9 delegates audio decoding to torchcodec.
             # PyPI default targets CUDA 13; pull the cu128 variant from

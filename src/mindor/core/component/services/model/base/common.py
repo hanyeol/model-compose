@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Type, Union, Literal, Optional, Dict, List, Set, Annotated, Mapping, Any
+from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Mapping, Any
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from enum import Enum
@@ -75,6 +75,12 @@ class ModelTaskDriver(ComponentDriver):
     @property
     def model_loaded(self) -> bool:
         return self._model_loaded
+
+    def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
+        if isinstance(self.config.model, HuggingfaceModelConfig):
+            return [ "huggingface_hub" ]
+
+        return None
 
     async def load_model(self) -> None:
         async with self._model_lock:

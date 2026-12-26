@@ -318,7 +318,6 @@ class UniRigModel3DRiggingTaskDriver(ModelTaskDriver):
             "transformers",
             "accelerate",
             "trimesh",
-            "huggingface_hub",
             "pyyaml",
             "python-box",
             "einops",

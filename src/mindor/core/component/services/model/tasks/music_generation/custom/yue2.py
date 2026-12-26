@@ -246,6 +246,7 @@ class Yue2MusicGenerationTaskDriver(ModelTaskDriver):
         extras = "[fast]" if self.config.backend == Yue2Backend.VLLM else ""
 
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch==2.10.0", "torchvision"),
             f"yue2-infer{extras}@https://github.com/multimodal-art-projection/YuE/releases/download/yue2-v0.1.6/yue2_infer-0.1.6-py3-none-any.whl",
         ]

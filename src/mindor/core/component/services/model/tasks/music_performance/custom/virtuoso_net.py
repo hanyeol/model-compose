@@ -153,6 +153,7 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             # torch<2.6: InferenceModel's torch.load() has no weights_only kwarg,
             # and checkpoint_best.pt holds NumPy scalars that trip 2.6+'s default.
             *torch_requirements("torch<2.6"),
@@ -171,7 +172,6 @@ class VirtuosoNetMusicPerformanceTaskDriver(ModelTaskDriver):
             "six",
             "tqdm",
             "wandb",
-            "huggingface_hub",
         ]
 
     async def _setup(self) -> None:

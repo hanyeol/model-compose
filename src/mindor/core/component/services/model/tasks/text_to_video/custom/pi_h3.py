@@ -340,6 +340,7 @@ class PiH3TextToVideoTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "diffusers==0.40.0",
             "peft==0.20.0",

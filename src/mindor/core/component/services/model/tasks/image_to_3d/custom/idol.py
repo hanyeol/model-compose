@@ -136,6 +136,7 @@ class IdolImageTo3DTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         requirements: List[Union[str, Tuple[str, List[str]]]] = [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.5", "torchvision>=0.20"),
             "transformers>=4.56",
             "diffusers>=0.40",

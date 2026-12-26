@@ -129,6 +129,7 @@ class BeatThisMusicBeatTrackingTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "beat_this"
         ]

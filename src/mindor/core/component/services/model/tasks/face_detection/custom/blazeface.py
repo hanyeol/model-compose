@@ -145,7 +145,10 @@ class BlazeFaceFaceDetectionTaskDriver(ModelTaskDriver):
         self.model_path: Optional[str] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        return [ "mediapipe" ]
+        return [
+            *(super()._get_setup_requirements() or []),
+            "mediapipe"
+        ]
 
     async def _load_model(self) -> None:
         self.model_path = await self._provision_model(self.config.model, prefetch=True)

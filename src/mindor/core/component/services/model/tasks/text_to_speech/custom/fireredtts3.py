@@ -332,6 +332,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
         # would resolve to a newer minor and force flash-attn into a slow
         # nvcc source build.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch==2.8.*", "torchaudio", "torchcodec"),
             *flash_attn_requirements("torch==2.8.*", "flash-attn==2.8.3.post1"),
             "transformers",

@@ -6,7 +6,7 @@ from mindor.dsl.schema.component import SqliteKeyValueStoreComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import KeyValueStoreActionConfig, SqliteKeyValueStoreActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.utils.sql import validate_identifier
+from mindor.core.utils.sql import is_valid_identifier
 from ..base import KeyValueStoreDriver, KeyValueStoreDriverType, register_kv_store_service
 from ..base import ComponentActionContext
 from .common import KeyValueStoreAction
@@ -267,7 +267,8 @@ class SqliteKeyValueStoreDriver(KeyValueStoreDriver):
     def __init__(self, owner: ComponentService, daemon: bool):
         super().__init__(owner, daemon)
 
-        validate_identifier(self.config.table, kind="sqlite table")
+        if not is_valid_identifier(self.config.table):
+            raise ValueError(f"Invalid sqlite table name: {self.config.table!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
 
         self._pool: Optional[asyncio.Queue] = None
         self._purge_state: Dict[str, float] = {}

@@ -6,7 +6,7 @@ from mindor.dsl.schema.component import SQLiteSearchEngineComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import SearchEngineActionConfig, SearchEngineFieldType
 from mindor.core.foundation.cancellation import CancellationToken
-from mindor.core.utils.sql import validate_identifier, quote_identifier, serialize_value
+from mindor.core.utils.sql import is_valid_identifier, quote_identifier, serialize_value
 from mindor.core.utils.sqlite import escape_fts_term
 from ..base import SearchEngineDriver, SearchEngineDriverType, register_search_engine_driver
 from ..base import ComponentActionContext
@@ -31,7 +31,8 @@ class SQLiteSearchEngineAction(SearchEngineAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
     ) -> Dict[str, Any]:
-        index = validate_identifier(index, "index")
+        if not is_valid_identifier(index):
+            raise ValueError(f"Invalid index name: {index!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
 
         async with self.write_lock:
             await self._ensure_meta_table()
@@ -94,7 +95,8 @@ class SQLiteSearchEngineAction(SearchEngineAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
     ) -> List[List[Dict[str, Any]]]:
-        index = validate_identifier(index, "index")
+        if not is_valid_identifier(index):
+            raise ValueError(f"Invalid index name: {index!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
 
         meta = await self._load_meta(index)
 
@@ -107,7 +109,11 @@ class SQLiteSearchEngineAction(SearchEngineAction):
         field_filter = ""
 
         if params.get("search_fields"):
-            field_filter = "{" + " ".join(validate_identifier(field, "search field") for field in params["search_fields"]) + "} : "
+            for field in params["search_fields"]:
+                if not is_valid_identifier(field):
+                    raise ValueError(f"Invalid search field name: {field!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
+
+            field_filter = "{" + " ".join(params["search_fields"]) + "} : "
 
         results: List[List[Dict[str, Any]]] = []
 
@@ -137,7 +143,8 @@ class SQLiteSearchEngineAction(SearchEngineAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken],
     ) -> Dict[str, Any]:
-        index = validate_identifier(index, "index")
+        if not is_valid_identifier(index):
+            raise ValueError(f"Invalid index name: {index!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
 
         async with self.write_lock:
             meta = await self._load_meta(index)
@@ -223,7 +230,8 @@ class SQLiteSearchEngineAction(SearchEngineAction):
         unindexed_fields: List[str] = []
 
         for field in fields:
-            validate_identifier(field.name, "field")
+            if not is_valid_identifier(field.name):
+                raise ValueError(f"Invalid field name: {field.name!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
 
             if field.type == SearchEngineFieldType.ID:
                 if id_field is not None:

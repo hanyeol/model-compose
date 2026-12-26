@@ -808,8 +808,8 @@ async def redis_buffer(fake_redis_server):
     import fakeredis.aioredis
     config = RedisAgentMemoryBufferConfig(driver="redis")
     buf = RedisAgentMemoryBuffer(config)
-    buf.client = fakeredis.aioredis.FakeRedis(server=fake_redis_server)
-    buf._pubsub = buf.client.pubsub()
+    buf._client = fakeredis.aioredis.FakeRedis(server=fake_redis_server)
+    buf._pubsub = buf._client.pubsub()
     await buf._pubsub.subscribe(buf._updates_channel())
     buf._listener_task = asyncio.create_task(buf._listen_updates())
     yield buf
@@ -915,8 +915,8 @@ async def make_redis_buffer(server) -> RedisAgentMemoryBuffer:
     import fakeredis.aioredis
     config = RedisAgentMemoryBufferConfig(driver="redis")
     buf = RedisAgentMemoryBuffer(config)
-    buf.client = fakeredis.aioredis.FakeRedis(server=server)
-    buf._pubsub = buf.client.pubsub()
+    buf._client = fakeredis.aioredis.FakeRedis(server=server)
+    buf._pubsub = buf._client.pubsub()
     await buf._pubsub.subscribe(buf._updates_channel())
     buf._listener_task = asyncio.create_task(buf._listen_updates())
     return buf

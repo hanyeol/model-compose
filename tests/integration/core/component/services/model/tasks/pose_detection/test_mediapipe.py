@@ -36,7 +36,7 @@ from mindor.dsl.schema.component import ModelComponentConfig
 pytest.importorskip("mediapipe")
 pytest.importorskip("numpy")
 
-from mindor.core.component.services.model.tasks.pose_detection.custom.mediapipe import (
+from mindor.core.component.services.model.tasks.pose_detection.custom.blazepose import (
     BlazePosePoseDetectionTaskAction,
     BlazePosePoseDetectionTaskDriver,
 )

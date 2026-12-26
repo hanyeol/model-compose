@@ -296,7 +296,7 @@ class TestStreamAudioArrayBasic:
     async def test_mono_default_non_overlapping(self):
         samples = np.arange(2048, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
         # 2048 / 512 = 4 frames, no padding needed
         assert len(frames) == 4
         for f in frames:
@@ -308,7 +308,7 @@ class TestStreamAudioArrayBasic:
         # int16 max/min normalize to ~1.0 / ~-1.0
         samples = np.array([32767, -32768, 0, 16384] * 128, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=len(samples) * 2)
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
         assert frames[0][0] == pytest.approx(32767 / 32768, rel=1e-3)
         assert frames[0][1] == pytest.approx(-32768 / 32768, rel=1e-3)
         assert frames[0][2] == 0.0
@@ -319,7 +319,7 @@ class TestStreamAudioArrayBasic:
         # 1500 samples = 2 full frames of 512 + 476 tail
         samples = np.arange(1500, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
         assert len(frames) == 3
         # Last frame's trailing samples should be zero-padded
         assert frames[-1].shape == (512,)
@@ -329,7 +329,7 @@ class TestStreamAudioArrayBasic:
     async def test_pad_final_false_drops_tail(self):
         samples = np.arange(1500, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, pad_final=False))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, pad_final=False))
         # Tail dropped: only 2 full frames
         assert len(frames) == 2
 
@@ -339,7 +339,7 @@ class TestStreamAudioArrayOverlap:
     async def test_hop_half_frame_produces_double_frames(self):
         samples = np.arange(2048, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, hop_size=256))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, hop_size=256))
         # (2048 - 512) / 256 + 1 = 7 full frames, +tail padded = 8
         assert len(frames) == 8
 
@@ -347,7 +347,7 @@ class TestStreamAudioArrayOverlap:
     async def test_overlap_frames_share_data(self):
         samples = np.arange(2048, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, hop_size=256))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, hop_size=256))
         # Overlap: last 256 samples of frame[0] == first 256 samples of frame[1]
         assert np.allclose(frames[0][256:], frames[1][:256])
 
@@ -356,7 +356,7 @@ class TestStreamAudioArrayOverlap:
         samples = np.arange(1000, dtype=np.int16)
         src = pcm_mono_source(samples)
         with pytest.raises(ValueError, match="hop_size must satisfy"):
-            async for _ in AudioBufferStreamer(src, 512, hop_size=0):
+            async for _ in AudioBufferStreamer(src, frame_size=512, hop_size=0):
                 pass
 
     @pytest.mark.anyio
@@ -364,7 +364,7 @@ class TestStreamAudioArrayOverlap:
         samples = np.arange(1000, dtype=np.int16)
         src = pcm_mono_source(samples)
         with pytest.raises(ValueError, match="hop_size must satisfy"):
-            async for _ in AudioBufferStreamer(src, 512, hop_size=513):
+            async for _ in AudioBufferStreamer(src, frame_size=512, hop_size=513):
                 pass
 
 
@@ -375,7 +375,7 @@ class TestStreamAudioArrayChunkAlignment:
         # Result should not depend on how bytes are split across chunks.
         samples = np.arange(2048, dtype=np.int16)
         src = pcm_mono_source(samples, chunk_size=chunk_size)
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
         assert len(frames) == 4
         # Concatenated frames should reproduce the source (float32 normalized)
         concat = np.concatenate(frames)
@@ -388,9 +388,9 @@ class TestStreamAudioArrayChunkAlignment:
         right = np.arange(2048, dtype=np.int16) + 1000
         # 333 bytes is NOT aligned to 4 (2 chan * 2 bytes/sample)
         src = pcm_stereo_source(left, right, chunk_size=333)
-        frames_odd = await collect_frames(AudioBufferStreamer(src, 512, channel=0))
+        frames_odd = await collect_frames(AudioBufferStreamer(src, frame_size=512, channel=0))
         src = pcm_stereo_source(left, right, chunk_size=8000)
-        frames_aligned = await collect_frames(AudioBufferStreamer(src, 512, channel=0))
+        frames_aligned = await collect_frames(AudioBufferStreamer(src, frame_size=512, channel=0))
         assert len(frames_odd) == len(frames_aligned)
         for a, b in zip(frames_odd, frames_aligned):
             assert np.allclose(a, b)
@@ -403,7 +403,7 @@ class TestStreamAudioArrayChannel:
         left = np.full(2048, 1000, dtype=np.int16)
         right = np.full(2048, 3000, dtype=np.int16)
         src = pcm_stereo_source(left, right, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
         assert frames[0].shape == (2, 512)
         assert frames[0][0, 0] == pytest.approx(1000 / 32768, rel=1e-3)
         assert frames[0][1, 0] == pytest.approx(3000 / 32768, rel=1e-3)
@@ -414,7 +414,7 @@ class TestStreamAudioArrayChannel:
         left = np.full(2048, 1000, dtype=np.int16)
         right = np.full(2048, 3000, dtype=np.int16)
         src = pcm_stereo_source(left, right, chunk_size=500)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, channel="mono"))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, channel="mono"))
         assert frames[0].shape == (512,)
         # Mean of (1000, 3000) = 2000; normalized = 2000/32768
         assert frames[0][0] == pytest.approx(2000 / 32768, rel=1e-3)
@@ -424,9 +424,9 @@ class TestStreamAudioArrayChannel:
         left = np.arange(2048, dtype=np.int16)
         right = np.arange(2048, dtype=np.int16) + 1000
         src = pcm_stereo_source(left, right, chunk_size=500)
-        frames_l = await collect_frames(AudioBufferStreamer(src, 512, channel=0))
+        frames_l = await collect_frames(AudioBufferStreamer(src, frame_size=512, channel=0))
         src = pcm_stereo_source(left, right, chunk_size=500)
-        frames_r = await collect_frames(AudioBufferStreamer(src, 512, channel=1))
+        frames_r = await collect_frames(AudioBufferStreamer(src, frame_size=512, channel=1))
         assert frames_l[0].shape == (512,)
         assert frames_l[0][0] == 0.0
         assert frames_r[0][0] == pytest.approx(1000 / 32768, rel=1e-3)
@@ -437,7 +437,7 @@ class TestStreamAudioArrayChannel:
         right = np.zeros(1000, dtype=np.int16)
         src = pcm_stereo_source(left, right)
         with pytest.raises(ValueError, match="channel must satisfy"):
-            async for _ in AudioBufferStreamer(src, 512, channel=5):
+            async for _ in AudioBufferStreamer(src, frame_size=512, channel=5):
                 pass
 
     @pytest.mark.anyio
@@ -445,7 +445,7 @@ class TestStreamAudioArrayChannel:
         # Consistent with .collect(): mono sources silently ignore channel.
         samples = np.arange(1000, dtype=np.int16)
         src = pcm_mono_source(samples)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, channel=5))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, channel=5))
         assert len(frames) >= 1
 
 
@@ -454,7 +454,7 @@ class TestStreamAudioArrayResample:
     async def test_native_rate_no_resampler(self):
         samples = np.arange(2048, dtype=np.int16)
         src = pcm_mono_source(samples, sample_rate=16000, chunk_size=8000)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, sample_rate=16000))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, sample_rate=16000))
         # No resample = source samples preserved (up to normalization)
         assert len(frames) == 4
         concat = np.concatenate(frames)
@@ -467,7 +467,7 @@ class TestStreamAudioArrayResample:
         sr_in = 48000
         samples = (np.sin(2 * np.pi * 440 * np.arange(sr_in) / sr_in) * 10000).astype(np.int16)
         src = pcm_mono_source(samples, sample_rate=sr_in, chunk_size=8000)
-        frames = await collect_frames(AudioBufferStreamer(src, 512, sample_rate=16000))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512, sample_rate=16000))
         total = sum(f.shape[0] for f in frames)
         # ~16000 samples, allow filter tail tolerance
         assert 15500 <= total <= 16500
@@ -482,7 +482,7 @@ class TestStreamAudioArrayResample:
         pcm = PcmStreamResource(ChunkedStreamResource(samples.tobytes(), 500), attrs=attrs)
         src = MediaSource(pcm, format=pcm.format, attrs=attrs)
         with pytest.raises(ValueError, match="requires 'sample_rate'"):
-            await collect_frames(AudioBufferStreamer(src, 512, sample_rate=16000))
+            await collect_frames(AudioBufferStreamer(src, frame_size=512, sample_rate=16000))
 
 
 class TestStreamAudioArrayContainerDecode:
@@ -495,7 +495,7 @@ class TestStreamAudioArrayContainerDecode:
         samples = np.arange(2048, dtype=np.int16)
         wav = build_wav_bytes(samples, sample_rate=16000, channels=1)
         src = MediaSource(BytesStreamResource(wav), format="wav")
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
 
         assert len(frames) == 4
         for frame in frames:
@@ -619,14 +619,14 @@ class TestStreamAudioArrayValidation:
         # ValueError at the frontend.
         src = MediaSource(BytesStreamResource(b""), format="mp3", attrs={"sample_rate": 16000})
         with pytest.raises(RuntimeError, match="ffmpeg audio decoding failed"):
-            async for _ in AudioBufferStreamer(src, 512):
+            async for _ in AudioBufferStreamer(src, frame_size=512):
                 pass
 
     @pytest.mark.anyio
     async def test_none_format_decodes_via_ffmpeg(self):
         src = MediaSource(BytesStreamResource(b""), attrs={"sample_rate": 16000})
         with pytest.raises(RuntimeError, match="ffmpeg audio decoding failed"):
-            async for _ in AudioBufferStreamer(src, 512):
+            async for _ in AudioBufferStreamer(src, frame_size=512):
                 pass
 
 
@@ -639,7 +639,7 @@ class TestStreamAudioArrayFloat32Source:
         attrs = {"sample_rate": 16000, "channels": 1, "bit_depth": 32}
         pcm = PcmStreamResource(ChunkedStreamResource(samples.tobytes(), 500), attrs=attrs)
         src = MediaSource(pcm, format="f32le", attrs=attrs)
-        frames = await collect_frames(AudioBufferStreamer(src, 512))
+        frames = await collect_frames(AudioBufferStreamer(src, frame_size=512))
         # First 4 samples preserved as-is
         assert frames[0][0] == 0.5
         assert frames[0][1] == -0.25

@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from mindor.dsl.schema.action.impl.model.tasks.object_tracking.impl.custom.ultralytics import (
+from mindor.dsl.schema.action.impl.model.tasks.object_tracking.impl.custom.yolo import (
     YoloObjectTrackingModelActionConfig,
 )
 

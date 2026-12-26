@@ -37,7 +37,7 @@ from mindor.core.controller.queue.drivers.redis import RedisControllerQueueServi
 from mindor.core.foundation.streaming.audio import WavStreamResource
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.foundation.streaming.image import ImageStreamResource
-from mindor.core.foundation.streaming.resources import StreamResource
+from mindor.core.foundation.streaming.resources import AsyncIterableStreamResource, StreamResource
 from mindor.core.foundation.streaming.text import TextStreamResource
 from mindor.dsl.schema.controller import (
     ControllerAdapterType,
@@ -388,7 +388,7 @@ async def test_wav_stream_output_preserves_type_and_attrs(
 
     async def handler(workflow_id, input, on_interrupt):
         return WavStreamResource(
-            wav_chunks(),
+            AsyncIterableStreamResource(wav_chunks()),
             attrs={"sample_rate": 16000, "channels": 1},
             filename="voice.wav",
         )

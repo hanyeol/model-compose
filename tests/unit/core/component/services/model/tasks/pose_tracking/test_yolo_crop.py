@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 from PIL import Image as PILImage
 
-from mindor.core.component.services.model.tasks.pose_tracking.custom.ultralytics import (
+from mindor.core.component.services.model.tasks.pose_tracking.custom.yolo import (
     YoloPoseTrackingTaskAction,
 )
 

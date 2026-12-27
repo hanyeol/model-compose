@@ -5,21 +5,27 @@ import functools, platform, re, shutil, subprocess, sys
 def get_cuda_driver_version() -> Optional[Tuple[int, int]]:
     """Detect the host NVIDIA driver's CUDA runtime version via `nvidia-smi`.
 
-    Returns (major, minor) on Linux x86_64 or aarch64 when a working driver is
-    present, None otherwise (non-Linux, other architectures, no nvidia-smi, or
-    probe failure).
+    Returns (major, minor) on Linux x86_64/aarch64 and Windows AMD64 when a
+    working driver is present, None otherwise (unsupported platform, no
+    nvidia-smi, or probe failure). Callers that gate Linux-only wheels
+    (flash-attn, natten, flashinfer) must add their own platform check.
     """
-    if sys.platform != "linux" or platform.machine() not in ("x86_64", "aarch64"):
-        return None
+    if _is_cuda_installable_system():
+        return _probe_cuda_driver_version()
 
-    return _probe_cuda_driver_version()
+    return None
 
 def is_cuda_installed() -> bool:
-    """True when `nvidia-smi` is on PATH (proxy for a usable NVIDIA driver)."""
-    if sys.platform != "linux" or platform.machine() not in ("x86_64", "aarch64"):
-        return False
+    """True when `nvidia-smi` is on PATH (proxy for a usable NVIDIA driver).
 
-    return shutil.which("nvidia-smi") is not None
+    Cross-platform: returns True on Linux x86_64/aarch64 and Windows AMD64
+    when `nvidia-smi` is present. Callers that gate Linux-only wheels must
+    add their own platform check.
+    """
+    if _is_cuda_installable_system():
+        return shutil.which("nvidia-smi") is not None
+
+    return False
 
 def _probe_cuda_driver_version() -> Optional[Tuple[int, int]]:
     nvidia_smi = shutil.which("nvidia-smi")
@@ -46,3 +52,12 @@ def _probe_cuda_driver_version() -> Optional[Tuple[int, int]]:
         return None
 
     return int(match.group(1)), int(match.group(2))
+
+def _is_cuda_installable_system() -> bool:
+    if sys.platform == "linux":
+        return platform.machine() in ("x86_64", "aarch64")
+
+    if sys.platform == "win32":
+        return platform.machine() == "AMD64"
+
+    return False

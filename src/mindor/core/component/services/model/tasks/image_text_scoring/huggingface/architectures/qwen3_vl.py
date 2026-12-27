@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Tuple, Type, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, ImageTextScoringModelActionConfig
 from mindor.dsl.schema.component import ModelConfig
+from mindor.core.foundation.package.torch import torch_requirements
 from .....base import ComponentActionContext
 from .....utils.device import move_tensors_to_device
 from ..base import HuggingfaceImageTextScoringTaskAction, HuggingfaceImageTextScoringBaseDriver
@@ -93,6 +94,10 @@ class Qwen3VlHuggingfaceImageTextScoringTaskAction(HuggingfaceImageTextScoringTa
         return yes_token_ids
 
 class Qwen3VlHuggingfaceImageTextScoringTaskDriver(HuggingfaceImageTextScoringBaseDriver):
+    def _get_torch_requirements(self) -> List[str]:
+        # Qwen3-VL's processor loads Qwen3VLVideoProcessor, which needs torchvision.
+        return torch_requirements("torch", "torchvision")
+
     def _get_model_class(self) -> Type[PreTrainedModel]:
         from transformers import AutoModelForImageTextToText
         return AutoModelForImageTextToText

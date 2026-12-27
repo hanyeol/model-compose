@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from transformers import PreTrainedModel, ProcessorMixin
     from torch import Tensor
 
-DEFAULT_QUESTION = "Does this image show {text}? Answer yes or no."
+_DEFAULT_QUESTION = "Does this image show {text}? Answer yes or no."
 
 class Qwen3VlHuggingfaceImageTextScoringTaskAction(HuggingfaceImageTextScoringTaskAction):
     config: ImageTextScoringModelActionConfig
@@ -24,16 +24,13 @@ class Qwen3VlHuggingfaceImageTextScoringTaskAction(HuggingfaceImageTextScoringTa
 
         num_images, num_texts = len(images), len(texts)
 
-        if num_images == num_texts:
-            pair_images, pair_texts = list(images), list(texts)
-        elif num_images == 1:
-            pair_images = [ images[0] ] * num_texts
-            pair_texts  = list(texts)
-        else:
-            pair_images = list(images)
-            pair_texts  = [ texts[0] ] * num_images
+        # Broadcast the length-1 side so the batch becomes one (image, text) prompt per pair.
+        if num_images == 1 and num_texts > 1:
+            images = [ images[0] ] * num_texts
+        elif num_texts == 1 and num_images > 1:
+            texts = [ texts[0] ] * num_images
 
-        question_template = self.driver.config.question or DEFAULT_QUESTION
+        question_template = self.driver.config.question or _DEFAULT_QUESTION
         prompts = [
             self.processor.apply_chat_template(
                 [
@@ -41,56 +38,53 @@ class Qwen3VlHuggingfaceImageTextScoringTaskAction(HuggingfaceImageTextScoringTa
                         "role": "user",
                         "content": [
                             { "type": "image" },
-                            { "type": "text", "text": question_template.format(text=pair_text) },
+                            { "type": "text", "text": question_template.format(text=text) },
                         ],
                     }
                 ],
                 tokenize=False,
                 add_generation_prompt=True,
             )
-            for pair_text in pair_texts
+            for text in texts
         ]
 
-        inputs = self.processor(images=pair_images, text=prompts, return_tensors="pt", padding=True)
+        inputs = self.processor(images=images, text=prompts, return_tensors="pt", padding=True)
         inputs = { key: value.to(self.device) for key, value in inputs.items() }
 
         with torch.inference_mode():
             outputs = self.model(**inputs)
 
-        # Gather the next-token logit at each sequence's last real position so this works
-        # regardless of which side the processor padded on.
-        attention_mask = inputs["attention_mask"]
-        last_positions = attention_mask.sum(dim=1) - 1
-        batch_indices = torch.arange(outputs.logits.shape[0], device=outputs.logits.device)
-        last_logits = outputs.logits[batch_indices, last_positions]
+            # Gather the next-token logit at each sequence's last real position — robust against
+            # whichever side the processor padded on.
+            batch_indices = torch.arange(outputs.logits.shape[0], device=outputs.logits.device)
+            last_positions = inputs["attention_mask"].sum(dim=1) - 1
+            probs = torch.softmax(outputs.logits[batch_indices, last_positions].float(), dim=-1)
 
-        probs = torch.softmax(last_logits.float(), dim=-1)
-        yes_token_ids = torch.tensor(self._get_yes_token_ids(), device=probs.device)
-        yes_probs = probs[:, yes_token_ids].sum(dim=-1)
-        yes_logits = torch.log(yes_probs.clamp(min=1e-12))
+            yes_token_ids = torch.tensor(self._get_yes_token_ids(), device=probs.device)
+            cosines = probs[:, yes_token_ids].sum(dim=-1)
+            logits = torch.log(cosines.clamp(min=1e-12))
 
         # Reshape to N_img × N_text so the shared result builders read scores from the
         # right slice (diagonal for pairwise, row/column for cross-mode).
         if num_images == num_texts:
-            cosines = torch.diag(yes_probs)
-            logits  = torch.diag(yes_logits)
+            cosines = torch.diag(cosines)
+            logits = torch.diag(logits)
         elif num_images == 1:
-            cosines = yes_probs.unsqueeze(0)
-            logits  = yes_logits.unsqueeze(0)
+            cosines = cosines.unsqueeze(0)
+            logits = logits.unsqueeze(0)
         else:
-            cosines = yes_probs.unsqueeze(1)
-            logits  = yes_logits.unsqueeze(1)
+            cosines = cosines.unsqueeze(1)
+            logits = logits.unsqueeze(1)
 
         return cosines.detach().cpu(), logits.detach().cpu()
 
     def _get_yes_token_ids(self) -> List[int]:
-        tokenizer = self.processor.tokenizer
         yes_token_ids: List[int] = []
 
         for variant in ("Yes", "yes"):
-            ids = tokenizer.encode(variant, add_special_tokens=False)
-            if len(ids) == 1 and ids[0] not in yes_token_ids:
-                yes_token_ids.append(ids[0])
+            token_ids = self.processor.tokenizer.encode(variant, add_special_tokens=False)
+            if len(token_ids) == 1 and token_ids[0] not in yes_token_ids:
+                yes_token_ids.append(token_ids[0])
 
         if not yes_token_ids:
             raise ValueError("Could not resolve tokenizer ids for 'Yes'/'yes'.")

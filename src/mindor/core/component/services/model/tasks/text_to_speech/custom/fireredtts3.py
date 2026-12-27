@@ -7,6 +7,7 @@ from mindor.dsl.schema.component import ModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.component import FireRedTextToSpeechPreset
 from mindor.dsl.schema.action import ModelActionConfig, TextToSpeechActionMethod
+from mindor.dsl.schema.action import CommonTextToSpeechModelActionConfig
 from mindor.dsl.schema.action import FireRedTextToSpeechModelCloneActionConfig
 from mindor.dsl.schema.action import FireRedTextToSpeechModelDesignActionConfig
 from mindor.dsl.schema.action import FireRedTextToSpeechModelEditActionConfig
@@ -80,13 +81,13 @@ _FIREREDTTS3_DIALECT_MAP: Dict[str, str] = {
 }
 
 class FireRedTextToSpeechTaskAction(TextToSpeechTaskAction):
-    config: Any
+    config: CommonTextToSpeechModelActionConfig
     driver: FireRedTextToSpeechTaskDriver
 
     def __init__(
         self,
         owner: ComponentService,
-        config: Any,
+        config: CommonTextToSpeechModelActionConfig,
         driver: FireRedTextToSpeechTaskDriver,
         model: Any,
         sample_rate: int,
@@ -195,6 +196,7 @@ class FireRedTextToSpeechCloneTaskAction(FireRedTextToSpeechTaskAction):
         prompt_text = await context.render_variable(self.config.reference_text)
         language    = await context.render_variable(self.config.language)
         do_tn       = await context.render_scalar(self.config.text_frontend, bool, True)
+        seed        = await context.render_scalar(self.config.seed, int)
 
         params.update({
             "audio":       audio,
@@ -202,6 +204,7 @@ class FireRedTextToSpeechCloneTaskAction(FireRedTextToSpeechTaskAction):
             "prompt_text": prompt_text,
             "language":    self._resolve_language(language),
             "do_tn":       do_tn,
+            "seed":        seed,
         })
 
         return params
@@ -215,6 +218,7 @@ class FireRedTextToSpeechCloneTaskAction(FireRedTextToSpeechTaskAction):
                 prompt_audio=params["audio"],
                 prompt_audio_sr=params["sample_rate"],
                 text=text,
+                seed=params["seed"],
             )
         else:
             waveform, sample_rate = self.model.generate(
@@ -224,6 +228,7 @@ class FireRedTextToSpeechCloneTaskAction(FireRedTextToSpeechTaskAction):
                 prompt_audio_sr=params["sample_rate"],
                 text=text,
                 do_tn=params["do_tn"],
+                seed=params["seed"],
             )
 
         return waveform.detach().cpu().squeeze(0), int(sample_rate)
@@ -235,16 +240,27 @@ class FireRedTextToSpeechDesignTaskAction(FireRedTextToSpeechTaskAction):
         params = await super()._resolve_params(context)
 
         instructions = await context.render_variable(self.config.instructions)
-        params["instructions"] = instructions
+        language     = await context.render_variable(self.config.language)
+        seed         = await context.render_scalar(self.config.seed, int)
+
+        params.update({
+            "instructions": instructions,
+            "language":     self._resolve_language(language),
+            "seed":         seed,
+        })
 
         return params
 
     def _invoke(self, text: str, params: Dict[str, Any]) -> Tuple[Any, int]:
+        # Must forward language explicitly: leaving it None lets fasttext auto-detect
+        # misfire on short text, drifting the CoT voice plan to a wrong accent.
         # generate_voice_design returns (audio, sr, gen_text); we drop gen_text
         # because the TTS action output contract is audio-only.
         result = self.model.generate_voice_design(
             instruction=params["instructions"],
             text=text,
+            language=params["language"],
+            seed=params["seed"],
         )
         waveform, sample_rate = result[0], result[1]
 
@@ -259,6 +275,7 @@ class FireRedTextToSpeechEditTaskAction(FireRedTextToSpeechTaskAction):
         audio, sample_rate = await self._resolve_reference_audio(context, self.config.reference_audio)
         instructions = await context.render_variable(self.config.instructions)
         mode         = await context.render_variable(self.config.mode)
+        seed         = await context.render_scalar(self.config.seed, int)
 
         try:
             mode = FireRedTextToSpeechEditMode(mode)
@@ -270,6 +287,7 @@ class FireRedTextToSpeechEditTaskAction(FireRedTextToSpeechTaskAction):
             "sample_rate":  sample_rate,
             "instructions": instructions,
             "mode":         mode,
+            "seed":         seed,
         })
 
         return params
@@ -283,12 +301,14 @@ class FireRedTextToSpeechEditTaskAction(FireRedTextToSpeechTaskAction):
                 instruction=params["instructions"],
                 audio_in=params["audio"],
                 audio_in_sr=params["sample_rate"],
+                seed=params["seed"],
             )
         else:
             result = self.model.generate_semantic_edit(
                 instruction=params["instructions"],
                 audio_in=params["audio"],
                 audio_in_sr=params["sample_rate"],
+                seed=params["seed"],
             )
 
         waveform, sample_rate = result[0], result[1]
@@ -312,6 +332,7 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
         # would resolve to a newer minor and force flash-attn into a slow
         # nvcc source build.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch==2.8.*", "torchaudio", "torchcodec"),
             *flash_attn_requirements("torch==2.8.*", "flash-attn==2.8.3.post1"),
             "transformers",
@@ -341,15 +362,15 @@ class FireRedTextToSpeechTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, int, Any]:
+        if self.config.preset == FireRedTextToSpeechPreset.INSTRUCT:
+            from fireredtts3.core import FireRedTTS3Instruct as FireRedTTS3Model
+        else:
+            from fireredtts3.core import FireRedTTS3 as FireRedTTS3Model
+
         model_dir = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            if self.config.preset == FireRedTextToSpeechPreset.INSTRUCT:
-                from fireredtts3.core import FireRedTTS3Instruct as FireRedTTS3Model
-            else:
-                from fireredtts3.core import FireRedTTS3 as FireRedTTS3Model
-
             # LLM TN needs an external API key via .env; keep it off by default.
             # wetext covers zh/en and does basic cleaning for other languages.
             return FireRedTTS3Model(

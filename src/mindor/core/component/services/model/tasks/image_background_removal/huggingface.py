@@ -85,6 +85,7 @@ class HuggingfaceImageBackgroundRemovalTaskAction(ImageBackgroundRemovalTaskActi
 class HuggingfaceImageBackgroundRemovalTaskDriver(HuggingfaceMultimodalModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "transformers",
             "accelerate",

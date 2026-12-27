@@ -174,6 +174,7 @@ class PyannoteSpeakerDiarizationTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "pyannote.audio",
             "numpy",
@@ -188,12 +189,12 @@ class PyannoteSpeakerDiarizationTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_pipeline(self) -> Tuple[Any, torch.device]:
+        from pyannote.audio import Pipeline
+
         model_path = await self._provision_model(self.config.model)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            from pyannote.audio import Pipeline
-
             token = self._resolve_huggingface_token(self.config.model)
             pipeline = Pipeline.from_pretrained(model_path, token=token)
 

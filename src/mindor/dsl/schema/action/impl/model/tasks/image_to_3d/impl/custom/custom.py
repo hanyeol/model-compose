@@ -5,6 +5,7 @@ from .anigen import AniGenImageTo3DModelActionConfig
 from .world_mirror import WorldMirrorImageTo3DModelActionConfig
 from .hi3d import Hi3DImageTo3DModelActionConfig
 from .triposplat import TripoSplatImageTo3DModelActionConfig
+from .idol import IdolImageTo3DModelActionConfig
 
 CustomImageTo3DModelActionConfig = Union[
     Pixal3DImageTo3DModelActionConfig,
@@ -13,4 +14,5 @@ CustomImageTo3DModelActionConfig = Union[
     WorldMirrorImageTo3DModelActionConfig,
     Hi3DImageTo3DModelActionConfig,
     TripoSplatImageTo3DModelActionConfig,
+    IdolImageTo3DModelActionConfig,
 ]

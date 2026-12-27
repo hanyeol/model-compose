@@ -52,7 +52,7 @@ class Model3DStreamResource(StreamResource):
     def tee(self, sources: List[AsyncIterator[bytes]]) -> List[Model3DStreamResource]:
         return [
             Model3DStreamResource(
-                source=TeeStreamResource(source),
+                source=TeeStreamResource(source, content_type=self.content_type, filename=self.filename),
                 format=self.format,
                 attrs=self.attrs,
                 filename=self.filename,

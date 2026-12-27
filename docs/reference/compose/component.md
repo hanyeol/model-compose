@@ -8,7 +8,7 @@ Components are reusable service definitions that perform specific tasks within w
 
 ```yaml
 component:
-  type: agent | http-client | http-server | websocket-client | websocket-server | mcp-server | mcp-client | model | agent-memory | model-tokenizer | model-trainer | datasets | vector-processor | vector-store | graph-store | search-engine | key-value-store | file-store | workflow | shell | text-splitter | text-parser | text-processor | text-converter | text-renderer | document-loader | image-processor | image-drawing | image-compressor | image-analyzer | video-scene-detector | video-converter | video-encoder | video-frame-extractor | html-frame-renderer | video-clipper | video-mixer | video-analyzer | audio-extractor | audio-converter | audio-feature-extractor | audio-analyzer | music-segment-detector | music-analyzer | music-synthesizer | music-renderer | music-pitch-corrector | music-score-loader | music-score-renderer | audio-silence-detector | audio-synchronizer | audio-clipper | audio-mixer | model-3d-loader | model-3d-converter | camera-pose-estimator | media-inspector | media-downloader | subtitle-loader | web-scraper | web-browser | screen-capture | rtmp-publisher
+  type: agent | http-client | http-server | websocket-client | websocket-server | mcp-server | mcp-client | model | agent-memory | agent-todo | model-tokenizer | model-trainer | datasets | vector-processor | vector-store | graph-store | search-engine | key-value-store | file-store | workflow | shell | text-splitter | text-parser | text-processor | text-converter | text-renderer | document-loader | image-loader | image-processor | image-drawing | image-compressor | image-analyzer | video-scene-detector | video-converter | video-encoder | video-frame-extractor | html-frame-renderer | video-clipper | video-mixer | video-analyzer | audio-extractor | audio-converter | audio-feature-extractor | audio-analyzer | music-segment-detector | music-analyzer | music-synthesizer | music-renderer | music-pitch-corrector | music-score-loader | music-score-renderer | audio-silence-detector | audio-synchronizer | audio-clipper | audio-mixer | model-3d-loader | model-3d-converter | model-3d-analyzer | model-3d-assembler | camera-pose-estimator | media-inspector | media-downloader | subtitle-loader | web-scraper | web-browser | screen-capture | rtmp-publisher
   id: component-id
   runtime: native | embedded | process | virtualenv | docker | apple-container  # default: native
   max_concurrent_count: 0
@@ -48,6 +48,7 @@ Model-compose supports the following component types:
 | `mcp-client` | MCP (Model Context Protocol) client | [mcp-client.md](components/mcp-client.md) |
 | `model` | AI model inference (local/remote) | [model.md](components/model.md) |
 | `agent-memory` | Session-based conversation memory | [agent-memory.md](components/agent-memory.md) |
+| `agent-todo` | Session-scoped todo list for LLM scratchpads | [agent-todo.md](components/agent-todo.md) |
 | `model-tokenizer` | Model tokenization (encode, decode, count) | [model-tokenizer.md](components/model-tokenizer.md) |
 | `model-trainer` | Model fine-tuning (SFT, classification, LoRA) | [model-trainer.md](components/model-trainer.md) |
 | `datasets` | Dataset loading and transformation | [datasets.md](components/datasets.md) |
@@ -65,6 +66,7 @@ Model-compose supports the following component types:
 | `text-converter` | Structure-preserving format conversion (HTML → Markdown via markdownify) | [text-converter.md](components/text-converter.md) |
 | `text-renderer` | Render a template string into text — for assembling prompts and other outputs | [text-renderer.md](components/text-renderer.md) |
 | `document-loader` | Parse PDF/DOCX/HTML/etc. into a streaming sequence of chunk records (docling, pypdf) | [document-loader.md](components/document-loader.md) |
+| `image-loader` | Load image files (png/jpeg/webp/bmp/gif/tiff/ico) into the pipeline as an `ImageStreamResource` via Pillow | [image-loader.md](components/image-loader.md) |
 | `image-processor` | Image transformation and processing | [image-processor.md](components/image-processor.md) |
 | `image-drawing` | Draw shapes, text, and bitmaps onto images (Pillow ImageDraw) | [image-drawing.md](components/image-drawing.md) |
 | `image-compressor` | PNG compression (Pillow, oxipng, pngquant) | [image-compressor.md](components/image-compressor.md) |
@@ -94,6 +96,8 @@ Model-compose supports the following component types:
 | `audio-mixer` | Combine multiple audios into one — concat (join end-to-end) or overlay (layer with per-overlay timing, gain, pan, fade) via ffmpeg | [audio-mixer.md](components/audio-mixer.md) |
 | `model-3d-loader` | Load 3D model files (glb/gltf/obj/ply/stl/fbx/.blend) into the pipeline as a `Model3DStreamResource` via trimesh (native) or headless Blender | [model-3d-loader.md](components/model-3d-loader.md) |
 | `model-3d-converter` | Convert 3D model files between formats (glb/gltf/obj/stl/ply/dae/off/3mf) via trimesh | [model-3d-converter.md](components/model-3d-converter.md) |
+| `model-3d-analyzer` | Measure geometric, topological, and physical properties of a 3D model — mass center, bounds, volume, surface area, topology, components, convex hull, OBB, inertia, mesh quality, holes, principal axes, curvature, point density, color stats — and inspect assembled models: engagements, interference, degrees of freedom, statics, joint strength — via trimesh | [model-3d-analyzer.md](components/model-3d-analyzer.md) |
+| `model-3d-assembler` | Build an assembly from catalog parts by mating their ports (parts catalog and connection rules given as data) and write it as a glTF scene that carries the assembly graph | [model-3d-assembler.md](components/model-3d-assembler.md) |
 | `camera-pose-estimator` | Recover per-image camera poses and a sparse 3D point cloud from overlapping photos via COLMAP Structure-from-Motion (pycolmap) | [camera-pose-estimator.md](components/camera-pose-estimator.md) |
 | `media-inspector` | Read audio/video/image metadata (format, streams, EXIF) via ffprobe or exiftool | [media-inspector.md](components/media-inspector.md) |
 | `media-downloader` | Download audio or video from a URL (YouTube, Vimeo, etc.) via yt-dlp | [media-downloader.md](components/media-downloader.md) |

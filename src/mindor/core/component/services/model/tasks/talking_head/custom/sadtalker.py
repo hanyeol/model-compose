@@ -278,6 +278,7 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "numpy<1.24",
             "scipy<1.14",
@@ -300,7 +301,6 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
             "basicsr",
             "safetensors",
             "av",
-            "huggingface_hub",
         ]
 
     async def _setup(self) -> None:

@@ -155,7 +155,7 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
             # Skipping ..." line and returns None. Without this guard the
             # driver would glob an empty output_dir and report success with no
             # gaussians, surfacing later as an unrelated error in the next job
-            # (hanyeol/model-compose#155).
+            # (#155).
             result = self.pipeline(
                 input_dir,
                 strict_output_path=output_dir,
@@ -205,7 +205,7 @@ class WorldMirrorImageTo3DTaskAction(ImageTo3DTaskAction):
         # even though the pipeline itself returned successfully. Without these
         # guards a requested-but-missing output would be dropped silently and
         # surface later as a `${this.<field>}` lookup failure in the next job
-        # (hanyeol/model-compose#155).
+        # (#155).
         if params["return_gaussians"]:
             gaussians_path = os.path.join(output_dir, "gaussians.ply")
 
@@ -281,6 +281,7 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch==2.7.1", "torchvision==0.22.1"),
             *flash_attn_requirements("torch==2.7.1", "flash-attn"),
             *cupy_requirements("cupy==13.6.0"),
@@ -332,7 +333,7 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
             # but dropped the `glm` submodule declaration from `.gitmodules`, so the
             # vendored `setup.py`'s `-I .../third_party/glm` fails at CUDA compile
             # time. Restore the submodule at the SHA upstream gsplat pins
-            # (hanyeol/model-compose#157).
+            # (#157).
             await install_package_from_github(
                 "gsplat",
                 "https://github.com/Tencent-Hunyuan/HY-World-2.0.git",
@@ -362,6 +363,8 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+        from hyworld2.worldrecon.pipeline import WorldMirrorPipeline
+
         device = self._resolve_device(self.config.device)
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
@@ -369,8 +372,6 @@ class WorldMirrorImageTo3DTaskDriver(ModelTaskDriver):
         disable_heads = [ head.value for head in self.config.disable_heads ] or None
 
         def _load() -> Any:
-            from hyworld2.worldrecon.pipeline import WorldMirrorPipeline
-
             # `_provision_model` already joined the subfolder onto the snapshot
             # root, so `model_path` points directly at the WorldMirror weights.
             # Upstream's `_resolve_model_dir` falls back to loading `model_path`

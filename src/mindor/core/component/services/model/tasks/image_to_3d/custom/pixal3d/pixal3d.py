@@ -56,6 +56,8 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
         tex_slat_guidance_rescale    = await context.render_scalar(self.config.params.tex_slat_guidance_rescale, float)
         tex_slat_rescale_t           = await context.render_scalar(self.config.params.tex_slat_rescale_t, float)
         max_num_tokens               = await context.render_scalar(self.config.params.max_num_tokens, int)
+        mesh_scale                   = await context.render_scalar(self.config.params.mesh_scale, float)
+        image_resolution             = await context.render_scalar(self.config.params.image_resolution, int)
         manual_fov                   = await context.render_scalar(self.config.params.manual_fov, float)
         extend_pixel                 = await context.render_scalar(self.config.params.extend_pixel, int)
         texture_size                 = await context.render_scalar(self.config.params.texture_size, int)
@@ -75,6 +77,8 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
             "tex_slat_guidance_rescale":    tex_slat_guidance_rescale,
             "tex_slat_rescale_t":           tex_slat_rescale_t,
             "max_num_tokens":               max_num_tokens,
+            "mesh_scale":                   mesh_scale,
+            "image_resolution":             image_resolution,
             "manual_fov":                   manual_fov,
             "extend_pixel":                 extend_pixel,
             "texture_size":                 texture_size,
@@ -153,7 +157,7 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
             coords=mesh.coords,
             attr_layout=self.pipeline.pbr_attr_layout,
             grid_size=grid_size,
-            aabb=[[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
+            aabb=[ [ -0.5, -0.5, -0.5 ], [ 0.5, 0.5, 0.5 ] ],
             decimation_target=params["decimation_target"],
             texture_size=params["texture_size"],
             remesh=True,
@@ -165,10 +169,10 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
         # Pixal3D emits meshes in a rotated basis; align to the +Y-up / +Z-forward
         # convention expected by trimesh / glTF viewers.
         rotation = np.array([
-            [-1,  0,  0,  0],
-            [ 0,  0, -1,  0],
-            [ 0, -1,  0,  0],
-            [ 0,  0,  0,  1],
+            [ -1,  0,  0,  0 ],
+            [  0,  0, -1,  0 ],
+            [  0, -1,  0,  0 ],
+            [  0,  0,  0,  1 ],
         ], dtype=np.float64)
         glb.apply_transform(rotation)
 
@@ -212,17 +216,16 @@ class Pixal3DImageTo3DTaskAction(ImageTo3DTaskAction):
         import torch
         import numpy as np
 
-        pil_rgb = image.convert("RGB")
-        width, height = pil_rgb.size
-        image_np = np.array(pil_rgb).astype(np.float32) / 255.0
-        image_tensor = torch.from_numpy(image_np).permute(2, 0, 1).to(self.device)
+        image = image.convert("RGB")
+        width, _ = image.size
+
+        image = np.array(image).astype(np.float32) / 255.0
+        image = torch.from_numpy(image).permute(2, 0, 1).to(self.device)
 
         with torch.no_grad():
-            output = self.moge_model.infer(image_tensor)
+            prediction = self.moge_model.infer(image)
 
-        intrinsics = output["intrinsics"].squeeze().cpu().numpy()
-        fx_normalized = intrinsics[0, 0]
-        fx = fx_normalized * width
+        fx = prediction["intrinsics"].squeeze().cpu().numpy()[0, 0] * width
 
         return 2 * math.atan(width / (2 * fx))
 
@@ -263,13 +266,14 @@ class Pixal3DImageTo3DTaskDriver(Pixal3DImageTo3DTaskBaseDriver):
         self.moge_model: Optional[Any] = None
 
     async def _load_model(self) -> None:
+        from moge.model.v2 import MoGeModel
+
         await super()._load_model()
 
         # MoGe estimates the input image's camera FOV when the user leaves
         # `manual_fov` unset; it's SV-specific because MV inputs carry their
         # own transform matrices.
         def _load() -> Any:
-            from moge.model.v2 import MoGeModel
             return MoGeModel.from_pretrained(_MOGE_MODEL_REPO).to(self.device).eval()
 
         self.moge_model = await self._run_in_executor(_load)

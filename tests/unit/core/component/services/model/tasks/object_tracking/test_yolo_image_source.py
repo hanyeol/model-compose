@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 from PIL import Image as PILImage
 
-from mindor.core.component.services.model.tasks.object_tracking.custom.ultralytics import (
+from mindor.core.component.services.model.tasks.object_tracking.custom.yolo import (
     YoloObjectTrackingTaskAction,
 )
 

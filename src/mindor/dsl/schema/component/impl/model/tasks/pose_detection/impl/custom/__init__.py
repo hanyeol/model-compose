@@ -1,4 +1,4 @@
 from .common import *
-from .mediapipe import *
-from .ultralytics import *
+from .blazepose import *
+from .yolo import *
 from .custom import *

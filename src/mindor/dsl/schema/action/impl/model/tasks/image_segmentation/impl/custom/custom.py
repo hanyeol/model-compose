@@ -1,5 +1,5 @@
 from typing import Union
-from .ultralytics import SamImageSegmentationModelActionConfig
+from .sam import SamImageSegmentationModelActionConfig
 
 CustomImageSegmentationModelActionConfig = Union[
     SamImageSegmentationModelActionConfig,

@@ -8,7 +8,7 @@ class CustomPoseTrackingTaskDriver:
         config = owner.config
 
         if config.family == PoseTrackingModelFamily.YOLO:
-            from .ultralytics import YoloPoseTrackingTaskDriver
+            from .yolo import YoloPoseTrackingTaskDriver
             return YoloPoseTrackingTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

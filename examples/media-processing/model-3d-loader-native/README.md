@@ -1,28 +1,28 @@
 # Model 3D Loader (Native) Example
 
-This example loads 3D model files (GLB, OBJ, PLY, STL, GLTF, DAE, 3MF, OFF, STEP, ...) into the pipeline as a `Model3DStreamResource`, using trimesh for parsing and re-export.
+This example loads 3D model files into the pipeline as a `Model3DStreamResource`, preserving the source format untouched.
 
 ## Overview
 
-`model-3d-loader` is the pipeline entry point for 3D assets — the counterpart to `document-loader` for PDFs, `subtitle-loader` for subtitle tracks, and `music-score-loader` for MIDI/MusicXML. Its `native` driver uses trimesh, so any format trimesh can parse becomes a valid input, and the loader re-exports it in the format you request (defaulting to GLB).
+`model-3d-loader` is the pipeline entry point for 3D assets — the counterpart to `document-loader` for PDFs, `subtitle-loader` for subtitle tracks, and `music-score-loader` for MIDI/MusicXML. The loader resolves the source (path, URL, upload stream, or raw bytes) into a `Model3DStreamResource` tagged with the source's native format. **It does not re-encode.** Chain `model-3d-converter` after the loader when you need to change formats.
 
 Use this component to:
 
-1. **Feed AI pipelines**: Produce a canonical GLB from an arbitrary input format before passing it to a mesh-consuming model (e.g. `image-to-3d-hi3d` for refinement).
-2. **Normalize input formats**: Accept whatever the user uploads (`.obj`, `.fbx`, `.ply`) and emit a single consistent format downstream.
-3. **Compose with datasets**: Point `source` at a list of asset paths and get a batched list of meshes back.
+1. **Feed AI pipelines**: Hand off a 3D asset to downstream components without lossy intermediate conversion.
+2. **Accept arbitrary sources**: Resolve local paths, remote URLs, multipart uploads, or raw byte payloads into a single uniform resource shape.
+3. **Compose with datasets**: Point `source` at a list of asset paths and get a batched list of resources back.
 
 ## Preparation
 
 ### Prerequisites
 
 - model-compose installed and available in your PATH.
-- Python environment where `trimesh` and `cascadio` can be installed (first run installs both automatically; `cascadio` powers STEP tessellation).
+- No third-party library required — the loader does not parse or re-encode the asset.
 - No GPU required.
 
 ### Driver
 
-The native driver uses trimesh and handles common exchange formats cleanly — no external software. Format support is bounded by trimesh (GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF and a few others). STEP CAD files (`.step`/`.stp`) are tessellated into meshes on load through the bundled `cascadio` dependency.
+The native driver only resolves the source into a `Model3DStreamResource` with the source's extension used as the format tag. Any file you send through is passed along as-is; downstream consumers decide which formats they can read.
 
 ## How to Run
 
@@ -35,23 +35,22 @@ The native driver uses trimesh and handles common exchange formats cleanly — n
 
    **Using API:**
    ```bash
-   # Minimal — load a .obj as GLB
+   # Load whatever the user sends; the output preserves the source format
    curl -X POST http://localhost:8080/api/workflows/runs \
      -F "file=@/path/to/model.obj" \
      -F 'input={"file": "@file"}' \
-     -o output.glb
+     -o output.obj
 
-   # Explicit output format
+   # Spool from a format-less stream — provide `format` as an input hint
    curl -X POST http://localhost:8080/api/workflows/runs \
-     -F "file=@/path/to/model.glb" \
-     -F 'input={"file": "@file", "format": "ply"}' \
-     -o output.ply
+     -F "file=@/path/to/model.bin" \
+     -F 'input={"file": "@file", "format": "glb"}' \
+     -o output.glb
    ```
 
    **Using Web UI:**
    - Open http://localhost:8081
    - Upload a 3D model file
-   - Pick an output format (defaults to `glb`)
    - Click "Run Workflow"
 
 ## Configuration Reference
@@ -65,17 +64,14 @@ The native driver uses trimesh and handles common exchange formats cleanly — n
 
 ### Action Fields
 
-| Field        | Description                                                                                      | Default |
-|--------------|--------------------------------------------------------------------------------------------------|---------|
-| `source`     | 3D model source (path, URL, upload stream, or raw bytes). Lists are batched.                     | —       |
-| `format`     | Output format: `glb`, `gltf`, `obj`, `ply`, `fbx`, `stl`.                                        | `glb`   |
-| `batch_size` | Number of sources processed per batch when the input is a list.                                  | `1`     |
+| Field        | Description                                                                                                 | Default |
+|--------------|-------------------------------------------------------------------------------------------------------------|---------|
+| `source`     | 3D model source (path, URL, upload stream, or raw bytes). Lists are batched.                                | —       |
+| `format`     | Optional input format hint used when the source stream has no detectable extension; the loader does not convert. | —       |
+| `batch_size` | Number of sources processed per batch when the input is a list.                                             | `1`     |
 
 ## Notes
 
-- **GLB default**: Produces a single binary with embedded textures. The easiest format for downstream consumers that expect a single file.
-- **`.fbx` export via trimesh is limited**: FBX is a proprietary format and trimesh's writer covers only geometry. Armatures and complex materials do not round-trip.
-- **STEP is input-only**: cascadio can read `.step`/`.stp` but cannot write them. Pick a polygon output format (GLB/GLTF/OBJ/PLY/STL) when loading STEP inputs.
-- **No animation support**: trimesh is geometry-focused. Animation data in the input (keyframes, armatures) is dropped.
-- **Error on unsupported export format**: trimesh raises `ValueError` if it cannot export the requested format for the loaded mesh type (e.g. STL from a scene with multiple geometries). The driver surfaces this with a clear error.
+- **No re-encoding**: The loader never transforms the asset's bytes. The returned resource's `format` tag is the detected source extension (or the `format` hint when the extension is unavailable).
+- **Format change**: Chain `model-3d-converter` after the loader to convert between formats (`glb` ↔ `obj`, STEP → mesh, LAS ↔ E57, etc.).
 - **Chaining example**: `model-3d-loader` → `model-3d-converter` (format change) → `model-3d-renderer` (image preview) is a common pipeline when previewing user-uploaded 3D assets.

@@ -180,9 +180,9 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "basicsr",
-            "huggingface_hub"
         ]
 
     async def _load_model(self) -> None:
@@ -193,12 +193,12 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[SwinIR, torch.device]:
+        from basicsr.archs.swinir_arch import SwinIR
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> SwinIR:
-            from basicsr.archs.swinir_arch import SwinIR
-
             model = SwinIR(**self._get_model_params())
             self._load_model_checkpoint(model, model_path)
 

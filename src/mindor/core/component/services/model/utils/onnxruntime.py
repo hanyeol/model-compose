@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import List, Optional, Tuple, Union, Dict, Any
 from mindor.core.logger import logging
 from .device import DeviceSpec
-import sys
 
 # Hardware-accelerated providers in the order we'd like them tried when the
 # caller lets us pick (`device_type=None`). Ordered by expected throughput on
@@ -52,13 +51,14 @@ _DEVICE_ID_CAPABLE_PROVIDERS = {
 
 ProviderSpec = Union[str, Tuple[str, Dict[str, Any]]]
 
-# On Windows, `onnxruntime-gpu[cuda,cudnn]` installs CUDA/cuDNN DLLs under
-# `site-packages/nvidia/*/bin`, which Windows does not search when loading
-# `onnxruntime_providers_cuda.dll`. `ort.preload_dlls` (onnxruntime >= 1.21)
-# loads those DLLs explicitly so sessions bind the CUDA provider instead of
-# silently falling back to CPU. One-shot state only relevant on win32.
-if sys.platform == "win32":
-    _preloaded_dlls = False
+# `onnxruntime-gpu[cuda,cudnn]` installs CUDA/cuDNN libraries under
+# `site-packages/nvidia/*/bin` on Windows and `site-packages/nvidia/*/lib` on
+# Linux, neither of which the OS loader searches when loading the CUDA provider
+# library (`onnxruntime_providers_cuda.{dll,so}`). `ort.preload_dlls`
+# (onnxruntime >= 1.21) loads those libraries explicitly so sessions bind the
+# CUDA provider instead of silently falling back to CPU. The call is a no-op on
+# platforms without `nvidia-*` wheels (e.g. macOS).
+_preloaded_dlls = False
 
 def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
     """Pick an onnxruntime provider list for `device` (None or DeviceSpec(None,...) = auto), always ending in CPU as fallback."""
@@ -89,7 +89,7 @@ def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
             return [ cpu_provider ]
 
         if provider == "CUDAExecutionProvider":
-            if sys.platform == "win32" and not _preloaded_dlls:
+            if not _preloaded_dlls:
                 if hasattr(ort, "preload_dlls"):
                     ort.preload_dlls()
 
@@ -103,7 +103,7 @@ def resolve_onnx_providers(device: Optional[DeviceSpec]) -> List[ProviderSpec]:
     providers = [ provider for provider in _ACCELERATED_PROVIDERS if provider in available ]
 
     if "CUDAExecutionProvider" in providers:
-        if sys.platform == "win32" and not _preloaded_dlls:
+        if not _preloaded_dlls:
             if hasattr(ort, "preload_dlls"):
                 ort.preload_dlls()
 

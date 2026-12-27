@@ -57,11 +57,11 @@ if not _torchvision_cpu_nms_available():
     )
 
 
-from mindor.core.component.services.model.tasks.pose_detection.custom.ultralytics import (
+from mindor.core.component.services.model.tasks.pose_detection.custom.yolo import (
     YoloPoseDetectionTaskAction,
     YoloPoseDetectionTaskDriver,
 )
-from mindor.dsl.schema.action.impl.model.tasks.pose_detection.impl.custom.ultralytics import (
+from mindor.dsl.schema.action.impl.model.tasks.pose_detection.impl.custom.yolo import (
     YoloPoseDetectionModelActionConfig,
 )
 from tests.async_helpers import make_mock_action_owner
@@ -133,7 +133,7 @@ def make_action(yolo_model_path):
     model = YOLO(yolo_model_path)
 
     def _factory(**kwargs: Any) -> YoloPoseDetectionTaskAction:
-        return YoloPoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), model, None)
+        return YoloPoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), None, model, None)
 
     return _factory
 

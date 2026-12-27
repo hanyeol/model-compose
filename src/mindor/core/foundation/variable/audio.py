@@ -195,9 +195,17 @@ class AudioValueRenderer:
         return isinstance(value, StreamChunkIterator) and value.is_fragmented
 
 class AudioBufferValueRenderer:
-    def __init__(self, sample_rate: Optional[int] = None, channel: Optional[Union[int, Literal["mono"]]] = None):
+    def __init__(
+        self,
+        sample_rate: Optional[int] = None,
+        channel: Optional[Union[int, Literal["mono"]]] = None,
+        frame_size: Optional[int] = None,
+        pad_final: bool = True,
+    ):
         self.sample_rate = sample_rate
         self.channel = channel
+        self.frame_size = frame_size
+        self.pad_final = pad_final
 
     async def render_array(
         self,
@@ -295,6 +303,8 @@ class AudioBufferValueRenderer:
                 create_audio_source(value),
                 sample_rate=self.sample_rate,
                 channel=self.channel,
+                frame_size=self.frame_size,
+                pad_final=self.pad_final,
             )
             return (await streamer.collect()) if collect else (await streamer.as_iterator())
 

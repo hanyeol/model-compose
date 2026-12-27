@@ -55,7 +55,7 @@ class KeyValueStoreAction(ComponentAction):
         context: ComponentActionContext,
     ) -> Tuple[Any, Any, bool, bool]:
         if method == KeyValueStoreActionMethod.SET:
-            keys = _as_batch_array(await context.render_variable(self.config.key))
+            keys = self._as_batch_array(await context.render_variable(self.config.key))
 
             # A single-key SET stores the raw value intact (a list value becomes
             # one stored value, not per-key entries). Multi-key SET expects
@@ -63,7 +63,7 @@ class KeyValueStoreAction(ComponentAction):
             if isinstance(keys, ArrayValue) and keys.is_single:
                 values = ArrayValue([ await context.render_variable(self.config.value) ], is_single=True)
             else:
-                values = _as_batch_array(await context.render_variable(self.config.value))
+                values = self._as_batch_array(await context.render_variable(self.config.value))
 
             primary_input      = next((value for value in (keys, values) if isinstance(value, (StreamIterator, AsyncIterator))), None)
             is_single_input    = isinstance(keys, ArrayValue) and keys.is_single
@@ -75,8 +75,10 @@ class KeyValueStoreAction(ComponentAction):
             KeyValueStoreActionMethod.GET,
             KeyValueStoreActionMethod.DELETE,
             KeyValueStoreActionMethod.EXISTS,
+            KeyValueStoreActionMethod.INCREMENT,
+            KeyValueStoreActionMethod.DECREMENT,
         ):
-            keys = _as_batch_array(await context.render_variable(self.config.key))
+            keys = self._as_batch_array(await context.render_variable(self.config.key))
 
             is_single_input    = isinstance(keys, ArrayValue) and keys.is_single
             is_streaming_input = isinstance(keys, (StreamIterator, AsyncIterator))
@@ -94,6 +96,15 @@ class KeyValueStoreAction(ComponentAction):
             ttl = await context.render_scalar(self.config.ttl, "time")
 
             return { "ttl": ttl }
+
+        if method in (
+            KeyValueStoreActionMethod.INCREMENT,
+            KeyValueStoreActionMethod.DECREMENT,
+        ):
+            by  = await context.render_scalar(self.config.by, int)
+            ttl = await context.render_scalar(self.config.ttl, "time")
+
+            return { "by": by, "ttl": ttl }
 
         if method in (
             KeyValueStoreActionMethod.GET,
@@ -169,7 +180,37 @@ class KeyValueStoreAction(ComponentAction):
 
             return await self._exists(keys, params=params, cancellation_token=cancellation_token)
 
+        if method == KeyValueStoreActionMethod.INCREMENT:
+            keys, = input
+
+            if not keys:
+                return []
+
+            return await self._increment(keys, params=params, cancellation_token=cancellation_token)
+
+        if method == KeyValueStoreActionMethod.DECREMENT:
+            keys, = input
+
+            if not keys:
+                return []
+
+            return await self._decrement(keys, params=params, cancellation_token=cancellation_token)
+
         raise ValueError(f"Unsupported key-value store action method: {method}")
+
+    @staticmethod
+    def _as_batch_array(value: Any) -> Any:
+        # KV store treats a flat list as the keys of one native-batch call
+        # (MGET/MSET/pipelined DEL/EXISTS), not per-element requests. A scalar
+        # degenerates to a single-key batch flagged ``is_single`` so the caller
+        # can unwrap the result shape.
+        if value is None or isinstance(value, (StreamIterator, AsyncIterator)):
+            return value
+
+        if isinstance(value, (list, tuple)):
+            return ArrayValue(list(value), is_single=False)
+
+        return ArrayValue([ value ], is_single=True)
 
     @abstractmethod
     async def _get(
@@ -212,15 +253,22 @@ class KeyValueStoreAction(ComponentAction):
     ) -> List[Dict[str, Any]]:
         pass
 
-def _as_batch_array(value: Any) -> Any:
-    # KV store treats a flat list as the keys of one native-batch call
-    # (MGET/MSET/pipelined DEL/EXISTS), not per-element requests. A scalar
-    # degenerates to a single-key batch flagged ``is_single`` so the caller
-    # can unwrap the result shape.
-    if value is None or isinstance(value, (StreamIterator, AsyncIterator)):
-        return value
+    @abstractmethod
+    async def _increment(
+        self,
+        keys: List[str],
+        *,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[Dict[str, Any]]:
+        pass
 
-    if isinstance(value, (list, tuple)):
-        return ArrayValue(list(value), is_single=False)
-
-    return ArrayValue([ value ], is_single=True)
+    @abstractmethod
+    async def _decrement(
+        self,
+        keys: List[str],
+        *,
+        params: Dict[str, Any],
+        cancellation_token: Optional[CancellationToken],
+    ) -> List[Dict[str, Any]]:
+        pass

@@ -190,3 +190,6 @@ CLAUDE.md
 # (e.g. fireredtts3, cosyvoice). Only src/mindor is tracked here.
 /src/*/
 !/src/mindor/
+
+# Runtime lock files written next to loaded models.
+*.mindor.lock

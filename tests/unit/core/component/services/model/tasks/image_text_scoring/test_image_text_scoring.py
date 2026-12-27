@@ -76,8 +76,8 @@ class _FakeScoringAction(ImageTextScoringTaskAction):
     is a trivial normalized stub so tests can assert its presence and shape.
     """
 
-    def __init__(self, config: ImageTextScoringModelActionConfig):
-        super().__init__(make_mock_action_owner(), config)
+    def __init__(self, config: ImageTextScoringModelActionConfig, driver=None):
+        super().__init__(make_mock_action_owner(), config, driver)
         self.calls: List[Dict[str, Any]] = []
 
     async def _score_batch(

@@ -169,6 +169,7 @@ class VoiceActivityDetectionTaskAction(ModelTaskComponentAction):
         max_speech_duration  = await context.render_scalar(self.config.params.max_speech_duration, "time", None)
         min_silence_duration = await context.render_scalar(self.config.params.min_silence_duration, "time")
         speech_padding_time  = await context.render_scalar(self.config.params.speech_padding_time, "time")
+        return_audio         = await context.render_scalar(self.config.return_audio, bool)
 
         return {
             "sample_rate":          sample_rate,
@@ -177,6 +178,7 @@ class VoiceActivityDetectionTaskAction(ModelTaskComponentAction):
             "max_speech_duration":  max_speech_duration,
             "min_silence_duration": min_silence_duration,
             "speech_padding_time":  speech_padding_time,
+            "return_audio":         return_audio,
         }
 
     @abstractmethod

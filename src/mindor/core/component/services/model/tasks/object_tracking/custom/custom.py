@@ -8,7 +8,7 @@ class CustomObjectTrackingTaskDriver:
         config = owner.config
 
         if config.family == ObjectTrackingModelFamily.YOLO:
-            from .ultralytics import YoloObjectTrackingTaskDriver
+            from .yolo import YoloObjectTrackingTaskDriver
             return YoloObjectTrackingTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

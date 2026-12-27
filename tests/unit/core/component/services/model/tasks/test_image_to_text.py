@@ -51,8 +51,8 @@ class _FakeImageToTextAction(ImageToTextTaskAction):
     - streaming     → returns ``[ <async iterator yielding tok-0, tok-1, ...> for each image ]``
     """
 
-    def __init__(self, config: ImageToTextModelActionConfig, stream_chunks: int = 3):
-        super().__init__(make_mock_action_owner(), config)
+    def __init__(self, config: ImageToTextModelActionConfig, driver=None, stream_chunks: int = 3):
+        super().__init__(make_mock_action_owner(), config, driver)
         self.stream_chunks = stream_chunks
         self.batches_seen: List[List[str]] = []
 

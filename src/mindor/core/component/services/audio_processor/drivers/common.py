@@ -12,6 +12,14 @@ from ..base import ComponentActionContext
 from ....action.base import ComponentAction
 import asyncio
 
+# Chunk size (in samples) used when the input is a live stream and
+# ``collect=False``. Without a frame size, the underlying streamer
+# accumulates the whole waveform and yields once at EOF — fine for
+# bounded clips but hangs forever on open-ended sources (phone calls,
+# microphone capture). 2048 samples ≈ 128 ms at 16 kHz, a reasonable
+# trade-off between per-chunk overhead and real-time latency.
+_STREAM_FRAME_SIZE = 2048
+
 class AudioProcessorAction(ComponentAction):
     config: AudioProcessorActionConfig
 
@@ -47,7 +55,11 @@ class AudioProcessorAction(ComponentAction):
             return (await context.render_variable(self.config.output)) if not is_direct_output else result
 
     async def _prepare_input(self, context: ComponentActionContext) -> Any:
-        return await context.render_audio_buffer(self.config.audio, collect=False)
+        # ``pad_final=False`` so trailing zeros from the streamer's frame
+        # padding don't leak into methods that collect the stream back (e.g.
+        # trim-silence), where the pad would both inflate the output past the
+        # original duration and get mis-classified as leading silence.
+        return await context.render_audio_buffer(self.config.audio, collect=False, frame_size=_STREAM_FRAME_SIZE, pad_final=False)
 
     async def _resolve_params(self, method: AudioProcessorActionMethod, context: ComponentActionContext) -> Dict[str, Any]:
         if method == AudioProcessorActionMethod.RESAMPLE:

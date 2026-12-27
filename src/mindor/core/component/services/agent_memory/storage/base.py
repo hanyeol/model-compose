@@ -1,8 +1,12 @@
 from typing import Type, Tuple, Optional, Dict, List, Any
 from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import AgentMemoryStorageDriverType
+from mindor.dsl.schema.component import CommonAgentMemoryStorageConfig
 
 class AgentMemoryStorage(ABC):
+    def __init__(self, config: CommonAgentMemoryStorageConfig):
+        self.config: CommonAgentMemoryStorageConfig = config
+
     def get_setup_requirements(self) -> Optional[List[str]]:
         return None
 

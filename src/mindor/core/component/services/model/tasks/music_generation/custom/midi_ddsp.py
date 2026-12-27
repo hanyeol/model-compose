@@ -222,6 +222,7 @@ class MidiDdspMusicGenerationTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             "midi-ddsp",
             "tensorflow>=2.7,<=2.11",
             "protobuf<=3.20",

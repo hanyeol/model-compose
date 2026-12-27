@@ -1,0 +1,62 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    host: 127.0.0.1
+    base_path: /api
+
+# Carries the audio of outgoing calls. It has no `workflow`, so incoming calls are refused.
+listeners:
+  - type: voip-trigger
+    driver: asterisk
+    host: 127.0.0.1
+    port: 8092
+    path: /calls
+
+workflows:
+  - id: call-and-play
+    title: Call And Play
+    description: Call someone, play an audio file once they pick up, then hang up.
+    default: true
+    jobs:
+      - id: dial
+        component: phone
+        action: dial
+        input:
+          to: ${input.to}
+
+      - id: answered
+        type: if
+        input: ${jobs.dial.output.status}
+        operator: eq
+        value: answered
+        if_true: speak
+        depends_on: [ dial ]
+
+      - id: speak
+        component: phone
+        action: speak
+        input:
+          call_id: ${jobs.dial.output.id}
+          audio: ${input.audio as audio;path}
+    output:
+      status: ${jobs.dial.output.status}
+
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    manager:
+      host: 127.0.0.1
+      username: model-compose
+      password: ${env.ASTERISK_MANAGER_PASSWORD}
+    actions:
+      - id: dial
+        method: dial
+        to: ${input.to}
+        timeout: 30s
+
+      - id: speak
+        method: send
+        call: ${input.call_id}
+        audio: ${input.audio}

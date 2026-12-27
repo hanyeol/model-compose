@@ -386,6 +386,7 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
         # so a >=5.x transformers refuses to load the bundled modules. diffusers
         # 0.36 is required for `RMSNorm` at `diffusers.models.normalization`.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "transformers==4.57.1",
             "diffusers==0.36.*",
@@ -398,8 +399,8 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
             "peft>=0.17",
             "Pillow>=10",
             "numpy>=1.23",
-            "huggingface_hub>=0.34,<1.0",
             "einops",
+            "huggingface_hub>=0.34,<1.0",
         ]
 
     async def _setup(self) -> None:
@@ -453,12 +454,12 @@ class MingImageImageGenerationTaskDriver(ModelTaskDriver):
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
-        def _load() -> Tuple[Any, Any, Any]:
-            from modeling_bailingmm2 import BailingMM2NativeForConditionalGeneration
-            from processing_bailingmm2 import load_bailingmm2_processor
-            from inference_profile import load_checkpoint_capabilities
-            import torch
+        from modeling_bailingmm2 import BailingMM2NativeForConditionalGeneration
+        from processing_bailingmm2 import load_bailingmm2_processor
+        from inference_profile import load_checkpoint_capabilities
+        import torch
 
+        def _load() -> Tuple[Any, Any, Any]:
             logging.info(f"Component '{self.id}': loading Ming-Image from {model_path}")
 
             # `load_image_gen=True` is what makes the custom `from_pretrained`

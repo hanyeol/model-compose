@@ -52,13 +52,13 @@ class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[PILImage.Image]:
-        images = convert_images(images, "RGB")
-
         def _predict_depths() -> List[PILImage.Image]:
             import torch
             import torch.nn.functional as F
 
-            processor_params: Dict[str, Any] = { "images": images, "return_tensors": "pt" }
+            images_ = convert_images(images, "RGB")
+
+            processor_params: Dict[str, Any] = { "images": images_, "return_tensors": "pt" }
 
             if params["image_size"] is not None:
                 processor_params["size"] = { "height": params["image_size"], "width": params["image_size"] }
@@ -76,7 +76,7 @@ class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
 
             depths: List[PILImage.Image] = []
 
-            for depth, image in zip(predicted_depth, images):
+            for depth, image in zip(predicted_depth, images_):
                 depth_map = F.interpolate(
                     depth.unsqueeze(0),
                     size=(image.height, image.width),

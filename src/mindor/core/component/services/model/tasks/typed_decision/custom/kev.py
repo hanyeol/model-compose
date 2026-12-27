@@ -116,6 +116,7 @@ class KevTypedDecisionTaskDriver(ModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Mirror kev's own inference-only pins from pyproject.toml.
         requirements: List[str] = [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.6,<2.9"),
             "accelerate>=1.15",
             "peft>=0.21",
@@ -123,7 +124,6 @@ class KevTypedDecisionTaskDriver(ModelTaskDriver):
             "transformers>=5.17,<6",
             "numpy>=2.5.3",
             "scikit-learn>=1.9.1",
-            "huggingface_hub",
         ]
 
         # kev's MLX fast path is Apple Silicon only.
@@ -144,13 +144,13 @@ class KevTypedDecisionTaskDriver(ModelTaskDriver):
             )
 
     async def _load_model(self) -> None:
+        from kev.checkpoint import Checkpoint, LoadOptions
+        from kev.device import default_device
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         backend = self.config.backend.value
 
         def _load():
-            from kev.checkpoint import Checkpoint, LoadOptions
-            from kev.device import default_device
-
             options = LoadOptions.from_env()
 
             if backend != "auto" and hasattr(options, "model_copy"):

@@ -1,6 +1,7 @@
 from typing import Type, Optional, Dict, List, Any, Tuple
 from abc import ABC, abstractmethod
 from mindor.dsl.schema.component import AgentMemoryBufferDriverType
+from mindor.dsl.schema.component import CommonAgentMemoryBufferConfig
 
 class SessionBuffer:
     """Per-session in-memory data: turns, summary, snapshot."""
@@ -43,7 +44,9 @@ class AgentMemoryBuffer(ABC):
     Each session's in-memory state is held in a SessionBuffer object.
     Drivers only handle persistence of settled turns.
     """
-    def __init__(self):
+    def __init__(self, config: CommonAgentMemoryBufferConfig):
+        self.config: CommonAgentMemoryBufferConfig = config
+
         self._sessions: Dict[str, SessionBuffer] = {}
 
     def get_setup_requirements(self) -> Optional[List[str]]:

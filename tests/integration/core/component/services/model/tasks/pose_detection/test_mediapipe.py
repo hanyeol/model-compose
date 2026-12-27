@@ -36,7 +36,7 @@ from mindor.dsl.schema.component import ModelComponentConfig
 pytest.importorskip("mediapipe")
 pytest.importorskip("numpy")
 
-from mindor.core.component.services.model.tasks.pose_detection.custom.mediapipe import (
+from mindor.core.component.services.model.tasks.pose_detection.custom.blazepose import (
     BlazePosePoseDetectionTaskAction,
     BlazePosePoseDetectionTaskDriver,
 )
@@ -104,7 +104,7 @@ def mediapipe_model_path() -> str:
 @pytest.fixture
 def make_action(mediapipe_model_path):
     def _factory(**kwargs: Any) -> BlazePosePoseDetectionTaskAction:
-        return BlazePosePoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), mediapipe_model_path)
+        return BlazePosePoseDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), None, mediapipe_model_path)
     return _factory
 
 

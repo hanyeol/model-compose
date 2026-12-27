@@ -104,22 +104,22 @@ class D3TypedDecisionTaskDriver(ModelTaskDriver):
         # performance paths — d3 falls back to a pure-PyTorch implementation with a warning when
         # they're missing, so we skip them here and let users install manually if wanted.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "transformers==5.17.0",
             "accelerate",
             "safetensors",
             "pillow",
-            "huggingface_hub",
         ]
 
     async def _load_model(self) -> None:
+        from transformers import AutoModel
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         torch_dtype = self._resolve_torch_dtype(self.config.precision) if self.config.precision else None
 
         def _load() -> Any:
-            from transformers import AutoModel
-
             load_params: Dict[str, Any] = { "trust_remote_code": True }
 
             if torch_dtype is not None:

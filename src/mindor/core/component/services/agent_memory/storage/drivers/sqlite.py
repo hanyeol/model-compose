@@ -11,9 +11,12 @@ if TYPE_CHECKING:
 
 @register_agent_memory_storage(AgentMemoryStorageDriverType.SQLITE)
 class SqliteAgentMemoryStorage(AgentMemoryStorage):
+    config: SqliteAgentMemoryStorageConfig
+
     def __init__(self, config: SqliteAgentMemoryStorageConfig):
-        self.config: SqliteAgentMemoryStorageConfig = config
-        self.database: Optional[aiosqlite.Connection] = None
+        super().__init__(config)
+
+        self._database: Optional[aiosqlite.Connection] = None
 
     def get_setup_requirements(self) -> Optional[List[str]]:
         return [ "aiosqlite" ]
@@ -21,24 +24,24 @@ class SqliteAgentMemoryStorage(AgentMemoryStorage):
     async def configure(self) -> None:
         import aiosqlite
 
-        self.database = await aiosqlite.connect(os.path.expanduser(self.config.path))
-        await self.database.execute("""
-            CREATE TABLE IF NOT EXISTS agent_memory_sessions (
+        self._database = await aiosqlite.connect(os.path.expanduser(self.config.path))
+        await self._database.execute("""
+            CREATE TABLE IF NOT EXISTS agent_memory (
                 session_id TEXT PRIMARY KEY,
                 turns TEXT NOT NULL DEFAULT '[]',
                 summary TEXT NOT NULL DEFAULT ''
             )
         """)
-        await self.database.commit()
+        await self._database.commit()
 
     async def close(self) -> None:
-        if self.database:
-            await self.database.close()
-            self.database = None
+        if self._database:
+            await self._database.close()
+            self._database = None
 
     async def load(self, session_id: str) -> Tuple[List[List[Any]], str]:
-        cursor = await self.database.execute(
-            "SELECT turns, summary FROM agent_memory_sessions WHERE session_id = ?",
+        cursor = await self._database.execute(
+            "SELECT turns, summary FROM agent_memory WHERE session_id = ?",
             ( session_id, )
         )
         row = await cursor.fetchone()
@@ -49,19 +52,19 @@ class SqliteAgentMemoryStorage(AgentMemoryStorage):
         return json.loads(row[0]), row[1] or ""
 
     async def save(self, session_id: str, turns: List[List[Any]], summary: str) -> None:
-        await self.database.execute(
+        await self._database.execute(
             """
-            INSERT INTO agent_memory_sessions (session_id, turns, summary)
+            INSERT INTO agent_memory (session_id, turns, summary)
             VALUES (?, ?, ?)
             ON CONFLICT(session_id) DO UPDATE SET turns = excluded.turns, summary = excluded.summary
             """,
             ( session_id, json.dumps(turns, ensure_ascii=False), summary )
         )
-        await self.database.commit()
+        await self._database.commit()
 
     async def delete(self, session_id: str) -> None:
-        await self.database.execute(
-            "DELETE FROM agent_memory_sessions WHERE session_id = ?",
+        await self._database.execute(
+            "DELETE FROM agent_memory WHERE session_id = ?",
             ( session_id, )
         )
-        await self.database.commit()
+        await self._database.commit()

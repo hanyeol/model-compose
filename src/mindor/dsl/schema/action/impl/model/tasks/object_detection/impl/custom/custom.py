@@ -1,5 +1,5 @@
 from typing import Union
-from .ultralytics import YoloObjectDetectionModelActionConfig
+from .yolo import YoloObjectDetectionModelActionConfig
 
 CustomObjectDetectionModelActionConfig = Union[
     YoloObjectDetectionModelActionConfig,

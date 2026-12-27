@@ -256,7 +256,7 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
 @register_model_task_driver(ModelTaskType.IMAGE_TEXT_TO_TEXT, ModelDriverType.HUGGINGFACE)
 class HuggingfaceImageTextToTextTaskDriver(HuggingfaceMultimodalModelTaskDriver):
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
-        requirements = super()._get_setup_requirements()
+        requirements = super()._get_setup_requirements() or []
 
         if self.config.architecture == HuggingfaceImageTextToTextModelArchitecture.LIGHTON_OCR:
             # LightOnOcr* classes ship in transformers v5+; drop the base pin so

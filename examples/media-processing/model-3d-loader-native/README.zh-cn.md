@@ -1,28 +1,28 @@
 # Model 3D Loader (Native) 示例
 
-此示例使用 trimesh 将 3D 模型文件（GLB、OBJ、PLY、STL、GLTF、DAE、3MF、OFF、STEP 等）加载为管道中的 `Model3DStreamResource`。
+此示例将 3D 模型文件以 `Model3DStreamResource` 的形式加载到管道中，保留源格式不变。
 
 ## 概述
 
-`model-3d-loader` 是 3D 资产的管道入口 —— 与 PDF 的 `document-loader`、字幕的 `subtitle-loader`、MIDI/MusicXML 的 `music-score-loader` 属于同一类组件。其 `native` 驱动使用 trimesh，因此任何 trimesh 可解析的格式都可作为有效输入，加载器会按您请求的格式（默认 GLB）重新导出。
+`model-3d-loader` 是 3D 资产的管道入口 —— 与 PDF 的 `document-loader`、字幕的 `subtitle-loader`、MIDI/MusicXML 的 `music-score-loader` 属于同一类组件。加载器将源（路径、URL、上传流或原始字节）解析为带有源格式标签的 `Model3DStreamResource`。**它不会重新编码。** 需要变更格式时，请在加载器后链接 `model-3d-converter`。
 
-使用此组件可以：
+此组件可用于：
 
-1. **供给 AI 管道**：在传递给需要网格输入的模型（例如用于精修的 `image-to-3d-hi3d`）之前，将任意输入格式转换为标准 GLB。
-2. **归一化输入格式**：接受用户上传的任何格式（`.obj`、`.fbx`、`.ply`），并向下游输出一个一致的格式。
-3. **与数据集组合**：将 `source` 指向资产路径列表，即可批量返回网格列表。
+1. **向 AI 管道供给资产**：无需中间有损转换即可将 3D 资产传递到下游。
+2. **接受多种来源**：将本地路径、远程 URL、multipart 上传、原始字节载荷统一解析为同一资源形态。
+3. **与数据集组合**：将 `source` 指向资产路径列表，即可批量获得资源列表。
 
 ## 准备工作
 
 ### 前置条件
 
 - 已安装 model-compose 并在 PATH 中可用。
-- Python 环境可安装 `trimesh` 和 `cascadio`（首次运行会自动安装二者；`cascadio` 负责 STEP 曲面细分）。
+- 无需第三方库 —— 加载器不解析或重新编码资产。
 - 不需要 GPU。
 
 ### 驱动
 
-Native 驱动使用 trimesh，可以干净地处理常见交换格式 —— 无需外部软件。格式支持范围由 trimesh 决定（GLB/GLTF/OBJ/PLY/STL/DAE/3MF/OFF 及少数其他格式）。STEP CAD 文件（`.step`/`.stp`）通过捆绑的 `cascadio` 依赖在加载时被曲面细分为网格。
+Native 驱动仅将源解析为 `Model3DStreamResource`，格式标签来自源的扩展名。传入的文件按字节原样传递；能够读取哪些格式由下游组件决定。
 
 ## 运行方式
 
@@ -35,23 +35,22 @@ Native 驱动使用 trimesh，可以干净地处理常见交换格式 —— 无
 
    **使用 API：**
    ```bash
-   # 最小 —— 将 .obj 加载为 GLB
+   # 加载用户上传的文件 —— 输出保留源格式
    curl -X POST http://localhost:8080/api/workflows/runs \
      -F "file=@/path/to/model.obj" \
      -F 'input={"file": "@file"}' \
-     -o output.glb
+     -o output.obj
 
-   # 显式指定输出格式
+   # 对于无扩展名的流 —— 提供 `format` 作为输入提示
    curl -X POST http://localhost:8080/api/workflows/runs \
-     -F "file=@/path/to/model.glb" \
-     -F 'input={"file": "@file", "format": "ply"}' \
-     -o output.ply
+     -F "file=@/path/to/model.bin" \
+     -F 'input={"file": "@file", "format": "glb"}' \
+     -o output.glb
    ```
 
    **使用 Web UI：**
    - 打开 http://localhost:8081
    - 上传 3D 模型文件
-   - 选择输出格式（默认 `glb`）
    - 点击 "Run Workflow"
 
 ## 配置参考
@@ -65,17 +64,14 @@ Native 驱动使用 trimesh，可以干净地处理常见交换格式 —— 无
 
 ### Action 字段
 
-| 字段         | 描述                                                                                             | 默认值  |
-|--------------|--------------------------------------------------------------------------------------------------|---------|
-| `source`     | 3D 模型源（路径、URL、上传流或原始字节）。列表会被批处理。                                       | —       |
-| `format`     | 输出格式：`glb`、`gltf`、`obj`、`ply`、`fbx`、`stl`。                                            | `glb`   |
-| `batch_size` | 当输入为列表时每批处理的源数量。                                                                 | `1`     |
+| 字段         | 描述                                                                                             | 默认值 |
+|--------------|--------------------------------------------------------------------------------------------------|--------|
+| `source`     | 3D 模型源（路径、URL、上传流或原始字节）。列表会被批处理。                                       | —      |
+| `format`     | 当源流没有可用扩展名时使用的可选输入格式提示。加载器不会进行转换。                               | —      |
+| `batch_size` | 当输入为列表时每批处理的源数量。                                                                 | `1`    |
 
 ## 注意事项
 
-- **默认 GLB**：生成嵌入纹理的单个二进制文件。对期望单一文件的下游消费者是最简单的格式。
-- **trimesh 的 `.fbx` 导出有限**：FBX 是专有格式，trimesh 的编写器仅覆盖几何体。骨架和复杂材质无法往返保留。
-- **STEP 仅支持输入**：cascadio 只能读取 `.step`/`.stp`，不支持写入。加载 STEP 输入时，请选择多边形输出格式（GLB/GLTF/OBJ/PLY/STL）。
-- **不支持动画**：trimesh 以几何体为中心。输入中的动画数据（关键帧、骨架）会被丢弃。
-- **不支持的导出格式会报错**：若 trimesh 无法将加载的网格类型导出为请求的格式（例如从包含多个几何体的场景导出 STL），会抛出 `ValueError`。驱动会以清晰的错误信息呈现出来。
+- **不重新编码**：加载器不会变换资产字节。返回资源的 `format` 标签是检测到的源扩展名；仅当扩展名不可用时才使用 `format` 提示。
+- **格式变更**：通过在加载器后链接 `model-3d-converter` 来转换格式（`glb` ↔ `obj`、STEP → mesh、LAS ↔ E57 等）。
 - **链式示例**：`model-3d-loader` → `model-3d-converter`（格式转换）→ `model-3d-renderer`（图像预览）是预览用户上传 3D 资产的常见管道。

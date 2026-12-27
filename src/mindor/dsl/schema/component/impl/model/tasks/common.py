@@ -32,7 +32,9 @@ class ModelTaskType(str, Enum):
     TEXT_TO_VIDEO               = "text-to-video"
     IMAGE_TO_VIDEO              = "image-to-video"
     VIDEO_TO_VIDEO              = "video-to-video"
+    VIDEO_UPSCALING             = "video-upscaling"
     IMAGE_TO_3D                 = "image-to-3d"
+    MODEL_3D_RIGGING            = "model-3d-rigging"
     TALKING_HEAD                = "talking-head"
     LIP_SYNC                    = "lip-sync"
     OBJECT_DETECTION            = "object-detection"
@@ -48,6 +50,7 @@ class ModelTaskType(str, Enum):
     POSE_TRACKING               = "pose-tracking"
     HAND_DETECTION              = "hand-detection"
     HUMAN_MESH_RECOVERY         = "human-mesh-recovery"
+    FACE_MESH_RECOVERY          = "face-mesh-recovery"
     TEXT_TO_SPEECH              = "text-to-speech"
     SPEECH_TO_TEXT              = "speech-to-text"
     AUDIO_SOURCE_SEPARATION     = "audio-source-separation"
@@ -120,7 +123,7 @@ class CommonModelConfig(BaseModel):
     provider: ModelProvider = Field(..., description="Source the model is loaded from.")
 
 class HuggingfaceModelConfig(CommonModelConfig):
-    provider: Literal[ModelProvider.HUGGINGFACE]
+    provider: Literal[ModelProvider.HUGGINGFACE] = ModelProvider.HUGGINGFACE
     repository: str = Field(..., description="HuggingFace Hub repository ID (e.g., meta-llama/Llama-3-8B).")
     subfolder: Optional[str] = Field(default=None, description="Subdirectory inside the repository holding the checkpoint.")
     filename: Optional[str] = Field(default=None, description="Specific file within the repository to load.")
@@ -132,7 +135,7 @@ class HuggingfaceModelConfig(CommonModelConfig):
     trust_remote_code: Optional[bool] = Field(default=None, description="Whether to execute custom model code shipped in the HuggingFace repository.")
 
 class LocalModelConfig(CommonModelConfig):
-    provider: Literal[ModelProvider.LOCAL]
+    provider: Literal[ModelProvider.LOCAL] = ModelProvider.LOCAL
     path: Optional[str] = Field(default=None, description="Local filesystem path to the model file or directory.")
     url: Optional[UrlFetchConfig] = Field(default=None, description="Remote source used to download the model when the local path is missing.")
     bundled: bool = Field(default=False, description="Whether the downloaded file is an archive to extract into `path`.")
@@ -162,7 +165,7 @@ class LocalModelConfig(CommonModelConfig):
         return None
 
 class NamedModelConfig(CommonModelConfig):
-    provider: Literal[ModelProvider.NAMED]
+    provider: Literal[ModelProvider.NAMED] = ModelProvider.NAMED
     name: str = Field(..., description="Pretrained model name known to the selected driver.")
 
 ModelConfig = Annotated[

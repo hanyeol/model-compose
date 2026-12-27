@@ -191,8 +191,6 @@ class AceStepMusicGenerationModelGenerateAction(AceStepMusicGenerationTaskAction
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from acestep.inference import GenerationParams, generate_music, GenerationConfig
-
         def _generate() -> List[Any]:
             results: List[PcmStreamResource] = []
 
@@ -244,8 +242,6 @@ class AceStepMusicGenerationModelCoverAction(AceStepMusicGenerationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from acestep.inference import GenerationParams, generate_music, GenerationConfig
-
         sources: List[MediaSource] = [ source for source, _, _, _ in inputs ]
         source_paths = await self._resolve_source_paths(sources)
 
@@ -312,8 +308,6 @@ class AceStepMusicGenerationModelRewriteAction(AceStepMusicGenerationTaskAction)
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from acestep.inference import GenerationParams, generate_music, GenerationConfig
-
         sources: List[MediaSource] = [ source for source, _, _, _ in inputs ]
         source_paths = await self._resolve_source_paths(sources)
 
@@ -376,8 +370,6 @@ class AceStepMusicGenerationModelExtendAction(AceStepMusicGenerationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from acestep.inference import GenerationParams, generate_music, GenerationConfig
-
         sources: List[MediaSource] = [ source for source, _, _, _ in inputs ]
         source_paths = await self._resolve_source_paths(sources)
 
@@ -450,8 +442,6 @@ class AceStepMusicGenerationModelLayerAction(AceStepMusicGenerationTaskAction):
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from acestep.inference import GenerationParams, generate_music, GenerationConfig
-
         sources: List[MediaSource] = [ source for source, _, _, _ in inputs ]
         source_paths = await self._resolve_source_paths(sources)
 
@@ -528,8 +518,6 @@ class AceStepMusicGenerationModelAccompanyAction(AceStepMusicGenerationTaskActio
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> List[Any]:
-        from acestep.inference import GenerationParams, generate_music, GenerationConfig
-
         vocals: List[MediaSource] = [ vocal for vocal, _, _ in inputs ]
         source_paths = await self._resolve_source_paths(vocals)
 
@@ -569,7 +557,7 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
         self.llm_handler: Optional[LLMHandler] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
-        requirements: List[str] = []
+        requirements: List[str] = super()._get_setup_requirements() or []
 
         # Pre-pin torch to match ace-step's Linux pins (cu128 on x86_64, cu130 on aarch64).
         # Windows is left to ace-step's own torch==2.7.1+cu128 pin.
@@ -617,9 +605,9 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
         self.handler = None
 
     async def _load_generation_handler(self, model_path: str) -> AceStepHandler:
-        def _load() -> AceStepHandler:
-            from acestep.handler import AceStepHandler
+        from acestep.handler import AceStepHandler
 
+        def _load() -> AceStepHandler:
             handler = AceStepHandler()
             handler.initialize_service(
                 project_root=model_path,
@@ -635,9 +623,9 @@ class AceStepMusicGenerationTaskDriver(ModelTaskDriver):
         return await self._run_in_executor(_load)
 
     async def _load_llm_handler(self, model_path: str) -> LLMHandler:
-        def _load() -> LLMHandler:
-            from acestep.llm_inference import LLMHandler
+        from acestep.llm_inference import LLMHandler
 
+        def _load() -> LLMHandler:
             if self.config.precision is not None:
                 dtype = self._resolve_torch_dtype(self.config.precision)
             else:

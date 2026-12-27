@@ -67,7 +67,7 @@ class HuggingfaceVideoToVideoTaskAction(VideoToVideoTaskAction):
 class HuggingfaceVideoToVideoBaseDriver(HuggingfaceDiffusionPipelineTaskDriver[None]):
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
         return [
-            *super()._get_setup_requirements(),
+            *(super()._get_setup_requirements() or []),
             "imageio",
             "imageio-ffmpeg",
         ]

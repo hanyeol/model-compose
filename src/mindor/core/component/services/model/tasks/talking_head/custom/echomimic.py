@@ -238,6 +238,7 @@ class EchoMimicTalkingHeadTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision", "torchaudio"),
             ("onnxruntime", get_onnxruntime_distributions()),
             "diffusers==0.24.0",
@@ -281,12 +282,12 @@ class EchoMimicTalkingHeadTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+        from omegaconf import OmegaConf
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            from omegaconf import OmegaConf
-
             module_name = _ECHOMIMIC_MODULES[self.config.preset]
             module = importlib.import_module(module_name)
             repo_root = os.path.dirname(os.path.dirname(module.__file__))

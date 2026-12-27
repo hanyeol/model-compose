@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Union, Tuple, Type, Optional, Dict, List, Any
+from typing import Type, Optional, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, LdsrImageUpscalingModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -81,9 +81,6 @@ class LdsrImageUpscalingTaskAction(ImageUpscalingTaskAction):
         return await self._run_in_executor(_upscale)
 
 class LdsrImageUpscalingTaskDriver(HuggingfaceDiffusionPipelineTaskDriver[None]):
-    def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
-        return super()._get_setup_requirements()
-
     def _get_pipeline_class(self, method: None) -> Type[DiffusionPipeline]:
         from diffusers import LDMSuperResolutionPipeline
         return LDMSuperResolutionPipeline

@@ -105,6 +105,7 @@ class HiDiffImageDeblurringTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "mindor-hi-diff@git+https://github.com/hanyeol/mindor-hi-diff.git@1caf3ed01dc8",
         ]
@@ -117,14 +118,14 @@ class HiDiffImageDeblurringTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple["torch.nn.Module", "torch.device"]:
+        from mindor_hi_diff import build_hi_diff_model
+        import torch
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
         variant = self.config.variant
 
         def _load() -> "torch.nn.Module":
-            from mindor_hi_diff import build_hi_diff_model
-            import torch
-
             if os.path.isfile(model_path):
                 raise ValueError(
                     f"HI-Diff expects a directory containing {', '.join(_HI_DIFF_FILES)}, "

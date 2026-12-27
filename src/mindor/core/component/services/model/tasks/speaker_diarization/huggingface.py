@@ -155,7 +155,7 @@ class HuggingfaceSpeakerDiarizationTaskAction(SpeakerDiarizationTaskAction):
 class HuggingfaceSpeakerDiarizationTaskDriver(HuggingfaceMultimodalModelTaskDriver):
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
         return [
-            *super()._get_setup_requirements(),
+            *(super()._get_setup_requirements() or []),
             "soxr",
         ]
 

@@ -101,7 +101,7 @@ def whisper_action_factory():
     def _factory(config: HuggingfaceSpeechToTextModelActionConfig) -> WhisperHuggingfaceSpeechToTextTaskAction:
         # The base action class only defines the abstract ``_transcribe_batch``;
         # tests must construct a concrete architecture-specific subclass.
-        return WhisperHuggingfaceSpeechToTextTaskAction(make_mock_action_owner(), config, model, processor, device)
+        return WhisperHuggingfaceSpeechToTextTaskAction(make_mock_action_owner(), config, None, model, processor, device)
 
     return _factory
 

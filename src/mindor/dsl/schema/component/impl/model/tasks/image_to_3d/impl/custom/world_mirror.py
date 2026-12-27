@@ -15,7 +15,7 @@ class WorldMirrorHead(str, Enum):
 
 # `tencent/HY-World-2.0` bundles the full HY-World 2.0 model family (hundreds
 # of GB) side by side under per-model subdirectories; the WorldMirror weights
-# live under `HY-WorldMirror-2.0/` (hanyeol/model-compose#156).
+# live under `HY-WorldMirror-2.0/` (#156).
 _DEFAULT_MODEL_REPOSITORY = "tencent/HY-World-2.0"
 _DEFAULT_MODEL_SUBFOLDER = "HY-WorldMirror-2.0"
 

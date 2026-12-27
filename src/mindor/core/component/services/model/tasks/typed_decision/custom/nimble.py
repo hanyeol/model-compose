@@ -89,7 +89,7 @@ class NimbleTypedDecisionTaskDriver(ModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Versions mirror the pins Nimble ships in requirements/{mlx,cuda-eval,training}.txt.
         # Nimble itself has no pyproject/setup.py, so it is fetched via `_setup` (see below).
-        requirements: List[str] = []
+        requirements: List[str] = super()._get_setup_requirements() or []
 
         # Nimble's CUDA scorer requires torch>=2.8 and a BF16-capable GPU.
         if sys.platform == "linux" and platform.machine() in ("x86_64", "aarch64"):
@@ -109,7 +109,6 @@ class NimbleTypedDecisionTaskDriver(ModelTaskDriver):
             "transformers==5.17.0",
             "peft==0.21.0",
             "accelerate==1.15.0",
-            "huggingface_hub",
         ])
 
         return requirements

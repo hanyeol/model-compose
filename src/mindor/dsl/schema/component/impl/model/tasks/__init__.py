@@ -24,7 +24,9 @@ from .image_edge_detection import *
 from .text_to_video import *
 from .image_to_video import *
 from .video_to_video import *
+from .video_upscaling import *
 from .image_to_3d import *
+from .model_3d_rigging import *
 from .talking_head import *
 from .lip_sync import *
 from .object_detection import *
@@ -40,6 +42,7 @@ from .pose_detection import *
 from .pose_tracking import *
 from .hand_detection import *
 from .human_mesh_recovery import *
+from .face_mesh_recovery import *
 from .text_to_speech import *
 from .speech_to_text import *
 from .audio_source_separation import *

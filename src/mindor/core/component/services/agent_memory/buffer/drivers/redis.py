@@ -13,13 +13,12 @@ if TYPE_CHECKING:
 
 @register_agent_memory_buffer(AgentMemoryBufferDriverType.REDIS)
 class RedisAgentMemoryBuffer(AgentMemoryBuffer):
+    config: RedisAgentMemoryBufferConfig
 
     def __init__(self, config: RedisAgentMemoryBufferConfig):
-        super().__init__()
+        super().__init__(config)
 
-        self.config: RedisAgentMemoryBufferConfig = config
-        self.client: Optional[aioredis.Redis] = None
-
+        self._client: Optional[aioredis.Redis] = None
         self._node_id: str = ulid.ulid()
         self._pubsub: Optional[aioredis.client.PubSub] = None
         self._listener_task: Optional[asyncio.Task] = None
@@ -31,9 +30,9 @@ class RedisAgentMemoryBuffer(AgentMemoryBuffer):
         import redis.asyncio as aioredis
 
         if self.config.url:
-            self.client = aioredis.from_url(self.config.url)
+            self._client = aioredis.from_url(self.config.url)
         else:
-            self.client = aioredis.Redis(
+            self._client = aioredis.Redis(
                 host=self.config.host,
                 port=self.config.port,
                 db=self.config.database,
@@ -41,7 +40,7 @@ class RedisAgentMemoryBuffer(AgentMemoryBuffer):
                 ssl=self.config.secure,
             )
 
-        self._pubsub = self.client.pubsub()
+        self._pubsub = self._client.pubsub()
         await self._pubsub.subscribe(self._updates_channel())
 
         self._listener_task = asyncio.create_task(self._listen_updates())
@@ -49,18 +48,23 @@ class RedisAgentMemoryBuffer(AgentMemoryBuffer):
     async def close(self) -> None:
         if self._listener_task is not None:
             self._listener_task.cancel()
+
             try:
                 await self._listener_task
             except asyncio.CancelledError:
                 pass
+
             self._listener_task = None
+
         if self._pubsub is not None:
             await self._pubsub.unsubscribe(self._updates_channel())
             await self._pubsub.aclose()
             self._pubsub = None
-        if self.client:
-            await self.client.aclose()
-            self.client = None
+
+        if self._client:
+            await self._client.aclose()
+            self._client = None
+
         self._sessions.clear()
 
     async def _listen_updates(self) -> None:
@@ -68,11 +72,15 @@ class RedisAgentMemoryBuffer(AgentMemoryBuffer):
             async for message in self._pubsub.listen():
                 if message["type"] != "message":
                     continue
+
                 data = json.loads(message["data"])
+
                 if data["node"] == self._node_id:
                     continue
+
                 session_id = data["session"]
                 session = self._sessions.get(session_id)
+
                 if session is not None:
                     session.settled_turns = await self._read_turns(session_id)
                     session.clear_pending()
@@ -83,22 +91,22 @@ class RedisAgentMemoryBuffer(AgentMemoryBuffer):
         await super()._on_update_turns(session_id)
 
         message = json.dumps({"node": self._node_id, "session": session_id})
-        await self.client.publish(self._updates_channel(), message)
+        await self._client.publish(self._updates_channel(), message)
 
     async def _read_turns(self, session_id: str) -> List[List[Any]]:
-        raw = await self.client.get(self._session_key(session_id, "turns"))
+        raw = await self._client.get(self._session_key(session_id, "turns"))
         if raw is None:
             return []
         return json.loads(raw)
 
     async def _write_turns(self, session_id: str, turns: List[List[Any]]) -> None:
-        await self.client.set(
+        await self._client.set(
             self._session_key(session_id, "turns"),
             json.dumps(turns, ensure_ascii=False),
         )
 
     async def _remove_all(self, session_id: str) -> None:
-        await self.client.delete(self._session_key(session_id, "turns"))
+        await self._client.delete(self._session_key(session_id, "turns"))
 
     def _session_key(self, session_id: str, suffix: str) -> str:
         return f"{self.config.prefix}{session_id}:{suffix}"

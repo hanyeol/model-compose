@@ -5,7 +5,8 @@ from .impl import *
 ListenerConfig = Annotated[
     Union[ 
         HttpCallbackListenerConfig,
-        HttpTriggerListenerConfig
+        HttpTriggerListenerConfig,
+        VoipTriggerListenerConfig
     ],
     Field(discriminator="type")
 ]

@@ -83,6 +83,7 @@ class RealEsrganImageUpscalingTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision"),
             "numpy",
             "opencv-python",
@@ -107,12 +108,12 @@ class RealEsrganImageUpscalingTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[RealESRGAN, torch.device]:
+        from RealESRGAN import RealESRGAN
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> RealESRGAN:
-            from RealESRGAN import RealESRGAN
-
             model = RealESRGAN(device=device, scale=self.config.scale)
             model.load_weights(model_path)
 

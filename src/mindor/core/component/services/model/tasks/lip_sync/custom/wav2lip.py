@@ -408,6 +408,7 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchvision", "torchaudio"),
             "numpy",
             "librosa",
@@ -449,15 +450,15 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
         if repo_root not in sys.path:
             sys.path.insert(0, repo_root)
 
+        from models import Wav2Lip
+        import torch
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         await self._provision_s3fd_checkpoint()
 
         def _load() -> Any:
-            from models import Wav2Lip
-            import torch
-
             if os.path.isdir(model_path):
                 checkpoint_path = os.path.join(model_path, _CHECKPOINT_FILENAMES[self.config.preset])
             else:
@@ -482,16 +483,22 @@ class Wav2LipLipSyncTaskDriver(ModelTaskDriver):
         # `SFDDetector.load_model` skips its own `load_url` fetch when this
         # exact path already exists, so placing the file here is the only way
         # to bypass upstream's flaky download without patching its code. The
-        # file itself lives in the models cache; the package path is a symlink.
-        package_s3fd_checkpoint = get_mindor_install_root() / "wav2lip" / "face_detection" / "detection" / "sfd" / "s3fd.pth"
-        s3fd_checkpoint = Path(model_cache_dir("wav2lip", "s3fd.pth"))
+        # file itself lives under the `s3fd/` cache slug with the URL's
+        # content-hashed filename (acts as the rev); the package path is a
+        # symlink.
+        s3fd_path = Path(model_cache_dir("s3fd", "s3fd-619a316812.pth"))
+        s3fd_symlink = get_mindor_install_root() / "wav2lip" / "face_detection" / "detection" / "sfd" / "s3fd.pth"
 
-        if not s3fd_checkpoint.exists():
-            await download_to_file(_S3FD_URL, s3fd_checkpoint)
+        if not s3fd_path.exists():
+            await download_to_file(_S3FD_URL, s3fd_path)
 
-        if not os.path.lexists(package_s3fd_checkpoint):
-            package_s3fd_checkpoint.parent.mkdir(parents=True, exist_ok=True)
-            os.symlink(s3fd_checkpoint, package_s3fd_checkpoint)
+        if s3fd_symlink.is_symlink():
+            if os.path.realpath(s3fd_symlink) != os.path.realpath(s3fd_path):
+                s3fd_symlink.unlink()
+                os.symlink(s3fd_path, s3fd_symlink)
+        elif not s3fd_symlink.exists():
+            s3fd_symlink.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(s3fd_path, s3fd_symlink)
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await Wav2LipLipSyncTaskAction(

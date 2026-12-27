@@ -93,6 +93,7 @@ class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "pyannote.audio",
             "numpy",
@@ -107,6 +108,8 @@ class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_inference(self) -> Tuple[Any, torch.device]:
+        from pyannote.audio import Model, Inference
+
         model_path = await self._provision_model(self.config.model)
         device = self._resolve_device(self.config.device)
 
@@ -116,8 +119,6 @@ class PyannoteVoiceEmbeddingTaskDriver(ModelTaskDriver):
             dtype = None
 
         def _load() -> Any:
-            from pyannote.audio import Model, Inference
-
             token = self._resolve_huggingface_token(self.config.model)
             model = Model.from_pretrained(model_path, token=token)
 

@@ -51,8 +51,8 @@ class _FakeRerankingAction(TextRerankingTaskAction):
     the sort / top_k / threshold behavior predictable.
     """
 
-    def __init__(self, config: TextRerankingModelActionConfig):
-        super().__init__(make_mock_action_owner(), config)
+    def __init__(self, config: TextRerankingModelActionConfig, driver=None):
+        super().__init__(make_mock_action_owner(), config, driver)
         self.calls: List[Dict[str, Any]] = []
 
     async def _rerank(

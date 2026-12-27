@@ -127,6 +127,7 @@ class KokoroTextToSpeechTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch"),
             "kokoro",
             "numpy",
@@ -134,11 +135,11 @@ class KokoroTextToSpeechTaskDriver(ModelTaskDriver):
         ]
 
     async def _load_model(self) -> None:
+        from kokoro import KPipeline
+
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            from kokoro import KPipeline
-
             return KPipeline(
                 lang_code=_KOKORO_DEFAULT_LANG_CODE,
                 device=str(device)

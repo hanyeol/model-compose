@@ -1,7 +1,7 @@
 from typing import Union
-from .mediapipe import BlazeFaceFaceDetectionModelActionConfig
+from .blazeface import BlazeFaceFaceDetectionModelActionConfig
 from .insightface import InsightfaceFaceDetectionModelActionConfig
-from .ultralytics import YoloFaceDetectionModelActionConfig
+from .yolo import YoloFaceDetectionModelActionConfig
 
 CustomFaceDetectionModelActionConfig = Union[
     BlazeFaceFaceDetectionModelActionConfig,

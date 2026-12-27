@@ -122,24 +122,24 @@ class ClefTypedDecisionTaskDriver(ModelTaskDriver):
         # Clef ships the `joint_schema_model` module inside its HF repo (no pip package),
         # so we only need the runtime deps the module imports.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch>=2.11", "torchvision"),
             "transformers>=5.10.2",
             "accelerate",
-            "huggingface_hub",
         ]
 
     async def _load_model(self) -> None:
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
+        # joint_schema_model lives at the snapshot root rather than as an installable package,
+        # so put the snapshot on sys.path before importing it.
+        if model_path not in sys.path:
+            sys.path.insert(0, model_path)
+
+        from joint_schema_model import load_release_model
+
         def _load() -> Tuple[Any, Any]:
-            # joint_schema_model lives at the snapshot root rather than as an installable package,
-            # so put the snapshot on sys.path before importing it.
-            if model_path not in sys.path:
-                sys.path.insert(0, model_path)
-
-            from joint_schema_model import load_release_model
-
             loaded_model, loaded_processor = load_release_model(model_path, device=device)
             return loaded_model, loaded_processor
 

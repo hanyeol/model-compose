@@ -58,8 +58,8 @@ class _FakeImageGenerationAction(ImageGenerationTaskAction):
     fake image per prompt.
     """
 
-    def __init__(self, config: SdxlHuggingfaceImageGenerationModelGenerateActionConfig):
-        super().__init__(make_mock_action_owner(), config, device=None)
+    def __init__(self, config: SdxlHuggingfaceImageGenerationModelGenerateActionConfig, driver=None):
+        super().__init__(make_mock_action_owner(), config, driver, device=None)
         self.batches_seen: List[List[str]] = []
 
     async def _prepare_input(self, context: ComponentActionContext) -> Tuple[Any, Any, bool, bool]:

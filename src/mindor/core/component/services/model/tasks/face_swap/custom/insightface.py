@@ -146,6 +146,7 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             ("onnxruntime", get_onnxruntime_distributions()),
             "insightface",
             "opencv-python",
@@ -163,14 +164,14 @@ class InsightfaceFaceSwapTaskDriver(ModelTaskDriver):
         self._detection_threshold = None
 
     async def _load_pretrained_model(self) -> Tuple[INSwapper, FaceAnalysis, int]:
+        from insightface.app import FaceAnalysis
+        from insightface.model_zoo import get_model
+
         root, name = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device, use_torch=False)
         ctx_id = device.index or 0 if device.type == "cuda" else -1
 
         def _load() -> Tuple[INSwapper, FaceAnalysis]:
-            from insightface.app import FaceAnalysis
-            from insightface.model_zoo import get_model
-
             providers = resolve_onnx_providers(device)
             allowed_modules = [ module.value for module in self.config.allowed_modules ] if self.config.allowed_modules else None
 

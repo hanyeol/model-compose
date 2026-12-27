@@ -3,11 +3,8 @@ import json, re
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-def validate_identifier(name: str, kind: str = "identifier") -> str:
-    if not isinstance(name, str) or not _IDENTIFIER_RE.match(name):
-        raise ValueError(f"Invalid {kind} name: {name!r}. Must match [A-Za-z_][A-Za-z0-9_]*.")
-
-    return name
+def is_valid_identifier(name: Any) -> bool:
+    return isinstance(name, str) and _IDENTIFIER_RE.match(name) is not None
 
 def quote_identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'

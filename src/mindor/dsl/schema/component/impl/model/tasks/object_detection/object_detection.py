@@ -4,6 +4,7 @@ from .impl import *
 
 ObjectDetectionModelComponentConfig = Annotated[
     Union[
+        HuggingfaceObjectDetectionModelComponentConfig,
         CustomObjectDetectionModelComponentConfig,
     ],
     Field(discriminator="driver")

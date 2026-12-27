@@ -301,11 +301,15 @@ class TestWavAttrsContractAtBoundary:
         assert resource.attrs == {}
         assert resource._is_raw_samples is False
 
-    def test_non_empty_attrs_at_boundary_restores_raw_pcm_mode(self):
+    def test_non_empty_attrs_at_boundary_remains_passthrough(self):
+        # Regression for issue #197: previously, non-empty PCM attrs carried across
+        # the IPC boundary would cause the restored WavStreamResource to prepend a
+        # second header on top of the already-WAV bytes. The source reports
+        # content_type="audio/wav", so the receiver must passthrough regardless of attrs.
         inbound = _inbound(StreamKind.BYTES)
         reader = IpcStreamReader(inbound, on_pull=_PullCloseRecorder().on_pull, on_close=_PullCloseRecorder().on_close)
         attrs = {"sample_rate": 16000, "channels": 1, "bit_depth": 16}
         resource = inbound.build_resource(reader, "audio/wav", "a.wav", None, attrs)
         assert isinstance(resource, WavStreamResource)
         assert resource.attrs == attrs
-        assert resource._is_raw_samples is True
+        assert resource._is_raw_samples is False

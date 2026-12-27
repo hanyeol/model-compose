@@ -36,7 +36,7 @@ from mindor.dsl.schema.component import ModelComponentConfig
 pytest.importorskip("mediapipe")
 pytest.importorskip("numpy")
 
-from mindor.core.component.services.model.tasks.face_detection.custom.mediapipe import (
+from mindor.core.component.services.model.tasks.face_detection.custom.blazeface import (
     BlazeFaceFaceDetectionTaskAction,
     BlazeFaceFaceDetectionTaskDriver,
 )
@@ -103,7 +103,7 @@ def mediapipe_model_path() -> str:
 @pytest.fixture
 def make_action(mediapipe_model_path):
     def _factory(**kwargs: Any) -> BlazeFaceFaceDetectionTaskAction:
-        return BlazeFaceFaceDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), mediapipe_model_path)
+        return BlazeFaceFaceDetectionTaskAction(make_mock_action_owner(), _make_action_config(**kwargs), None, mediapipe_model_path)
     return _factory
 
 

@@ -308,11 +308,6 @@ class ComponentService(AsyncService):
             functools.partial(fn, *args, **kwargs)
         )
 
-    async def _install_package(self, package_spec: str, repository: Optional[str]) -> None:
-        logging.info(f"Installing required module: {package_spec}")
-
-        await super()._install_package(package_spec, repository)
-
     def _create_component(self, component_id: str) -> ComponentService:
         from .component import ComponentResolver, create_component
 

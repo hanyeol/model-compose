@@ -134,10 +134,11 @@ class WanTextToVideoTaskDriver(ModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Pin the torch range to a minor with a pre-built flash-attn wheel for
         # this host (e.g. torch 2.9 on an x86_64 CUDA 12 driver, where upstream
-        # has no torch 2.10 + cu12 wheel) — see hanyeol/model-compose#50.
+        # has no torch 2.10 + cu12 wheel) — see #50.
         torch_spec = flash_attn_torch_spec("torch>=2.9,<2.11", "flash-attn==2.8.3.post1")
 
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements(torch_spec, "torchvision"),
             *flash_attn_requirements(torch_spec, "flash-attn==2.8.3.post1"),
             "diffusers",
@@ -160,6 +161,9 @@ class WanTextToVideoTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+        from wan.configs import WAN_CONFIGS
+        import wan
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
@@ -167,9 +171,6 @@ class WanTextToVideoTaskDriver(ModelTaskDriver):
         cpu_offload = bool(self.config.cpu_offload)
 
         def _load() -> Any:
-            from wan.configs import WAN_CONFIGS
-            import wan
-
             if self.config.preset == WanTextToVideoPreset.T2V_A14B:
                 return wan.WanT2V(
                     config=WAN_CONFIGS[_WAN_T2V_TASKS[self.config.preset]],

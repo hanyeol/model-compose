@@ -93,7 +93,7 @@ def clip_action_factory(clip_bundle):
     def _factory(config: ImageEmbeddingModelActionConfig) -> HuggingfaceImageEmbeddingTaskAction:
         return HuggingfaceImageEmbeddingTaskAction(
             make_mock_action_owner(),
-            config, arch_enum.CLIP, model, processor, device,
+            config, None, arch_enum.CLIP, model, processor, device,
         )
 
     return _factory
@@ -111,7 +111,7 @@ def auto_action_factory(clip_bundle):
     def _factory(config: ImageEmbeddingModelActionConfig) -> HuggingfaceImageEmbeddingTaskAction:
         return HuggingfaceImageEmbeddingTaskAction(
             make_mock_action_owner(),
-            config, arch_enum.AUTO, model, processor, device,
+            config, None, arch_enum.AUTO, model, processor, device,
         )
 
     return _factory

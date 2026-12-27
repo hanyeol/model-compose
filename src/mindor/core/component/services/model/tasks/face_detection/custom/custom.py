@@ -8,7 +8,7 @@ class CustomFaceDetectionTaskDriver:
         config = owner.config
 
         if config.family == FaceDetectionModelFamily.BLAZEFACE:
-            from .mediapipe import BlazeFaceFaceDetectionTaskDriver
+            from .blazeface import BlazeFaceFaceDetectionTaskDriver
             return BlazeFaceFaceDetectionTaskDriver(owner, daemon)
 
         if config.family == FaceDetectionModelFamily.INSIGHTFACE:
@@ -16,7 +16,7 @@ class CustomFaceDetectionTaskDriver:
             return InsightfaceFaceDetectionTaskDriver(owner, daemon)
 
         if config.family == FaceDetectionModelFamily.YOLO:
-            from .ultralytics import YoloFaceDetectionTaskDriver
+            from .yolo import YoloFaceDetectionTaskDriver
             return YoloFaceDetectionTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

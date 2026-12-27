@@ -6,6 +6,7 @@ from .anigen import AniGenImageTo3DModelComponentConfig
 from .world_mirror import WorldMirrorImageTo3DModelComponentConfig
 from .hi3d import Hi3DImageTo3DModelComponentConfig
 from .triposplat import TripoSplatImageTo3DModelComponentConfig
+from .idol import IdolImageTo3DModelComponentConfig
 
 CustomImageTo3DModelComponentConfig = Annotated[
     Union[
@@ -15,6 +16,7 @@ CustomImageTo3DModelComponentConfig = Annotated[
         WorldMirrorImageTo3DModelComponentConfig,
         Hi3DImageTo3DModelComponentConfig,
         TripoSplatImageTo3DModelComponentConfig,
+        IdolImageTo3DModelComponentConfig,
     ],
     Field(discriminator="family")
 ]

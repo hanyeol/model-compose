@@ -7,11 +7,14 @@ from mindor.dsl.schema.action import (
     DataQueueActionMethod,
     MemoryDataQueueEnqueueActionConfig,
     MemoryDataQueueDequeueActionConfig,
+    MemoryDataQueueDiscardActionConfig,
 )
 from mindor.core.foundation.streaming.iterators import StreamIterator
 from ..base import DataQueueDriver, DataQueueDriverType, register_data_queue_driver
 from ..base import ComponentActionContext
 import asyncio
+
+_DISCARD_SENTINEL = object()
 
 class MemoryDataQueueFullError(Exception):
     pass
@@ -22,7 +25,12 @@ class MemoryDataQueueDequeueIterator(StreamIterator):
 
     async def _iterate_stream(self) -> AsyncIterator[Any]:
         while True:
-            yield await self.queue.get()
+            item = await self.queue.get()
+
+            if item is _DISCARD_SENTINEL:
+                return
+
+            yield item
 
 @register_data_queue_driver(DataQueueDriverType.MEMORY)
 class MemoryDataQueueDriver(DataQueueDriver):
@@ -37,6 +45,9 @@ class MemoryDataQueueDriver(DataQueueDriver):
 
         if action.method == DataQueueActionMethod.DEQUEUE:
             return await self._dequeue(action, context)
+
+        if action.method == DataQueueActionMethod.DISCARD:
+            return await self._discard(action, context)
 
         raise ValueError(f"Unsupported data queue action method: {action.method}")
 
@@ -71,6 +82,15 @@ class MemoryDataQueueDriver(DataQueueDriver):
         queue = self._get_or_create_queue(session)
 
         return MemoryDataQueueDequeueIterator(queue)
+
+    async def _discard(self, action: MemoryDataQueueDiscardActionConfig, context: ComponentActionContext) -> None:
+        session = await self._resolve_session(action, context)
+        queue = self._sessions.pop(session, None)
+
+        if queue is not None:
+            queue.put_nowait(_DISCARD_SENTINEL)
+
+        return None
 
     async def _resolve_session(self, action: DataQueueActionConfig, context: ComponentActionContext) -> str:
         session = await context.render_variable(action.session)

@@ -47,8 +47,8 @@ class _FakeTextToSpeechAction(TextToSpeechTaskAction):
     input (so we can correlate output StreamResources with the input texts).
     """
 
-    def __init__(self, config: QwenTextToSpeechModelGenerateActionConfig):
-        super().__init__(make_mock_action_owner(), config, device=None)
+    def __init__(self, config: QwenTextToSpeechModelGenerateActionConfig, driver=None):
+        super().__init__(make_mock_action_owner(), config, driver, device=None)
         self.batches_seen: List[List[str]] = []
         self.params_seen: List[Dict[str, Any]] = []
 

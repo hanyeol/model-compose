@@ -1,0 +1,63 @@
+from typing import Any
+from mindor.dsl.schema.component import VoipChannelComponentConfig, VoipChannelDriverType
+from mindor.dsl.schema.action import ActionConfig
+from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
+from ...context import ComponentActionContext
+from .base import VoipChannelDriver, VoipChannelDriverRegistry
+import importlib
+
+@register_component(ComponentType.VOIP_CHANNEL)
+class VoipChannelComponent(ComponentService):
+    def __init__(
+        self,
+        id: str,
+        config: VoipChannelComponentConfig,
+        global_configs: ComponentGlobalConfigs,
+        daemon: bool
+    ):
+        super().__init__(id, config, global_configs, daemon)
+
+        self.driver: VoipChannelDriver = self._create_driver(self.config.driver)
+
+    def _create_driver(self, driver: VoipChannelDriverType) -> VoipChannelDriver:
+        try:
+            if driver not in VoipChannelDriverRegistry:
+                self._load_driver_module(driver)
+            return VoipChannelDriverRegistry[driver](self, self.daemon)
+        except KeyError:
+            raise ValueError(f"Unsupported VoIP channel driver: {driver}")
+
+    def _load_driver_module(self, driver: VoipChannelDriverType) -> None:
+        """Import the module that registers the given VoIP channel driver.
+
+        Convention: a driver "foo-bar" (VoipChannelDriverType.value) maps to
+        mindor.core.component.services.voip_channel.drivers.foo_bar — either
+        a single-file module (foo_bar.py) or a package (foo_bar/__init__.py).
+        Importing the module triggers its @register_voip_channel_driver
+        decorator, populating VoipChannelDriverRegistry.
+        """
+        driver_module = driver.value.replace("-", "_")
+
+        try:
+            importlib.import_module(f"mindor.core.component.services.voip_channel.drivers.{driver_module}")
+        except ImportError as e:
+            raise ValueError(f"Unsupported VoIP channel driver: {driver}") from e
+
+    async def _setup(self) -> None:
+        await self.driver.setup()
+
+    async def _teardown(self) -> None:
+        await self.driver.teardown()
+
+    async def _start(self) -> None:
+        await self.driver.start()
+
+        await super()._start()
+
+    async def _stop(self) -> None:
+        await super()._stop()
+
+        await self.driver.stop()
+
+    async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
+        return await self.driver.run(action, context)

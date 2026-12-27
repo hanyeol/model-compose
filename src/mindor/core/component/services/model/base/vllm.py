@@ -46,14 +46,14 @@ class VllmModelTaskDriver(ModelTaskDriver):
         return requirements
 
     async def _load_model(self) -> None:
+        from vllm import AsyncEngineArgs, AsyncLLMEngine
+        from transformers import AutoTokenizer
+
         model_path = await self._provision_model(self.config.model)
 
         logging.info(f"Component '{self.id}': loading vLLM model from '{model_path}'")
 
         def _load() -> Tuple[AsyncLLMEngine, AsyncEngineArgs]:
-            from vllm import AsyncEngineArgs, AsyncLLMEngine
-            from transformers import AutoTokenizer
-
             params: Dict[str, Any] = {
                 **self._get_model_params(self.config.model),
                 **self._get_model_options(self.config),

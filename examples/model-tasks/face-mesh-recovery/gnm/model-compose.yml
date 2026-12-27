@@ -1,0 +1,44 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: GNM Single-Image Head Mesh Recovery
+  description: Recover dense facial landmarks and GNM Head mesh parameters from a single image using Google's GNM Head Prediction.
+  job:
+    input: ${input}
+    output:
+      landmarks: ${output.faces[0].landmarks as json}
+      landmark_sigmas: ${output.faces[0].landmark_sigmas as json}
+      mesh_params: ${output.faces[0].mesh_params as json}
+      bounding_box: ${output.faces[0].bounding_box as json}
+      confidence: ${output.faces[0].confidence}
+      width: ${output.width}
+      height: ${output.height}
+
+component:
+  type: model
+  task: face-mesh-recovery
+  driver: custom
+  family: gnm
+  # GNM's prediction stack is JAX-based and runs on CPU; it also benefits from CUDA when present.
+  device: auto
+  # The ViT-Large GLR gives dense, accurate landmarks; swap to `edge-xxs` for a lighter detector.
+  landmark_preset: vit-large
+  mesh_preset: vit-large
+  max_concurrent_count: 1
+  # google/GNM has no PyPI release and pins Python>=3.12; isolate its predict-extra install.
+  runtime: virtualenv
+  action:
+    image: ${input.image as image}
+    return_landmarks: ${input.return_landmarks as boolean | true}
+    return_landmark_sigmas: ${input.return_landmark_sigmas as boolean | false}
+    return_mesh_params: ${input.return_mesh_params as boolean | true}
+    return_bounding_box: ${input.return_bounding_box as boolean | true}
+    params:
+      min_confidence: ${input.min_confidence as number | 0.5}

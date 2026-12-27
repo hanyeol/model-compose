@@ -104,6 +104,7 @@ def params():
         "min_silence_duration": parse_time("500ms"),
         "speech_padding_time": parse_time("100ms"),
         "return_metadata": False,
+        "return_audio": False,
     }
 
 

@@ -1,3 +1,3 @@
 from .common import *
-from .ultralytics import *
+from .yolo import *
 from .custom import *

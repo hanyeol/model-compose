@@ -31,4 +31,8 @@ class CustomImageTo3DTaskDriver:
             from .triposplat import TripoSplatImageTo3DTaskDriver
             return TripoSplatImageTo3DTaskDriver(owner, daemon)
 
+        if config.family == ImageTo3DModelFamily.IDOL:
+            from .idol import IdolImageTo3DTaskDriver
+            return IdolImageTo3DTaskDriver(owner, daemon)
+
         raise ValueError(f"Unknown family: {config.family}")

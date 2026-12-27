@@ -183,6 +183,7 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             ("onnxruntime", get_onnxruntime_distributions()),
             "rapidocr>=3.8.0",  # first release with `Global.model_root_dir`
             "opencv-python",
@@ -195,11 +196,11 @@ class RapidOcrImageToTextTaskDriver(ModelTaskDriver):
         self.engine = None
 
     async def _load_engine(self) -> RapidOCR:
+        from rapidocr import RapidOCR
+
         device = self._resolve_device(self.config.device, use_torch=False)
 
         def _load() -> RapidOCR:
-            from rapidocr import RapidOCR
-
             providers = resolve_onnx_providers(device)
 
             logging.debug(f"RapidOCR ONNX providers: {providers}")

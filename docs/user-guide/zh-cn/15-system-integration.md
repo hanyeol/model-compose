@@ -612,6 +612,77 @@ workflow:
 
 ---
 
+## 15.3-1 VoIP 触发器监听器
+
+`voip-trigger` 监听器为每一个来电运行一个工作流。Asterisk 负责电话通信，并通过 WebSocket 将通话音频流式传输到监听器；工作流则通过 `voip-channel` 组件与呼叫方进行通信。
+
+```yaml
+listeners:
+  - type: voip-trigger
+    driver: asterisk
+    port: 8092
+    path: /calls
+    workflow: echo-call
+    input:
+      call_id: ${call.id}
+
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    actions:
+      - id: listen
+        method: receive
+        call: ${input.call_id}
+      - id: speak
+        method: send
+        call: ${input.call_id}
+        audio: ${input.audio}
+```
+
+| 监听器字段 | 默认值 | 说明 |
+|---|---|---|
+| `host`、`port`、`path` | `127.0.0.1`、`8092`、`/` | Asterisk 连接的位置 |
+| `username`、`password` | 无 | Asterisk 必须提供的凭据 |
+| `auto_answer` | `true` | 来电时自动接听；为 `false` 时则持续响铃，直到执行 `answer` 动作 |
+| `hangup_on_finish` | `true` | 工作流结束时挂断通话 |
+| `max_concurrent_count` | `0` | 拒接超过此数量的通话；`0` 表示不限制 |
+
+在 `input` 中可以使用 `${call.id}`、`${call.caller}`、`${call.callee}`、`${call.channel_id}` 和 `${call.sample_rate}`。
+
+| `voip-channel` 方法 | 结果 |
+|---|---|
+| `dial` | `id` 和 `status`：`answered`、`no-answer`、`busy`、`declined`、`unavailable` 或 `failed` |
+| `answer` | 通话详情 |
+| `receive` | 呼叫方语音的 PCM 流，直到通话结束 |
+| `send` | `status`：`completed`、`interrupted`（已刷新）或 `ended`（已挂断） |
+| `flush` | 停止当前的 `send` 并丢弃尚未播出的音频 |
+| `hangup` | 无 |
+
+要发起外呼，请为组件添加 `manager` 连接并使用 `dial`。监听器仍然是必需的，因为它同时负责外呼通话的音频；省略其 `workflow` 即可拒接来电。
+
+```yaml
+components:
+  - id: phone
+    type: voip-channel
+    driver: asterisk
+    manager:
+      username: model-compose
+      password: ${env.ASTERISK_MANAGER_PASSWORD}
+    actions:
+      - id: dial
+        method: dial
+        to: PJSIP/${input.number}@trunk
+        caller_id: ${input.caller_id}
+        timeout: 30s
+```
+
+未被接听是一种结果，而不是错误，因此请通过 `if` 或 `switch` 作业根据 `status` 进行分支处理。发起通话的工作流结束时会挂断通话，除非 `hangup_on_finish` 为 `false`；当一个工作流需要发起多次通话时，请显式地挂断。
+
+有关 Asterisk 侧的配置，请参阅 `examples/integrations/voip`。
+
+---
+
 ## 15.4 网关 - HTTP 隧道
 
 网关是用于将本地运行的服务暴露到互联网的隧道服务。在开发中测试 Webhook 或需要外部访问本地服务时很有用。

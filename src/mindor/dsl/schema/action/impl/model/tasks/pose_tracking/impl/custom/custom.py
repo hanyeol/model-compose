@@ -1,5 +1,5 @@
 from typing import Union
-from .ultralytics import YoloPoseTrackingModelActionConfig
+from .yolo import YoloPoseTrackingModelActionConfig
 
 CustomPoseTrackingModelActionConfig = Union[
     YoloPoseTrackingModelActionConfig,

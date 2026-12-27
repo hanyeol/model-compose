@@ -104,5 +104,7 @@ components:
   - id: embedding-model
     type: model
     task: text-embedding
+    driver: huggingface
     model: sentence-transformers/all-MiniLM-L6-v2
-    text: ${input.text}
+    action:
+      text: ${input.text}

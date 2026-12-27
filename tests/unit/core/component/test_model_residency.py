@@ -571,3 +571,243 @@ async def test_dispose_cancels_pending_requests_and_warns_on_leaked_ledger(monke
     await manager.dispose()
 
     assert any("entries still in ledger" in msg for msg in captured)
+
+
+class _FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.sleeps: List[float] = []
+
+
+def _install_fake_clock(
+    monkeypatch: pytest.MonkeyPatch, manager: ModelResidencyManager
+) -> _FakeClock:
+    from types import SimpleNamespace
+    from mindor.core.component.services.model import residency as residency_module
+
+    clock = _FakeClock()
+    monkeypatch.setattr(residency_module, "time", SimpleNamespace(monotonic=lambda: clock.now))
+
+    async def _sleep(_targets, time_left: float) -> None:
+        assert len(clock.sleeps) < 10
+        clock.sleeps.append(time_left)
+        clock.now += time_left
+
+    monkeypatch.setattr(manager, "_sleep_until_state_change", _sleep)
+    return clock
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("last_used_time", "cooldown_at", "expected_sleep"),
+    [
+        pytest.param(1000.0, 988.0, 18.0, id="both_active_issue_189"),
+        pytest.param(988.0, 988.0, 18.0, id="expired_grace_active_cooldown"),
+        pytest.param(996.0, 960.0, 6.0, id="expired_cooldown_active_grace"),
+        pytest.param(990.0, 975.0, 5.0, id="exact_boundary_grace_equals_now"),
+    ],
+)
+async def test_request_residency_waits_for_protection_expiry(
+    monkeypatch: pytest.MonkeyPatch, last_used_time: float, cooldown_at: float, expected_sleep: float
+):
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 16
+    clock = _install_fake_clock(monkeypatch, manager)
+
+    victim = FakeComponent("victim", eviction_grace_period="10s", cooldown_period="30s", last_used_time=last_used_time)
+    _preload_component(manager, victim, memory_bytes=10)
+    manager._cooldown_history["victim"] = cooldown_at
+
+    requester = FakeComponent("requester", admission_timeout="30s")
+    _bind(manager, requester)
+
+    await manager.request_residency(requester, [_demand("cpu", 12)], OnDemandPriority.NORMAL)
+
+    assert victim.evict_calls == 1
+    assert manager.has_reservation("requester")
+    assert clock.sleeps == [expected_sleep]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("grace", "last_used_offset", "update_last_used"),
+    [
+        pytest.param("5ms", 0.0, True, id="active_grace"),
+        pytest.param("10s", -20.0, False, id="expired_grace"),
+    ],
+)
+async def test_request_residency_call_soon_idle_wakeup_not_lost(
+    grace: str, last_used_offset: float, update_last_used: bool
+):
+    import time as _time
+
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 16
+
+    victim = FakeComponent(
+        "victim", in_use_count=1, eviction_grace_period=grace, cooldown_period="0s",
+        last_used_time=_time.monotonic() + last_used_offset,
+    )
+    _preload_component(manager, victim, memory_bytes=10)
+    requester = FakeComponent("requester", admission_timeout="1s")
+    _bind(manager, requester)
+
+    def _finish() -> None:
+        victim.model_in_use_count = 0
+        if update_last_used:
+            victim.last_used_time = _time.monotonic()
+        manager.notify_component_idle("victim")
+
+    asyncio.get_running_loop().call_soon(_finish)
+    await manager.request_residency(requester, [_demand("cpu", 12)], OnDemandPriority.NORMAL)
+
+    assert victim.evict_calls == 1
+    assert manager.has_reservation("requester")
+
+
+@pytest.mark.asyncio
+async def test_request_residency_wakeup_during_evict_not_lost():
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 20
+    in_use = FakeComponent("in_use", in_use_count=1, eviction_grace_period="0s", cooldown_period="0s")
+
+    class _DecliningWithWake(FakeComponent):
+        async def evict(self) -> bool:
+            self.evict_calls += 1
+            await asyncio.sleep(0)
+            in_use.model_in_use_count = 0
+            manager.notify_component_idle("in_use")
+            return False
+
+    _preload_component(manager, _DecliningWithWake("decliner", eviction_grace_period="0s", cooldown_period="0s"), memory_bytes=10)
+    _preload_component(manager, in_use, memory_bytes=10)
+    requester = FakeComponent("requester", admission_timeout="1s")
+    _bind(manager, requester)
+
+    await manager.request_residency(requester, [_demand("cpu", 10)], OnDemandPriority.NORMAL)
+
+    assert in_use.evict_calls == 1
+    assert manager.has_reservation("requester")
+
+
+@pytest.mark.asyncio
+async def test_request_residency_confirm_residency_wakes_waiter():
+    import time as _time
+
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 16
+
+    preload = FakeComponent(
+        "preload",
+        eviction_grace_period="5ms",
+        cooldown_period="0s",
+        lifecycle_state=ModelLifecycleState.LOADING,
+    )
+    _preload_component(manager, preload, memory_bytes=10, confirm=False)
+    requester = FakeComponent("requester", admission_timeout="1s")
+    _bind(manager, requester)
+
+    def _confirm() -> None:
+        preload.lifecycle_state = ModelLifecycleState.LOADED
+        preload.last_used_time = _time.monotonic()
+        manager.confirm_residency("preload")
+
+    asyncio.get_running_loop().call_soon(_confirm)
+    await manager.request_residency(requester, [_demand("cpu", 12)], OnDemandPriority.NORMAL)
+
+    assert preload.evict_calls == 1
+    assert manager.has_reservation("requester")
+
+
+@pytest.mark.asyncio
+async def test_request_residency_mixed_candidates_wakes_at_earliest_evictable(monkeypatch):
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 30
+    clock = _install_fake_clock(monkeypatch, manager)
+
+    in_use = FakeComponent("in_use", in_use_count=1, eviction_grace_period="10s", cooldown_period="30s", last_used_time=992.0)
+    later = FakeComponent("later", eviction_grace_period="10s", cooldown_period="30s", last_used_time=985.0)
+    sooner = FakeComponent("sooner", eviction_grace_period="10s", cooldown_period="30s", last_used_time=994.0)
+    for comp in (in_use, later, sooner):
+        _preload_component(manager, comp, memory_bytes=10)
+
+    manager._cooldown_history["in_use"] = 972.0  # 1002.0 (in use -> ignored)
+    manager._cooldown_history["later"] = 985.0   # 1015.0
+    manager._cooldown_history["sooner"] = 978.0  # max(1004.0, 1008.0) = 1008.0
+
+    requester = FakeComponent("requester", admission_timeout="30s")
+    _bind(manager, requester)
+
+    await manager.request_residency(requester, [_demand("cpu", 10)], OnDemandPriority.NORMAL)
+
+    assert sooner.evict_calls == 1 and later.evict_calls == 0 and in_use.evict_calls == 0
+    assert manager.has_reservation("requester")
+    assert clock.sleeps == [8.0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("cooldown_period", "cooldown_at", "evict_result", "expected_evict_calls"),
+    [
+        pytest.param("60s", 990.0, True, 0, id="expiry_beyond_deadline"),
+        pytest.param("0s", None, False, 1, id="evict_false_with_past_expiry"),
+    ],
+)
+async def test_request_residency_waits_until_deadline_before_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+    cooldown_period: str,
+    cooldown_at: Optional[float],
+    evict_result: bool,
+    expected_evict_calls: int,
+):
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 16
+    clock = _install_fake_clock(monkeypatch, manager)
+
+    victim = FakeComponent(
+        "victim", eviction_grace_period="10s", cooldown_period=cooldown_period,
+        last_used_time=980.0, evict_result=evict_result,
+    )
+    _preload_component(manager, victim, memory_bytes=10)
+    if cooldown_at is not None:
+        manager._cooldown_history["victim"] = cooldown_at
+
+    requester = FakeComponent("requester", admission_timeout="30s")
+    _bind(manager, requester)
+
+    with pytest.raises(InsufficientMemoryError):
+        await manager.request_residency(requester, [_demand("cpu", 12)], OnDemandPriority.NORMAL)
+
+    assert victim.evict_calls == expected_evict_calls
+    assert not manager.has_reservation("requester")
+    assert clock.sleeps == [30.0]
+
+
+@pytest.mark.asyncio
+async def test_request_residency_retries_when_clock_crosses_expiry_before_sleep(monkeypatch):
+    manager = ModelResidencyManager()
+    manager._query_total_memory = lambda _d: 20
+    clock = _install_fake_clock(monkeypatch, manager)
+
+    class _SlowDecliner(FakeComponent):
+        async def evict(self) -> bool:
+            self.evict_calls += 1
+            clock.now += 5.0
+            return False
+
+    decliner = _SlowDecliner("decliner", eviction_grace_period="10s", cooldown_period="0s", last_used_time=980.0)
+    protected = FakeComponent(
+        "protected", priority=OnDemandPriority.LOW, eviction_grace_period="0s", cooldown_period="30s", last_used_time=990.0
+    )
+    _preload_component(manager, decliner, memory_bytes=10)
+    _preload_component(manager, protected, memory_bytes=10)
+    manager._cooldown_history["protected"] = 973.0  # expires at 1003.0 (< 1005.0 after decliner.evict)
+
+    requester = FakeComponent("requester", admission_timeout="30s")
+    _bind(manager, requester)
+
+    await manager.request_residency(requester, [_demand("cpu", 10)], OnDemandPriority.NORMAL)
+
+    assert protected.evict_calls == 1
+    assert manager.has_reservation("requester")
+    assert clock.sleeps == []

@@ -22,10 +22,9 @@ class HuggingfaceModelDownloader:
         token: Optional[str] = None,
     ) -> str:
         if filename and not allow_patterns:
-            from huggingface_hub import hf_hub_download
+            from mindor.core.utils.huggingface_hub import hf_hub_download
 
-            return await asyncio.to_thread(
-                hf_hub_download,
+            return await hf_hub_download(
                 repo_id=repo_id,
                 filename=filename,
                 subfolder=subfolder,
@@ -41,10 +40,9 @@ class HuggingfaceModelDownloader:
         if subfolder and not allow_patterns:
             allow_patterns = [ f"{subfolder}/*" ]
 
-        from huggingface_hub import snapshot_download
+        from mindor.core.utils.huggingface_hub import snapshot_download
 
-        snapshot_dir = await asyncio.to_thread(
-            snapshot_download,
+        snapshot_dir = await snapshot_download(
             repo_id=repo_id,
             revision=revision,
             cache_dir=cache_dir,
@@ -58,10 +56,13 @@ class HuggingfaceModelDownloader:
         # interest and return that exact path so the caller can `from_pretrained`
         # (or `open`) it directly.
         path = snapshot_dir
+
         if subfolder:
             path = os.path.join(path, subfolder)
+
         if filename:
             path = os.path.join(path, filename)
+
         return path
 
 class LocalModelDownloader:
@@ -251,5 +252,5 @@ class ModelProvisioner:
 
         if subdir:
             return os.path.join(cache_root, subdir, filename)
-        
+
         return os.path.join(cache_root, filename)

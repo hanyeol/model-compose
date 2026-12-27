@@ -144,10 +144,11 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         # Pin the torch range to a minor with a pre-built flash-attn wheel for
         # this host (e.g. torch 2.9 on an x86_64 CUDA 12 driver, where upstream
-        # has no torch 2.10 + cu12 wheel) — see hanyeol/model-compose#50.
+        # has no torch 2.10 + cu12 wheel) — see #50.
         torch_spec = flash_attn_torch_spec("torch>=2.9,<2.11", "flash-attn==2.8.3.post1")
 
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements(torch_spec, "torchvision"),
             *flash_attn_requirements(torch_spec, "flash-attn==2.8.3.post1"),
             "diffusers",
@@ -170,13 +171,14 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, torch.device]:
-        model_path = await self._provision_model(self.config.model, prefetch=True)
+        from wan.configs import WAN_CONFIGS
+        import wan
+
         device = self._resolve_device(self.config.device)
 
         # Wan2.2's WanI2V / WanTI2V hardcode `self.device = torch.device(f"cuda:{device_id}")`
-        # and use torch.cuda.amp throughout — there is no viable non-CUDA path
-        # today. Fail loudly rather than let the pipeline crash mid-generation
-        # with an opaque CUDA error.
+        # and use torch.cuda.amp throughout. Fail loudly here rather than
+        # crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': Wan image-to-video requires a CUDA device, "
@@ -184,13 +186,11 @@ class WanImageToVideoTaskDriver(ModelTaskDriver):
                 "'cuda' or a specific 'cuda:N' index."
             )
 
+        model_path = await self._provision_model(self.config.model, prefetch=True)
         device_id = device.index if device.index is not None else 0
         cpu_offload = bool(self.config.cpu_offload)
 
         def _load() -> Any:
-            from wan.configs import WAN_CONFIGS
-            import wan
-
             if self.config.preset == WanImageToVideoPreset.I2V_A14B:
                 return wan.WanI2V(
                     config=WAN_CONFIGS[_WAN_I2V_TASKS[self.config.preset]],

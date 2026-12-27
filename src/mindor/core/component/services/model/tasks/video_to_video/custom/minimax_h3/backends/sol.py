@@ -183,7 +183,7 @@ class MinimaxH3SolVideoToVideoTaskDriver(MinimaxH3VideoToVideoBaseDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
-            *super()._get_setup_requirements(),
+            *(super()._get_setup_requirements() or []),
             "mindor-sol-attn-blackwell@git+https://github.com/hanyeol/mindor-sol-attn-blackwell.git@v2.0",
         ]
 

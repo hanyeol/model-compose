@@ -21,7 +21,7 @@ class HuggingfaceLanguageModelTaskDriver(HuggingfaceModelTaskDriver):
 
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
         return [
-            *super()._get_setup_requirements(),
+            *(super()._get_setup_requirements() or []),
             "peft>=0.5.0",
             "sentencepiece",
         ]
@@ -42,15 +42,12 @@ class HuggingfaceLanguageModelTaskDriver(HuggingfaceModelTaskDriver):
         self.tokenizer = None
         self.device = None
 
-    async def _load_pretrained_tokenizer(self, model_path: str) -> Optional[PreTrainedTokenizer]:
+    async def _load_pretrained_tokenizer(self, model_path: str) -> PreTrainedTokenizer:
         tokenizer_class = self._get_tokenizer_class()
-
-        if not tokenizer_class:
-            return None
 
         def _load() -> PreTrainedTokenizer:
             tokenizer = tokenizer_class.from_pretrained(
-                model_path, 
+                model_path,
                 **self._get_tokenizer_params()
             )
 
@@ -70,7 +67,7 @@ class HuggingfaceLanguageModelTaskDriver(HuggingfaceModelTaskDriver):
             tokenizer.add_special_tokens({ "pad_token": "[PAD]" })
             logging.debug("Added new pad_token: [PAD]")
 
-    def _get_tokenizer_class(self) -> Optional[Type[PreTrainedTokenizer]]:
+    def _get_tokenizer_class(self) -> Type[PreTrainedTokenizer]:
         raise NotImplementedError("Tokenizer class loader not implemented.")
 
     def _get_tokenizer_params(self) -> Dict[str, Any]:

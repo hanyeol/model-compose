@@ -38,8 +38,8 @@ class _FakeTextToTextAction(TextToTextTaskAction):
     - streaming     → ``[ <async iterator yielding tok-0, tok-1, ...> for each text ]``
     """
 
-    def __init__(self, config: TextToTextModelActionConfig, stream_chunks: int = 3):
-        super().__init__(make_mock_action_owner(), config)
+    def __init__(self, config: TextToTextModelActionConfig, driver=None, stream_chunks: int = 3):
+        super().__init__(make_mock_action_owner(), config, driver)
         self.stream_chunks = stream_chunks
         self.batches_seen: List[List[str]] = []
 

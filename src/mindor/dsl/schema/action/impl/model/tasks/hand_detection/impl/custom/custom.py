@@ -1,5 +1,5 @@
 from typing import Union
-from .mediapipe import BlazeHandHandDetectionModelActionConfig
+from .blazehand import BlazeHandHandDetectionModelActionConfig
 
 CustomHandDetectionModelActionConfig = Union[
     BlazeHandHandDetectionModelActionConfig,

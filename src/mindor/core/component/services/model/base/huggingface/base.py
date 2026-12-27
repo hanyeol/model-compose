@@ -86,7 +86,7 @@ class HuggingfaceModelTaskDriver(ModelTaskDriver):
         return [ "transformers>=4.52.0" ]
 
     def _get_huggingface_hub_requirements(self) -> List[str]:
-        return [ "huggingface_hub!=1.33.0,<3.0" ]
+        return [ "huggingface_hub<3.0" ]
 
     def _get_bitsandbytes_requirements(self) -> List[str]:
         return [ "bitsandbytes>=0.50.0" ]

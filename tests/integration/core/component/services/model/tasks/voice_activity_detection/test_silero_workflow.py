@@ -87,7 +87,7 @@ def silero_action_factory():
     model = load_silero_vad()
 
     def _factory(config: VoiceActivityDetectionModelActionConfig) -> SileroVoiceActivityDetectionTaskAction:
-        return SileroVoiceActivityDetectionTaskAction(make_mock_action_owner(), config, model=model, device=None)
+        return SileroVoiceActivityDetectionTaskAction(make_mock_action_owner(), config, None, model=model, device=None)
 
     return _factory
 

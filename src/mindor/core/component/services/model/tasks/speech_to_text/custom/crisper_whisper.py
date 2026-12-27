@@ -254,6 +254,7 @@ class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         # users who want the ct2 (Linux NVIDIA) fast path can install
         # crisperwhisper[ct2] separately.
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torchaudio"),
             "crisperwhisper[transformers]",
             "soxr"
@@ -267,6 +268,8 @@ class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[CrisperWhisperModel, torch.device]:
+        from crisperwhisper import CrisperWhisperModel
+
         if isinstance(self.config.model, HuggingfaceModelConfig) and self.config.model.repository in _MODEL_SHORTHANDS:
             # CrisperWhisperModel resolves shorthands ("large", "turbo", ...) to
             # nyralabs/CrisperWhisper2.0_<size> itself, so skip our provisioner.
@@ -278,8 +281,6 @@ class CrisperWhisperSpeechToTextTaskDriver(ModelTaskDriver):
         backend = self._resolve_backend()
 
         def _load() -> CrisperWhisperModel:
-            from crisperwhisper import CrisperWhisperModel
-
             return CrisperWhisperModel(
                 model_path,
                 backend=backend,

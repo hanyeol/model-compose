@@ -6,7 +6,7 @@ from mindor.dsl.schema.component import HMR2HumanMeshRecoveryModelComponentConfi
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, HMR2HumanMeshRecoveryModelActionConfig
 from mindor.core.foundation.package.torch import torch_requirements
-from mindor.core.foundation.package.installer import install_package, install_package_from_github, is_package_installed
+from mindor.core.foundation.package.installer import install_packages, install_package_from_github, is_package_installed
 from collections.abc import AsyncIterator
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.iterators import StreamIterator
@@ -217,13 +217,13 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             # 4D-Humans leaves torch unpinned upstream; cap below 2.6 because
             # its `torch.load(weights_only=True)` default breaks hmr2 and
             # detectron2 checkpoint loading. 2.4/2.5 are confirmed working
             # (upstream issue #179).
             *torch_requirements("torch>=2.4,<2.6", "torchvision>=0.19,<0.21"),
             "transformers>=4.30,<5",
-            "huggingface_hub>=0.34.0,<1.0",
             "trimesh>=4.0",
             "numpy>=1.26",
             "opencv-python",
@@ -232,13 +232,14 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             "pyrender",
             "smplx>=0.1.28",
             "scikit-image",
+            "huggingface_hub>=0.34.0,<1.0",
         ]
 
     async def _setup(self) -> None:
         if not is_package_installed("chumpy"):
             # Needed on sys.path to unpickle SMPL .pkl objects. `--no-build-isolation`
             # because chumpy's setup.py imports pip, which PEP 517's isolated env hides.
-            await install_package("chumpy", pip_options=[ "--no-build-isolation" ])
+            await install_packages([ "chumpy" ], pip_options=[ "--no-build-isolation" ])
 
         if not is_package_installed("hmr2"):
             # 4D-Humans ships `hmr2` as a git package without a PyPI release;
@@ -269,10 +270,17 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pipeline(self) -> Tuple[Any, Any, Any, torch.device]:
-        # HMR2's ViTPose backbone and Detectron2 kernels run on CUDA only — fail
-        # loudly here rather than crash mid-run.
+        from hmr2.models import HMR2
+        from hmr2.configs import get_config
+        import hmr2.configs
+        from hmr2.utils.utils_detectron2 import DefaultPredictor_Lazy
+        from detectron2.config import LazyConfig
+        import hmr2
+
         device = self._resolve_device(self.config.device)
 
+        # HMR2's ViTPose backbone and Detectron2 kernels run on CUDA only.
+        # Fail loudly here rather than crash mid-run.
         if device.type != "cuda":
             raise RuntimeError(
                 f"Component '{self.id}': HMR2 requires a CUDA device, "
@@ -296,10 +304,6 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             path. We repoint ``CACHE_DIR_4DHUMANS`` and override the SMPL
             path before ``HMR2.load_from_checkpoint`` builds its SMPLLayer.
             """
-            from hmr2.models import HMR2
-            from hmr2.configs import get_config
-            import hmr2.configs
-
             hmr2.configs.CACHE_DIR_4DHUMANS = model_path
 
             model_cfg = get_config(
@@ -320,10 +324,6 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             return model, model_cfg
 
         def _load() -> Tuple[Any, Any, Any]:
-            from hmr2.utils.utils_detectron2 import DefaultPredictor_Lazy
-            from detectron2.config import LazyConfig
-            import hmr2
-
             # The upstream tarball expands to `logs/train/multiruns/hmr2/0/
             # checkpoints/epoch=35-step=1000000.ckpt` plus a sibling
             # `model_config.yaml`.

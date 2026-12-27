@@ -60,6 +60,7 @@ from .audio_silence_detector import *
 from .audio_synchronizer import *
 from .audio_playback import *
 from .audio_mixer import *
+from .voip_channel import *
 from .music_segment_detector import *
 from .music_analyzer import *
 from .music_pitch_corrector import *
@@ -70,6 +71,7 @@ from .music_score_renderer import *
 from .model_3d_loader import *
 from .model_3d_converter import *
 from .model_3d_renderer import *
+from .model_3d_analyzer import *
 from .camera_pose_estimator import *
 from .key_value_store import *
 from .graph_store import *
@@ -77,5 +79,6 @@ from .file_store import *
 from .search_engine import *
 from .model_tokenizer import *
 from .agent_memory import *
+from .agent_todo import *
 from .agent_skill_store import *
 from .data_queue import *

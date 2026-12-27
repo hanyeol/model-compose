@@ -43,8 +43,8 @@ class _FakeSpeechToTextAction(SpeechToTextTaskAction):
     - streaming: returns [ Iterator yielding "tok-0", "tok-1", ... for each audio ]
     """
 
-    def __init__(self, config: SpeechToTextModelActionConfig, stream_chunks: int = 3):
-        super().__init__(make_mock_action_owner(), config, device=None)
+    def __init__(self, config: SpeechToTextModelActionConfig, driver=None, stream_chunks: int = 3):
+        super().__init__(make_mock_action_owner(), config, driver, device=None)
         self.stream_chunks: int = stream_chunks
         self.batches_seen: List[List[str]] = []
 

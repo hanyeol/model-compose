@@ -4,10 +4,10 @@ from ..base import AgentMemoryBuffer, register_agent_memory_buffer
 
 @register_agent_memory_buffer(AgentMemoryBufferDriverType.MEMORY)
 class MemoryAgentMemoryBuffer(AgentMemoryBuffer):
-    def __init__(self, config: MemoryAgentMemoryBufferConfig):
-        super().__init__()
+    config: MemoryAgentMemoryBufferConfig
 
-        self.config = config
+    def __init__(self, config: MemoryAgentMemoryBufferConfig):
+        super().__init__(config)
 
         self._turns: Dict[str, List[List[Any]]] = {}
 

@@ -8,7 +8,7 @@ class CustomHandDetectionTaskDriver:
         config = owner.config
 
         if config.family == HandDetectionModelFamily.BLAZEHAND:
-            from .mediapipe import BlazeHandHandDetectionTaskDriver
+            from .blazehand import BlazeHandHandDetectionTaskDriver
             return BlazeHandHandDetectionTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

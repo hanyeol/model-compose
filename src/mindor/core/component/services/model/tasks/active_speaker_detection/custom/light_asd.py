@@ -686,6 +686,7 @@ class LightAsdActiveSpeakerDetectionTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "numpy",
             "scipy",
@@ -715,21 +716,21 @@ class LightAsdActiveSpeakerDetectionTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, torch.device]:
+        import lightasd  # the installed package
+
+        repo_root = lightasd.__path__[0]
+
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+
+        from model.Model import ASD_Model
+        from loss import lossAV
+        import torch
+
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            import lightasd  # the installed package
-            import torch
-
-            repo_root = lightasd.__path__[0]
-
-            if repo_root not in sys.path:
-                sys.path.insert(0, repo_root)
-
-            from model.Model import ASD_Model
-            from loss import lossAV
-
             logging.debug(f"Loading Light-ASD checkpoint: {model_path}")
 
             # Upstream's `ASD` wrapper calls `.cuda()` in __init__, which fails

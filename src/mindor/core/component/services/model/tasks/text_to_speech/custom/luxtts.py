@@ -112,6 +112,7 @@ class LuxttsTextToSpeechTaskDriver(ModelTaskDriver):
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
+            *(super()._get_setup_requirements() or []),
             *torch_requirements("torch", "torchaudio"),
             "zipvoice",
             "numpy",
@@ -126,12 +127,12 @@ class LuxttsTextToSpeechTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[Any, Any]:
+        from zipvoice.luxvoice import LuxTTS
+
         model_path = await self._provision_model(self.config.model)
         device = self._resolve_device(self.config.device)
 
         def _load() -> Any:
-            from zipvoice.luxvoice import LuxTTS
-
             if device.type == "cpu":
                 return LuxTTS(
                     model_path=model_path,

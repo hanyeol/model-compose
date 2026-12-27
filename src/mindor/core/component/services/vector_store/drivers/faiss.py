@@ -339,6 +339,9 @@ class FaissVectorStoreAction(VectorStoreAction):
         self.index_manager: FaissIndexManager = index_manager
         self.lock: asyncio.Lock = lock
 
+    async def _resolve_collection(self, method: VectorStoreActionMethod, context: ComponentActionContext) -> Any:
+        return None
+
     async def _insert(
         self,
         collection: Any,
@@ -426,21 +429,28 @@ class FaissVectorStoreDriver(VectorStoreDriver):
     def __init__(self, owner: ComponentService, daemon: bool):
         super().__init__(owner, daemon)
 
-        self.index_manager: FaissIndexManager = FaissIndexManager(
-            dimension=self.config.dimension,
-            metric=self.config.metric,
-            storage_dir=self.config.storage_dir
-        )
+        self.index_manager: Optional[FaissIndexManager] = None
         self.lock: asyncio.Lock = asyncio.Lock()
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [ "faiss-cpu" ]
 
     async def _start(self) -> None:
+        if self.started:
+            return
+
+        self.index_manager = FaissIndexManager(
+            dimension=self.config.dimension,
+            metric=self.config.metric,
+            storage_dir=self.config.storage_dir
+        )
+
         await super()._start()
 
     async def _stop(self) -> None:
         await super()._stop()
+
+        self.index_manager = None
 
     async def _run(self, action: VectorStoreActionConfig, context: ComponentActionContext) -> Any:
         return await FaissVectorStoreAction(

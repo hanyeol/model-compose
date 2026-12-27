@@ -107,7 +107,8 @@ class LineartImageEdgeDetectionTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Any:
-            model = self._build_network()
+            model = self._build_model()
+
             self._load_model_checkpoint(model, model_path)
 
             return model
@@ -120,8 +121,7 @@ class LineartImageEdgeDetectionTaskDriver(ModelTaskDriver):
         self.model = None
         self.device = None
 
-    def _build_network(self) -> Any:
-        import torch
+    def _build_model(self) -> Any:
         import torch.nn as nn
 
         norm_layer = nn.InstanceNorm2d

@@ -179,7 +179,15 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
         device = self._resolve_device(self.config.device)
 
         def _load() -> RRDBNet:
-            model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=self.config.scale)
+            model = RRDBNet(
+                num_in_ch=3,
+                num_out_ch=3,
+                num_feat=64,
+                num_block=23,
+                num_grow_ch=32,
+                scale=self.config.scale
+            )
+
             self._load_model_checkpoint(model, model_path)
 
             model = model.to(device)

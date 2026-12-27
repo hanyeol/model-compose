@@ -128,7 +128,8 @@ class HedImageEdgeDetectionTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Any:
-            model = self._build_network()
+            model = self._build_model()
+
             self._load_model_checkpoint(model, model_path)
 
             return model
@@ -141,7 +142,7 @@ class HedImageEdgeDetectionTaskDriver(ModelTaskDriver):
         self.model = None
         self.device = None
 
-    def _build_network(self) -> Any:
+    def _build_model(self) -> Any:
         import torch
         import torch.nn as nn
         import torch.nn.functional as F

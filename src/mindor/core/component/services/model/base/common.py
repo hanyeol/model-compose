@@ -130,16 +130,25 @@ class ModelTaskDriver(ComponentDriver):
     async def _provision_model(self, model: ModelConfig, prefetch: bool = False) -> str:
         return await self._model_provisioner.provision(model, prefetch=prefetch)
 
-    def _load_model_checkpoint(self, model: torch.nn.Module, model_path: str) -> None:
+    def _load_model_checkpoint(
+        self,
+        model: torch.nn.Module,
+        model_path: str,
+        state_dict_keys: Optional[List[str]] = None
+    ) -> None:
         import torch
 
         checkpoint = torch.load(model_path, map_location="cpu")
-        state_dict = self._get_state_dict_from_checkpoint(checkpoint)
+        state_dict = self._get_state_dict_from_checkpoint(checkpoint, state_dict_keys)
 
         model.load_state_dict(state_dict, strict=True)
 
-    def _get_state_dict_from_checkpoint(self, checkpoint: Mapping[str, Any]) -> Mapping[str, Any]:
-        for key in [ "params", "state_dict" ]:
+    def _get_state_dict_from_checkpoint(
+        self,
+        checkpoint: Mapping[str, Any],
+        state_dict_keys: Optional[List[str]] = None
+    ) -> Mapping[str, Any]:
+        for key in state_dict_keys or [ "params", "state_dict" ]:
             if key in checkpoint:
                 return checkpoint[key]
 

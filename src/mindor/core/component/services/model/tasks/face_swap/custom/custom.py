@@ -9,7 +9,6 @@ class CustomFaceSwapTaskDriver:
 
         if config.family == FaceSwapModelFamily.INSIGHTFACE:
             from .insightface import InsightfaceFaceSwapTaskDriver
-
             return InsightfaceFaceSwapTaskDriver(owner, daemon)
 
         raise ValueError(f"Unknown family: {config.family}")

@@ -40,11 +40,14 @@ class DeviceMemoryInfo:
     free_bytes: int = 0
 
 @dataclass
-class ResidencyEntry:
+class DeviceResidency:
     component_id: str
     device: str
     memory_bytes: int
     state: ResidencyState
+
+    def is_active_on(self, devices: List[str]) -> bool:
+        return self.device in devices and self.state == "active"
 
 @dataclass(order=True)
 class PendingRequest:
@@ -56,7 +59,7 @@ class PendingRequest:
 class ModelResidencyManager:
     def __init__(self):
         self._components: Dict[str, ModelComponent] = {}
-        self._residency_ledger: Dict[str, List[ResidencyEntry]] = {}
+        self._residency_ledger: Dict[str, List[DeviceResidency]] = {}
         self._cooldown_history: Dict[str, float] = {}
         self._pending_requests: List[PendingRequest] = []
         self._preloading: Set[str] = set()
@@ -127,11 +130,14 @@ class ModelResidencyManager:
                     )
                     starvation_logged = True
 
+                # Snapshot before any await so later wakes land on events we hold,
+                # not on fresh replacements installed by _wake_device.
+                state_events = tuple(self._state_events[device] for device in request.devices)
+
                 # Yield to any higher-priority request that queued ahead of us.
                 # Checked every iteration so a late-arriving HIGH preempts a NORMAL
                 # that's already in the reservation loop.
                 if self._pending_requests[0] is not request:
-                    state_events = tuple(self._state_events[device] for device in request.devices)
                     await self._sleep_until_state_change(state_events, time_left)
 
                     continue
@@ -149,8 +155,7 @@ class ModelResidencyManager:
                         device: self._get_eviction_candidates(component, device, now)
                         for device in devices
                     }
-                    earliest_wake = self._earliest_protection_expiry(devices, now)
-                    state_events = tuple(self._state_events[device] for device in request.devices)
+                    earliest_wake_time = self._earliest_protection_expiry(devices, now)
 
                 # Eviction runs without _residency_lock so the candidate can take
                 # its own _lifecycle_lock without lock inversion.
@@ -184,7 +189,7 @@ class ModelResidencyManager:
                 if should_retry:
                     continue
 
-                wait_until = min(earliest_wake, deadline) if earliest_wake is not None else deadline
+                wait_until = min(earliest_wake_time, deadline) if earliest_wake_time is not None else deadline
                 wait_budget = wait_until - time.monotonic()
 
                 if wait_budget > 0:
@@ -309,7 +314,7 @@ class ModelResidencyManager:
 
     def _register_reservations(self, component_id: str, demands: List[DeviceDemand]) -> None:
         self._residency_ledger[component_id] = [
-            ResidencyEntry(
+            DeviceResidency(
                 component_id=component_id,
                 device=demand.device,
                 memory_bytes=demand.memory_bytes,
@@ -347,7 +352,7 @@ class ModelResidencyManager:
             if candidate_id == component.id:
                 continue
 
-            if not any(reservation.device == device and reservation.state == "active" for reservation in reservations):
+            if not any(reservation.is_active_on([ device ]) for reservation in reservations):
                 continue
 
             candidate = self._components.get(candidate_id)
@@ -367,19 +372,19 @@ class ModelResidencyManager:
             if candidate_id in self._preloading:
                 continue
 
-            last_unloaded = self._cooldown_history.get(candidate_id)
+            last_unloaded_time = self._cooldown_history.get(candidate_id)
 
-            if last_unloaded is not None and now < last_unloaded + candidate.cooldown_period:
+            if last_unloaded_time is not None and now < last_unloaded_time + candidate.cooldown_period:
                 continue
 
-            last_used = candidate.last_used_time
+            last_used_time = candidate.last_used_time
 
-            if last_used is not None and now < last_used + candidate.eviction_grace_period:
+            if last_used_time is not None and now < last_used_time + candidate.eviction_grace_period:
                 continue
 
             # Negated rank so LOWEST (rank 2) sorts first for eviction; LRU within tie.
             sort_key = -_PRIORITY_RANK[candidate.on_demand_config.priority]
-            lru_key = last_used if last_used is not None else 0.0
+            lru_key = last_used_time if last_used_time is not None else 0.0
             candidates.append((sort_key, lru_key, candidate_id))
 
         candidates.sort()
@@ -395,11 +400,10 @@ class ModelResidencyManager:
         # Import deferred to avoid circular import with lifecycle.py.
         from .lifecycle import ModelLifecycleState
 
-        device_set = set(devices)
         earliest: Optional[float] = None
 
         for candidate_id, reservations in self._residency_ledger.items():
-            if not any(reservation.device in device_set and reservation.state == "active" for reservation in reservations):
+            if not any(reservation.is_active_on(devices) for reservation in reservations):
                 continue
 
             candidate = self._components.get(candidate_id)

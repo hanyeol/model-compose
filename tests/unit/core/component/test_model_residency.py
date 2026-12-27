@@ -17,7 +17,7 @@ from mindor.core.component.services.model.lifecycle import ModelLifecycleState
 from mindor.core.component.services.model.residency import (
     DeviceDemand,
     ModelResidencyManager,
-    ResidencyEntry,
+    DeviceResidency,
 )
 from mindor.core.errors import InsufficientMemoryError
 from mindor.core.foundation.variable.time import parse_time
@@ -111,7 +111,7 @@ def _preload_component(
     """Register + preload a reservation on the component's config.device."""
     _bind(manager, component)
     manager._residency_ledger[component.id] = [
-        ResidencyEntry(
+        DeviceResidency(
             component_id=component.id,
             device=component.config.device,
             memory_bytes=memory_bytes,
@@ -209,7 +209,7 @@ async def test_cooldown_protects_recently_unloaded_candidate():
     victim = FakeComponent("victim", cooldown_period="10s", eviction_grace_period="0s")
     _preload_component(manager, victim, memory_bytes=10)
     manager._cooldown_history["victim"] = asyncio.get_running_loop().time()
-    manager._residency_ledger["victim"] = [ResidencyEntry("victim", "cpu", 10, "active")]
+    manager._residency_ledger["victim"] = [DeviceResidency("victim", "cpu", 10, "active")]
 
     requester = FakeComponent("requester", admission_timeout="200ms")
     _bind(manager, requester)
@@ -566,7 +566,7 @@ async def test_dispose_cancels_pending_requests_and_warns_on_leaked_ledger(monke
     )
 
     manager = ModelResidencyManager()
-    manager._residency_ledger["leaked"] = [ResidencyEntry("leaked", "cpu", 10, "active")]
+    manager._residency_ledger["leaked"] = [DeviceResidency("leaked", "cpu", 10, "active")]
 
     await manager.dispose()
 

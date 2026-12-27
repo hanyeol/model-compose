@@ -9,6 +9,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
+from ...utils.device import move_tensors_to_device
 from .common import DepthEstimationTaskAction
 from PIL import Image as PILImage
 
@@ -64,7 +65,7 @@ class HuggingfaceDepthEstimationTaskAction(DepthEstimationTaskAction):
                 processor_params["size"] = { "height": params["image_size"], "width": params["image_size"] }
 
             inputs = self.processor(**processor_params)
-            inputs = { key: value.to(self.device) for key, value in inputs.items() }
+            inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
             with torch.inference_mode():
                 outputs = self.model(**inputs)

@@ -7,6 +7,7 @@ from mindor.dsl.schema.component import QwenImageEditHuggingfaceVisionTextEncodi
 from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.foundation.cancellation import CancellationToken
 from .....base import ComponentActionContext
+from .....utils.device import move_tensors_to_device
 from ..base import HuggingfaceVisionTextEncodingTaskAction, HuggingfaceVisionTextEncodingBaseDriver
 from PIL import Image as PILImage
 
@@ -132,14 +133,17 @@ class QwenImageEditHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionText
         reuse the same loaded text encoder."""
         import torch
 
-        wrapped = [ self.prompt_template.format(text) for text in texts ]
-
-        inputs = self.processor(
-            text=wrapped,
-            images=images,
-            padding=True,
-            return_tensors="pt",
-        ).to(self.device)
+        prompts = [ self.prompt_template.format(text) for text in texts ]
+        inputs = move_tensors_to_device(
+            self.processor(
+                text=prompts,
+                images=images,
+                padding=True,
+                return_tensors="pt",
+            ),
+            self.device,
+            self.model.dtype,
+        )
 
         with torch.inference_mode():
             outputs = self.model(

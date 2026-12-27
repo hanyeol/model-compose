@@ -7,6 +7,7 @@ from mindor.dsl.schema.component import ModelConfig, QwenImageHuggingfaceVisionT
 from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.foundation.cancellation import CancellationToken
 from .....base import ComponentActionContext
+from .....utils.device import move_tensors_to_device
 from ..base import HuggingfaceVisionTextEncodingTaskAction, HuggingfaceVisionTextEncodingBaseDriver
 from PIL import Image as PILImage
 
@@ -176,20 +177,20 @@ class QwenImageHuggingfaceVisionTextEncodingTaskAction(HuggingfaceVisionTextEnco
         if has_images:
             processor_params["images"] = condition_images
 
-        inputs = self.processor(**processor_params).to(self.device)
+        inputs = move_tensors_to_device(self.processor(**processor_params), self.device, self.model.dtype)
 
         forward_params: Dict[str, Any] = {
-            "input_ids":            inputs.input_ids,
-            "attention_mask":       inputs.attention_mask,
+            "input_ids":            inputs["input_ids"],
+            "attention_mask":       inputs["attention_mask"],
             "output_hidden_states": True,
         }
 
-        if has_images and hasattr(inputs, "pixel_values"):
-            forward_params["pixel_values"]   = inputs.pixel_values
-            forward_params["image_grid_thw"] = inputs.image_grid_thw
+        if has_images and "pixel_values" in inputs:
+            forward_params["pixel_values"]   = inputs["pixel_values"]
+            forward_params["image_grid_thw"] = inputs["image_grid_thw"]
 
-        if hasattr(inputs, "mm_token_type_ids"):
-            forward_params["mm_token_type_ids"] = inputs.mm_token_type_ids
+        if "mm_token_type_ids" in inputs:
+            forward_params["mm_token_type_ids"] = inputs["mm_token_type_ids"]
 
         # `hidden_states[-1]` has to be the last decoder layer's output *before*
         # the text encoder's final RMSNorm: that is what the transformer was

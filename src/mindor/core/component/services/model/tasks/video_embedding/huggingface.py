@@ -9,6 +9,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
+from ...utils.device import move_tensors_to_device
 from .common import VideoEmbedding, VideoEmbeddingTaskAction
 from PIL import Image as PILImage
 
@@ -65,7 +66,7 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
                     return_tensors="pt",
                     padding=True,
                 )
-                inputs = { key: value.to(self.device) for key, value in inputs.items() }
+                inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
                 with torch.inference_mode():
                     outputs = self.model(**inputs, return_dict=True)
@@ -76,7 +77,7 @@ class HuggingfaceVideoEmbeddingTaskAction(VideoEmbeddingTaskAction):
                     images=frames,
                     return_tensors="pt"
                 )
-                inputs = { key: value.to(self.device) for key, value in inputs.items() }
+                inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
                 with torch.inference_mode():
                     if hasattr(self.model, "get_video_features"):

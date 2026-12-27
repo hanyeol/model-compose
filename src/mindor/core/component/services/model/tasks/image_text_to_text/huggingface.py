@@ -13,6 +13,7 @@ from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from ...base.huggingface.streamer import BatchTextIteratorStreamer
+from ...utils.device import move_tensors_to_device
 from ...base.huggingface.cancellation import create_cancellation_criteria
 from .common import ImageTextToTextTaskAction
 from threading import Thread
@@ -140,8 +141,8 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
                 for index in range(len(prompts))
             ]
 
-            inputs: Tensor = self.processor(images=images, text=text, **params["processor"])
-            inputs = inputs.to(self.device)
+            inputs: Dict[str, Tensor] = self.processor(images=images, text=text, **params["processor"])
+            inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
             if streaming:
                 # generate() flattens (prompt, sequence) into the batch dim, so

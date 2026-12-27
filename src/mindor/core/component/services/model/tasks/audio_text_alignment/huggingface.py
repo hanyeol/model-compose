@@ -186,7 +186,7 @@ class HuggingfaceAudioTextAlignmentTaskAction(AudioTextAlignmentTaskAction):
             return_tensors="pt",
             padding=False,
         )
-        input_values = inputs["input_values"].to(self.device)
+        input_values = inputs["input_values"].to(self.device, dtype=self.model.dtype)
         attention_mask = inputs.get("attention_mask")
 
         if attention_mask is not None:

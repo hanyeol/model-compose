@@ -5,6 +5,7 @@ from typing import Tuple, Type, Dict, List, Any
 from mindor.dsl.schema.action import ModelActionConfig, ImageTextScoringModelActionConfig
 from mindor.dsl.schema.component import ModelConfig
 from .....base import ComponentActionContext
+from .....utils.device import move_tensors_to_device
 from ..base import HuggingfaceImageTextScoringTaskAction, HuggingfaceImageTextScoringBaseDriver
 from PIL import Image as PILImage
 
@@ -49,7 +50,7 @@ class Qwen3VlHuggingfaceImageTextScoringTaskAction(HuggingfaceImageTextScoringTa
         ]
 
         inputs = self.processor(images=images, text=prompts, return_tensors="pt", padding=True)
-        inputs = { key: value.to(self.device) for key, value in inputs.items() }
+        inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
         with torch.inference_mode():
             outputs = self.model(**inputs)

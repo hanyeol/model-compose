@@ -9,6 +9,7 @@ from mindor.core.foundation.variable.image import convert_images
 from mindor.core.foundation.cancellation import CancellationToken
 from ....base import ComponentActionContext
 from ....base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
+from ....utils.device import move_tensors_to_device
 from ..common import ObjectDetectionTaskAction
 from PIL import Image as PILImage
 
@@ -69,7 +70,7 @@ class HuggingfaceObjectDetectionTaskAction(ObjectDetectionTaskAction):
                 return_tensors="pt",
                 padding=True,
             )
-            inputs = { key: value.to(self.device) for key, value in inputs.items() }
+            inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
             with torch.inference_mode():
                 outputs = self.model(**inputs)

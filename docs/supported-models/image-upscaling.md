@@ -69,7 +69,7 @@ The original ECCV 2018 RRDBNet checkpoint (`RRDB_ESRGAN_x4.pth` from the `xinnta
 
 ### SwinIR
 
-Swin-Transformer super-resolution from `JingyunLiang/SwinIR` that wins PSNR/SSIM against ESRGAN on clean inputs via window-level self-attention. Ships no auto-download; the driver parses `window_size` and `scale` from the official filename tag (e.g. `_s64w8_` -> `window_size: 8`, `_x4_` -> `scale: 4`), so the `params` block must match the checkpoint.
+Swin-Transformer super-resolution from `JingyunLiang/SwinIR` that wins PSNR/SSIM against ESRGAN on clean inputs via window-level self-attention. Ships no auto-download. Set `variant` to the architecture family that matches the checkpoint (`classical-sr`, `lightweight-sr`, `real-sr-medium`, `real-sr-large`, `color-dn`, `gray-dn`, `color-jpeg-car`, `jpeg-car`) and `scale` to the upscaling factor; the checkpoint file does not carry that metadata.
 
 - **Checkpoints**: user-supplied (e.g. `003_realSR_BSRGAN_DFO_s64w8_SwinIR-L_x4_GAN.pth` from `JingyunLiang/SwinIR` releases)
 - **Format / Driver**: `pth` / `custom` (`swinir`)
@@ -84,6 +84,8 @@ Swin-Transformer super-resolution from `JingyunLiang/SwinIR` that wins PSNR/SSIM
     task: image-upscaling
     driver: custom
     family: swinir
+    variant: real-sr-large
+    scale: 4
     model:
       provider: local
       path: ./003_realSR_BSRGAN_DFO_s64w8_SwinIR-L_x4_GAN.pth
@@ -92,9 +94,6 @@ Swin-Transformer super-resolution from `JingyunLiang/SwinIR` that wins PSNR/SSIM
     action:
       image: ${input.image as image}
       params:
-        task: real_sr
-        scale: 4
-        window_size: 8
         tile_size: 400
         tile_overlap: 32
   ```

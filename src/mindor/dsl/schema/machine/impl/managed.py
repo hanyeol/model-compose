@@ -4,17 +4,12 @@ from .common import CommonMachineConfig
 
 class ManagedMachineConfig(CommonMachineConfig):
     """Shared base for configs whose machine lifecycle model-compose owns
-    end-to-end (create / resume / pause / terminate via provider API) —
-    currently RunPod and Vast.ai. A self-managed host reached over SSH is
-    ``GenericMachineConfig`` instead, even when it lives on AWS / GCP /
-    Azure: "managed" here means "model-compose provisions it", not "runs
-    in a cloud".
-
-    Carries the orchestrator-level knobs the base ``ManagedMachine`` reads
-    directly — WebSocket IPC keepalive and provider lifecycle timeouts.
-    Resource provisioning fields (API key, GPU catalog identifiers, image,
-    storage) stay on the concrete subclasses so each provider owns its
-    own DSL-level vocabulary.
+    end-to-end (create / resume / pause / terminate via provider API);
+    self-managed hosts reached over SSH are ``GenericMachineConfig``
+    instead. Carries the orchestrator-level knobs the base
+    ``ManagedMachine`` reads directly — WebSocket IPC keepalive and
+    provider lifecycle timeouts. Resource provisioning fields stay on the
+    concrete subclasses so each provider owns its own DSL-level vocabulary.
     """
     # IPC keepalive (WebSocket)
     ping_interval: Union[str, int, float] = Field(default="30s", description="Interval between IPC WebSocket keepalive pings; '0s' disables pings.")

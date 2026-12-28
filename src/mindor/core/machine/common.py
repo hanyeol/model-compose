@@ -6,17 +6,10 @@ from mindor.core.foundation.runtime.ipc_channel import IpcChannel
 class CommonMachine(ABC):
     """Lifecycle contract for a remote compute target used by components.
 
-    Implemented by both self-managed hosts reached over SSH
-    (``GenericMachine``) and provider-managed pods/instances
-    (``ManagedMachine`` and its subclasses — ``RunPodMachine``,
-    ``VastaiMachine``). ``MachineService`` holds instances of this base
-    and refcounts them across components; runtime managers (``process``,
-    ``virtualenv``) program against this contract and don't know the
-    machine-type specifics.
-
-    ``open_channel`` returns an ``IpcChannel`` — either an
-    ``IpcWebSocketTransport`` (managed) or an ``IpcSshChannel`` (SSH
-    host); ``ComponentMachineProxy`` consumes whichever variant it gets.
+    Exposes a provisioning lifecycle (``start`` / ``stop`` / ``remove``)
+    and a per-worker IPC channel factory (``open_channel``). Callers
+    program against this contract and remain agnostic of how the machine
+    is backed.
     """
 
     machine_id: str

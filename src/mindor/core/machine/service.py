@@ -15,22 +15,9 @@ class MachineService:
     Every poolable machine type flows through one API:
     ``acquire_machine(config, worker_id, worker_module)`` returns a
     ``CommonMachine`` handle and ``release_machine(machine)`` drops a
-    reference. Configs with ``id`` (top-level ``machines:`` declarations,
-    pre-resolved from string refs upstream) share one handle keyed by
-    that id; inline configs (no id) get their own handle keyed by
-    ``worker_id`` with refcount=1. Teardown runs on the last release.
-
-    The ``CommonMachine`` subclass determines how the handle is backed:
-
-    - ``GenericMachine`` (SSH-reachable self-provided host): one SSH
-      transport per ``machine.id``, ``open_channel`` opens a fresh exec
-      session running the pod worker module. Mindor source + bootstrap
-      requirements are uploaded on first ``start`` and cached
-      across sessions.
-    - ``RunPodMachine`` / ``VastaiMachine`` (cloud-managed pod/instance):
-      one provider resource per ``machine.id`` running an in-machine
-      dispatcher; ``open_channel`` opens a WebSocket that the dispatcher
-      fronts with a spawned subprocess.
+    reference. Configs with ``id`` share one handle keyed by that id;
+    inline configs (no id) get their own handle keyed by ``worker_id``.
+    Teardown runs on the last release.
     """
     def __init__(self):
         self._machines: Dict[str, CommonMachine] = {}

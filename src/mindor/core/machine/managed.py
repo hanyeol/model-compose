@@ -14,23 +14,14 @@ import asyncio, json, secrets
 
 class ManagedMachine(CommonMachine):
     """Provider-managed pod/instance base: owns one provider resource and
-    the in-machine dispatcher running inside it. "Managed" means
-    model-compose creates / resumes / pauses / terminates the machine via
-    the provider's API — currently RunPod and Vast.ai. A self-managed host
-    reached over SSH is ``GenericMachine``, even when it lives on AWS /
-    GCP / Azure.
+    the in-machine dispatcher running inside it. Lifecycle (create /
+    resume / pause / terminate) flows through the provider's API; SSH-
+    attached hosts belong to ``GenericMachine`` instead.
 
-    Lifecycle is driven by ``MachineService`` via refcount —
-    ``start`` on first acquire, ``remove`` on last release. Each
-    ``open_channel`` call returns a fresh WebSocket transport; the
-    dispatcher spawns a subprocess per connection so components inside one
-    pod stay process-isolated.
-
-    Subclasses plug in a small set of provider-specific hooks (create
-    kwargs, resume/stop/terminate, bootstrap shell wrapping, resource-id
-    property, state file name); everything else — claim-or-provision flow,
-    upload-and-probe, state file I/O, attach retry, bootstrap env — lives
-    here.
+    Subclasses plug in provider-specific hooks (create kwargs, resume /
+    stop / terminate, bootstrap shell wrapping, resource-id, state file
+    name); the rest — claim-or-provision flow, source upload and probe,
+    state file I/O, attach retry, bootstrap env — lives here.
     """
 
     _DEFAULT_WORKSPACE_DIR: str = "/root/.mindor"

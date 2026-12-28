@@ -209,16 +209,6 @@ class ComponentRuntimeProxy(IpcRuntimeProxy):
             "input": input_data,
         }, on_event=on_event)
 
-    async def control(self, payload: Dict[str, Any]) -> Any:
-        """Issue a non-action IPC request (e.g. model load/unload).
-
-        Rides the same request/response loop as `run()` but carries a
-        control-kind payload the worker dispatches on before resolving an
-        action id. Reserved for callers that need to drive worker-side
-        lifecycle (residency admission, eviction) without going through
-        action resolution."""
-        return await self.request(payload)
-
     async def _handle_component_call(self, call_id: str, payload: Dict[str, Any]) -> Any:
         component_id = payload.get("component_id")
         action_id = payload.get("action_id")
@@ -321,18 +311,6 @@ class ComponentRuntimeManager(RuntimeManager):
         await self.stop()
         await self.start()
 
-    async def run(
-        self,
-        action_id: str,
-        run_id: str,
-        input_data: Dict[str, Any],
-        on_event: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
-    ) -> Any:
-        if self._restart_gaveup:
-            raise ConnectionError(f"worker '{self.worker_id}' is unavailable")
-
-        return await self._run(action_id, run_id, input_data, on_event)
-
     async def control(self, payload: Dict[str, Any]) -> Any:
         """Forward a control-kind IPC request (e.g. model load/unload) to the
         worker. Distinct from `run()` because the payload is not an action."""
@@ -344,7 +322,19 @@ class ComponentRuntimeManager(RuntimeManager):
         if proxy is None:
             raise ConnectionError(f"worker '{self.worker_id}' is not available")
 
-        return await proxy.control(payload)
+        return await proxy.request(payload)
+
+    async def run(
+        self,
+        action_id: str,
+        run_id: str,
+        input_data: Dict[str, Any],
+        on_event: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+    ) -> Any:
+        if self._restart_gaveup:
+            raise ConnectionError(f"worker '{self.worker_id}' is unavailable")
+
+        return await self._run(action_id, run_id, input_data, on_event)
 
     async def _run(
         self,

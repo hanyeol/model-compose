@@ -5,12 +5,13 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType
 from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, DeviceDemandSpec
 from mindor.dsl.schema.action import ActionConfig, ModelActionConfig
+from mindor.dsl.schema.runtime import RuntimeType
 from mindor.core.machine.service import MachineService
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import ModelTaskDriver, ModelTaskDriverRegistry
-from .loader import ModelLoader, InProcessModelLoader
+from .loader import ModelLoader, InProcessModelLoader, IsolatedModelLoader
 from .lifecycle import ModelLifecycleManager, ModelLifecycleState
 import importlib
 
@@ -103,6 +104,9 @@ class ModelComponent(ComponentService):
             raise ValueError(f"Unsupported model task type: {type} on {driver}")
 
     def _create_model_loader(self) -> ModelLoader:
+        if self.config.runtime.type not in (RuntimeType.NATIVE, RuntimeType.EMBEDDED):
+            return IsolatedModelLoader(self)
+
         return InProcessModelLoader(self.driver)
 
     def _load_task_module(self, task: ModelTaskType, driver: ModelDriverType) -> None:

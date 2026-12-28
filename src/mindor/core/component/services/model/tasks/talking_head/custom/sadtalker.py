@@ -10,7 +10,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.foundation.streaming.video import VideoStreamResource
 from mindor.core.foundation.streaming.file import FileStreamResource
-from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed
+from mindor.core.foundation.package.installer import install_package_from_github, is_package_installed, patch_installed_module_source
 from mindor.core.foundation.model_cache import model_cache_dir
 from ......action.media import MediaInputPathResolver
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -18,7 +18,7 @@ from ..common import TalkingHeadTaskAction
 from PIL import Image as PILImage
 from contextlib import contextmanager
 from typing import Generator
-import os, tempfile, shutil, importlib, importlib.util
+import os, tempfile, shutil, importlib
 
 if TYPE_CHECKING:
     import torch
@@ -317,26 +317,17 @@ class SadTalkerTalkingHeadTaskDriver(ModelTaskDriver):
             )
 
         # basicsr 1.4.2 imports `torchvision.transforms.functional_tensor`, which
-        # was removed in torchvision 0.17. Rewrite the broken import in place.
-        # Locate the file via find_spec instead of importing basicsr directly —
-        # importing already fails on the same missing module.
-        basicsr_spec = importlib.util.find_spec("basicsr")
-
-        if basicsr_spec and basicsr_spec.origin:
-            degradations_path = os.path.join(os.path.dirname(basicsr_spec.origin), "data", "degradations.py")
-
-            if os.path.exists(degradations_path):
-                with open(degradations_path, "r", encoding="utf-8") as f:
-                    text = f.read()
-
-                if "torchvision.transforms.functional_tensor" in text:
-                    with open(degradations_path, "w", encoding="utf-8") as f:
-                        f.write(text.replace(
-                            "from torchvision.transforms.functional_tensor import rgb_to_grayscale",
-                            "from torchvision.transforms.functional import rgb_to_grayscale",
-                        ))
-
-                    importlib.invalidate_caches()
+        # torchvision 0.17+ no longer ships; patch the installed file in place.
+        patch_installed_module_source(
+            "basicsr",
+            "data/degradations.py",
+            [
+                (
+                    "from torchvision.transforms.functional_tensor import rgb_to_grayscale",
+                    "from torchvision.transforms.functional import rgb_to_grayscale"
+                ),
+            ],
+        )
 
     async def _load_model(self) -> None:
         self.pipeline, self.device = await self._load_pipeline()

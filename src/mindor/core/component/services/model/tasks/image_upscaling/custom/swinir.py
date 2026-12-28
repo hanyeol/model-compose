@@ -6,6 +6,7 @@ from mindor.dsl.schema.component import SwinIRImageUpscalingModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, SwinIRImageUpscalingModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
+from mindor.core.foundation.package.installer import patch_installed_module_source
 from mindor.core.foundation.package.torch import torch_requirements
 from ..common import ImageUpscalingTaskAction
 from ....base import ComponentActionContext, ModelTaskDriver
@@ -132,11 +133,15 @@ class SwinIRImageUpscalingTaskAction(ImageUpscalingTaskAction):
         config: SwinIRImageUpscalingModelActionConfig,
         driver: SwinIRImageUpscalingTaskDriver,
         model: SwinIR,
-        device: Optional[torch.device]
+        device: Optional[torch.device],
+        scale: int,
+        window_size: int
     ):
         super().__init__(owner, config, driver, device)
 
         self.model: SwinIR = model
+        self.scale: int = scale
+        self.window_size: int = window_size
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -147,8 +152,8 @@ class SwinIRImageUpscalingTaskAction(ImageUpscalingTaskAction):
         params.update({
             "tile_size":    tile_size,
             "tile_overlap": tile_overlap,
-            "scale":        int(self.driver.config.scale),
-            "window_size":  self.driver.window_size,
+            "scale":        self.scale,
+            "window_size":  self.window_size,
         })
 
         return params
@@ -279,9 +284,9 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
     @property
     def window_size(self) -> int:
         if self.config.window_size is None:
-            return int(_VARIANT_PARAMS[self.config.variant]["window_size"])
+            return _VARIANT_PARAMS[self.config.variant]["window_size"]
 
-        return int(self.config.window_size)
+        return self.config.window_size
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
@@ -298,6 +303,21 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
         self.device = None
 
     async def _load_pretrained_model(self) -> Tuple[SwinIR, torch.device]:
+        # basicsr 1.4.2 imports `torchvision.transforms.functional_tensor`, which
+        # torchvision 0.17+ no longer ships; patch the installed file in place
+        # before the first basicsr import. Doing this inline rather than in
+        # `_setup` matters because `model-compose run` bypasses `_setup`.
+        patch_installed_module_source(
+            "basicsr",
+            "data/degradations.py",
+            [
+                (
+                    "from torchvision.transforms.functional_tensor import rgb_to_grayscale",
+                    "from torchvision.transforms.functional import rgb_to_grayscale"
+                ),
+            ],
+        )
+
         from basicsr.archs.swinir_arch import SwinIR
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
@@ -325,7 +345,7 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
 
     def _get_model_params(self) -> Dict[str, Any]:
         params = dict(_VARIANT_PARAMS[self.config.variant])
-        params["upscale"] = int(self.config.scale)
+        params["upscale"] = self.config.scale
         params["window_size"] = self.window_size
 
         return params
@@ -336,5 +356,7 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
             action,
             self,
             self.model,
-            self.device
+            self.device,
+            self.config.scale,
+            self.window_size
         ).run(context)

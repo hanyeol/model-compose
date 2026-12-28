@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from typing import Any, Union, Tuple
+from typing import Any, Optional, Union, Tuple
 from mindor.dsl.schema.component import AgentMemoryComponentConfig
 from mindor.dsl.schema.component import AgentMemoryWindowConfig, AgentMemorySummaryConfig
 from mindor.dsl.schema.component import AgentMemoryBufferDriverType, AgentMemoryStorageDriverType
 from mindor.dsl.schema.action import ActionConfig, AgentMemoryActionConfig, AgentMemoryActionMethod
 from mindor.core.logger import logging
+from mindor.core.machine.service import MachineService
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
@@ -229,9 +230,10 @@ class AgentMemoryComponent(ComponentService):
         id: str,
         config: AgentMemoryComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self._buffer: AgentMemoryBuffer   = self._create_buffer()
         self._storage: AgentMemoryStorage = self._create_storage()

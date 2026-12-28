@@ -373,7 +373,7 @@ class RequirementCollector:
 
         for component_config in self.config.components:
             try:
-                component = create_component(component_config.id, component_config, global_configs, daemon=False, cache=False)
+                component = create_component(component_config.id, component_config, global_configs, None, daemon=False, cache=False)  # None: requirement scanner does not touch machines
             except ValueError:
                 continue  # unresolvable component type
 

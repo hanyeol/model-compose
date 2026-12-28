@@ -1,5 +1,6 @@
 from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Any
 from mindor.dsl.schema.component import ComponentConfig, ComponentType
+from mindor.core.machine.service import MachineService
 from .base import ComponentService, ComponentGlobalConfigs, ComponentRegistry, ActionResolver
 import importlib
 
@@ -28,24 +29,23 @@ def create_component(
     id: str,
     config: ComponentConfig,
     global_configs: ComponentGlobalConfigs,
+    machine_service: Optional[MachineService],
     daemon: bool,
     cache: bool = True,
-    machine_service: Any = None,
 ) -> ComponentService:
     try:
         component = ComponentInstances[id] if cache and id in ComponentInstances else None
 
-        if not component:
-            if config.type not in ComponentRegistry:
-                _load_component_module(config.type)
+        if component is not None:
+            return component
 
-            component = ComponentRegistry[config.type](id, config, global_configs, daemon)
+        if config.type not in ComponentRegistry:
+            _load_component_module(config.type)
 
-            if cache:
-                ComponentInstances[id] = component
+        component = ComponentRegistry[config.type](id, config, global_configs, machine_service, daemon)
 
-        if machine_service is not None:
-            component.machine_service = machine_service
+        if cache:
+            ComponentInstances[id] = component
 
         return component
     except KeyError:

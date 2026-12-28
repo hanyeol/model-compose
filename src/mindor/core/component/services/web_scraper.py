@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from typing import Union, Optional, Dict, List, Any, Tuple
 from collections.abc import AsyncIterator
@@ -11,6 +11,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator
 from mindor.core.utils.playwright import install_browser
 from mindor.core.logger import logging
+from mindor.core.machine.service import MachineService
 from ..action.base import ComponentAction
 from ..base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ..context import ComponentActionContext
@@ -406,9 +407,10 @@ class WebScraperComponent(ComponentService):
         id: str,
         config: WebScraperComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self._rate_limiter: Optional[RateLimiter] = None
 

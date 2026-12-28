@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 if TYPE_CHECKING:
+    from mindor.core.component.runtime.common import ComponentRuntimeManager
     from .base import ModelTaskDriver
     from .model import ModelComponent
 
@@ -81,7 +82,7 @@ class RemoteModelLoader(ModelLoader):
             # so a later load attempt can request admission afresh.
             self._model_loaded = False
 
-    def _runtime_manager(self):
+    def _runtime_manager(self) -> ComponentRuntimeManager:
         manager = self._component._runtime_manager
 
         if manager is None:

@@ -10,7 +10,12 @@ class ComponentRunnerJob(Job):
     """A job that resolves and runs a component action."""
 
     async def _create_component(self, id: str, component: Union[ComponentConfig, str]) -> ComponentService:
-        service = create_component(*self._resolve_component(id, component), self.global_configs, daemon=False)
+        service = create_component(
+            *self._resolve_component(id, component),
+            self.global_configs,
+            machine_service=None, # Controller already cached id-referenced components with machine_service; inline configs on cache miss lack it
+            daemon=False
+        )
 
         if not service.started:
             await service.start()

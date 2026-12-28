@@ -1,7 +1,8 @@
-from typing import Any
+from typing import Any, Optional
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import VideoEncoderComponentConfig, VideoEncoderDriverType
 from mindor.dsl.schema.action import ActionConfig
+from mindor.core.machine.service import MachineService
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import VideoEncoderDriver, VideoEncoderDriverRegistry
@@ -14,9 +15,10 @@ class VideoEncoderComponent(ComponentService):
         id: str,
         config: VideoEncoderComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.driver: VideoEncoderDriver = self._create_driver(self.config.driver)
 

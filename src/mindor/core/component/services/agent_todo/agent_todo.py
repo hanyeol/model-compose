@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Optional, Union, Tuple, List, Dict
 from mindor.dsl.schema.component import AgentTodoComponentConfig, AgentTodoStorageDriverType
 from mindor.dsl.schema.action import (
+from mindor.core.machine.service import MachineService
     ActionConfig,
     AgentTodoActionConfig,
     AgentTodoActionMethod,
@@ -110,9 +111,10 @@ class AgentTodoComponent(ComponentService):
         id: str,
         config: AgentTodoComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self._storage: AgentTodoStorage = self._create_storage()
 

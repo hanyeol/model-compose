@@ -1,6 +1,7 @@
-from typing import Any
+from typing import Any, Optional
 from mindor.dsl.schema.component import WebBrowserComponentConfig, WebBrowserDriverType
 from mindor.dsl.schema.action import ActionConfig
+from mindor.core.machine.service import MachineService
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import WebBrowserDriver, WebBrowserDriverRegistry
@@ -13,9 +14,10 @@ class WebBrowserComponent(ComponentService):
         id: str,
         config: WebBrowserComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.driver: WebBrowserDriver = self._create_driver(self.config.driver)
 

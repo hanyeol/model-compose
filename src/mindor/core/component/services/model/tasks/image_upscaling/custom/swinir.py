@@ -1,8 +1,8 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Union, Tuple, Optional, Dict, List, Any
-from mindor.dsl.schema.component import SwinIRImageUpscalingModelComponentConfig, SwinIRVariant
+from typing import Union, Tuple, Optional, Dict, List, Mapping, Any
+from mindor.dsl.schema.component import SwinIRImageUpscalingModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, SwinIRImageUpscalingModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
@@ -11,117 +11,125 @@ from mindor.core.foundation.package.torch import torch_requirements
 from ..common import ImageUpscalingTaskAction
 from ....base import ComponentActionContext, ModelTaskDriver
 from PIL import Image as PILImage
+import math, re
 
 if TYPE_CHECKING:
     from basicsr.archs.swinir_arch import SwinIR
     from torch import Tensor
     import torch
 
-_VARIANT_PARAMS: Dict[SwinIRVariant, Dict[str, Any]] = {
-    SwinIRVariant.CLASSICAL_SR: dict(
-        in_chans=3,
-        img_size=64,
-        window_size=8,
-        img_range=1.0,
-        depths=[ 6, 6, 6, 6, 6, 6 ],
-        embed_dim=180,
-        num_heads=[ 6, 6, 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="pixelshuffle",
-        resi_connection="1conv",
-    ),
+class SwinIRCheckpointInspector:
+    """Derive SwinIR constructor arguments from a loaded state_dict.
 
-    SwinIRVariant.LIGHTWEIGHT_SR: dict(
-        in_chans=3,
-        img_size=64,
-        window_size=8,
-        img_range=1.0,
-        depths=[ 6, 6, 6, 6 ],
-        embed_dim=60,
-        num_heads=[ 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="pixelshuffledirect",
-        resi_connection="1conv",
-    ),
+    Every architecture parameter except `img_range` is derivable from the
+    tensor shapes and key layout. `img_range` is 255 when `window_size`
+    is 7 (JPEG restoration variants) and 1.0 otherwise.
+    """
 
-    SwinIRVariant.REAL_SR_MEDIUM: dict(
-        in_chans=3,
-        img_size=64,
-        window_size=8,
-        img_range=1.0,
-        depths=[ 6, 6, 6, 6, 6, 6 ],
-        embed_dim=180,
-        num_heads=[ 6, 6, 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="nearest+conv",
-        resi_connection="1conv",
-    ),
+    def __init__(self, state_dict: Mapping[str, "Tensor"]):
+        self._state_dict: Mapping[str, "Tensor"] = state_dict
 
-    SwinIRVariant.REAL_SR_LARGE: dict(
-        in_chans=3,
-        img_size=64,
-        window_size=8,
-        img_range=1.0,
-        depths=[ 6, 6, 6, 6, 6, 6, 6, 6, 6 ],
-        embed_dim=240,
-        num_heads=[ 8, 8, 8, 8, 8, 8, 8, 8, 8 ],
-        mlp_ratio=2,
-        upsampler="nearest+conv",
-        resi_connection="3conv",
-    ),
+    def inspect(self) -> Dict[str, Any]:
+        depths                 = self._inspect_depths()
+        embed_dim, in_chans    = self._inspect_embed_shape()
+        num_heads, window_size = self._inspect_attention(len(depths))
+        img_size               = self._inspect_img_size(window_size)
+        mlp_ratio              = self._inspect_mlp_ratio(embed_dim)
+        resi_connection        = self._inspect_resi_connection()
+        upsampler, upscale     = self._inspect_upsampler(embed_dim, in_chans)
 
-    SwinIRVariant.GRAY_DN: dict(
-        in_chans=1,
-        img_size=128,
-        window_size=8,
-        img_range=1.0,
-        depths=[ 6, 6, 6, 6, 6, 6 ],
-        embed_dim=180,
-        num_heads=[ 6, 6, 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="",
-        resi_connection="1conv",
-    ),
+        return {
+            "in_chans":        in_chans,
+            "img_size":        img_size,
+            "window_size":     window_size,
+            "img_range":       255.0 if window_size == 7 else 1.0,
+            "depths":          depths,
+            "embed_dim":       embed_dim,
+            "num_heads":       num_heads,
+            "mlp_ratio":       mlp_ratio,
+            "upsampler":       upsampler,
+            "resi_connection": resi_connection,
+            "upscale":         upscale,
+        }
 
-    SwinIRVariant.COLOR_DN: dict(
-        in_chans=3,
-        img_size=128,
-        window_size=8,
-        img_range=1.0,
-        depths=[ 6, 6, 6, 6, 6, 6 ],
-        embed_dim=180,
-        num_heads=[ 6, 6, 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="",
-        resi_connection="1conv",
-    ),
+    def _inspect_depths(self) -> List[int]:
+        # norm1.weight is present in every residual block; scan layer/block indices.
+        block_indices: Dict[int, List[int]] = {}
 
-    SwinIRVariant.JPEG_CAR: dict(
-        in_chans=1,
-        img_size=126,
-        window_size=7,
-        img_range=255.0,
-        depths=[ 6, 6, 6, 6, 6, 6 ],
-        embed_dim=180,
-        num_heads=[ 6, 6, 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="",
-        resi_connection="1conv",
-    ),
+        for key in self._state_dict:
+            match = re.match(r"^layers\.(\d+)\.residual_group\.blocks\.(\d+)\.norm1\.weight$", key)
 
-    SwinIRVariant.COLOR_JPEG_CAR: dict(
-        in_chans=3,
-        img_size=126,
-        window_size=7,
-        img_range=255.0,
-        depths=[ 6, 6, 6, 6, 6, 6 ],
-        embed_dim=180,
-        num_heads=[ 6, 6, 6, 6, 6, 6 ],
-        mlp_ratio=2,
-        upsampler="",
-        resi_connection="1conv",
-    ),
-}
+            if match:
+                layer_idx, block_idx = int(match.group(1)), int(match.group(2))
+                block_indices.setdefault(layer_idx, []).append(block_idx)
+
+        return [ len(block_indices[i]) for i in range(len(block_indices)) ]
+
+    def _inspect_embed_shape(self) -> Tuple[int, int]:
+        # conv_first.weight: (embed_dim, in_chans, 3, 3)
+        embed_dim, in_chans = self._state_dict["conv_first.weight"].shape[:2]
+
+        return int(embed_dim), int(in_chans)
+
+    def _inspect_attention(self, layer_count: int) -> Tuple[List[int], int]:
+        # relative_position_bias_table: ((2 * window_size - 1) ** 2, num_heads) per block.
+        num_heads: List[int] = []
+        window_size = 0
+
+        for layer_idx in range(layer_count):
+            bias_key = f"layers.{layer_idx}.residual_group.blocks.0.attn.relative_position_bias_table"
+            bias_rows, heads = self._state_dict[bias_key].shape
+
+            if window_size == 0:
+                window_size = (int(math.isqrt(int(bias_rows))) + 1) // 2
+
+            num_heads.append(int(heads))
+
+        return num_heads, window_size
+
+    def _inspect_img_size(self, window_size: int) -> int:
+        # attn_mask is a persistent buffer on shifted blocks with shape (num_windows, window_size^2, window_size^2).
+        attn_mask_key = next((key for key in self._state_dict if key.endswith(".attn_mask")), None)
+
+        if attn_mask_key is None:
+            return window_size * 8
+
+        num_windows = int(self._state_dict[attn_mask_key].shape[0])
+
+        return window_size * int(math.isqrt(num_windows))
+
+    def _inspect_mlp_ratio(self, embed_dim: int) -> int:
+        # mlp.fc1.weight: (embed_dim * mlp_ratio, embed_dim)
+        fc1_out = int(self._state_dict["layers.0.residual_group.blocks.0.mlp.fc1.weight"].shape[0])
+
+        return fc1_out // embed_dim
+
+    def _inspect_resi_connection(self) -> str:
+        return "3conv" if "layers.0.conv.0.weight" in self._state_dict else "1conv"
+
+    def _inspect_upsampler(self, embed_dim: int, in_chans: int) -> Tuple[str, int]:
+        if "conv_up1.weight" in self._state_dict:
+            upscale = 4 if "conv_up2.weight" in self._state_dict else 2
+
+            return "nearest+conv", upscale
+
+        has_upsample_conv = any(re.match(r"^upsample\.\d+\.weight$", key) for key in self._state_dict)
+
+        if has_upsample_conv and "conv_before_upsample.0.weight" in self._state_dict:
+            # Each step: Conv(num_feat, step_scale**2 * num_feat) + PixelShuffle(step_scale).
+            first_out, first_in = self._state_dict["upsample.0.weight"].shape[:2]
+            step_scale = int(math.isqrt(int(first_out) // int(first_in)))
+            step_count = sum(1 for key in self._state_dict if re.match(r"^upsample\.\d+\.weight$", key))
+
+            return "pixelshuffle", step_scale ** step_count
+
+        if has_upsample_conv:
+            # Single Conv(num_feat, scale**2 * num_out_ch) + PixelShuffle(scale).
+            out_ch = int(self._state_dict["upsample.0.weight"].shape[0])
+
+            return "pixelshuffledirect", int(math.isqrt(out_ch // in_chans))
+
+        return "", 1
 
 class SwinIRImageUpscalingTaskAction(ImageUpscalingTaskAction):
     config: SwinIRImageUpscalingModelActionConfig
@@ -279,14 +287,9 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
         super().__init__(owner, daemon)
 
         self.model: Optional[SwinIR] = None
+        self.scale: Optional[int] = None
+        self.window_size: Optional[int] = None
         self.device: Optional[torch.device] = None
-
-    @property
-    def window_size(self) -> int:
-        if self.config.window_size is None:
-            return _VARIANT_PARAMS[self.config.variant]["window_size"]
-
-        return self.config.window_size
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
         return [
@@ -310,44 +313,41 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
         )
 
     async def _load_model(self) -> None:
-        self.model, self.device = await self._load_pretrained_model()
+        self.model, self.scale, self.window_size, self.device = await self._load_pretrained_model()
 
     async def _unload_model(self) -> None:
         self.model = None
+        self.scale = None
+        self.window_size = None
         self.device = None
 
-    async def _load_pretrained_model(self) -> Tuple[SwinIR, torch.device]:
+    async def _load_pretrained_model(self) -> Tuple[SwinIR, int, int, torch.device]:
         from basicsr.archs.swinir_arch import SwinIR
+        import torch
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
-        def _load() -> SwinIR:
-            model = SwinIR(**self._get_model_params())
-
+        def _load() -> Tuple[SwinIR, int, int]:
             # Official SwinIR real-world SR checkpoints ship weights under "params_ema"
             # (see JingyunLiang/SwinIR main_test_swinir.py); other variants use "params".
-            self._load_model_checkpoint(
-                model,
-                model_path,
-                state_dict_keys=[ "params_ema", "params", "state_dict" ]
+            checkpoint = torch.load(model_path, map_location="cpu")
+            state_dict = self._get_state_dict_from_checkpoint(
+                checkpoint,
+                state_dict_keys=[ "params_ema", "params", "state_dict" ],
             )
+            model_params = SwinIRCheckpointInspector(state_dict).inspect()
 
+            model = SwinIR(**model_params)
+            model.load_state_dict(state_dict, strict=True)
             model = model.to(device)
             model.eval()
 
-            return model
+            return model, int(model_params["upscale"]), int(model_params["window_size"])
 
-        model = await self._run_in_executor(_load)
+        model, scale, window_size = await self._run_in_executor(_load)
 
-        return model, device
-
-    def _get_model_params(self) -> Dict[str, Any]:
-        params = dict(_VARIANT_PARAMS[self.config.variant])
-        params["upscale"] = self.config.scale
-        params["window_size"] = self.window_size
-
-        return params
+        return model, scale, window_size, device
 
     async def _run(self, action: ModelActionConfig, context: ComponentActionContext) -> Any:
         return await SwinIRImageUpscalingTaskAction(
@@ -356,6 +356,6 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
             self,
             self.model,
             self.device,
-            self.config.scale,
+            self.scale,
             self.window_size
         ).run(context)

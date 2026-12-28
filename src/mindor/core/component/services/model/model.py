@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from typing import Any, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType
 from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, DeviceDemandSpec
 from mindor.dsl.schema.action import ActionConfig, ModelActionConfig
@@ -9,6 +9,7 @@ from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import ModelTaskDriver, ModelTaskDriverRegistry
+from .loader import LocalModelLoader
 from .lifecycle import ModelLifecycleManager, ModelLifecycleState
 import importlib
 
@@ -49,7 +50,7 @@ class ModelComponent(ComponentService):
 
         self._lifecycle_manager: ModelLifecycleManager = ModelLifecycleManager(
             component=self,
-            driver=self.driver,
+            loader=LocalModelLoader(self.driver),
             on_demand=on_demand,
             model_residency_manager=model_residency_manager,
             action_count=self._get_action_count,

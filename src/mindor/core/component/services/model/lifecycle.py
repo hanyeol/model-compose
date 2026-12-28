@@ -7,7 +7,7 @@ from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, 
 from mindor.core.foundation.variable.time import parse_time
 from mindor.core.foundation.variable.size import parse_size
 from mindor.core.logger import logging
-from .base import ModelTaskDriver
+from .loader import ModelLoader
 from .residency import DeviceDemand, ModelResidencyManager
 import asyncio, time
 
@@ -33,13 +33,13 @@ class ModelLifecycleManager:
     def __init__(
         self,
         component: ModelComponent,
-        driver: ModelTaskDriver,
+        loader: ModelLoader,
         on_demand: Optional[OnDemandConfig],
         model_residency_manager: Optional[ModelResidencyManager],
         action_count: Callable[[], int],
     ):
         self._component = component
-        self._driver = driver
+        self._loader = loader
         self._on_demand: Optional[OnDemandConfig] = on_demand
         self._model_residency_manager: Optional[ModelResidencyManager] = model_residency_manager
         self._action_count = action_count
@@ -107,9 +107,9 @@ class ModelLifecycleManager:
         self._cancel_idle_timer()
 
         async with self._lifecycle_lock:
-            if self._driver.model_loaded:
+            if self._loader.model_loaded:
                 try:
-                    await self._driver.unload_model()
+                    await self._loader.unload_model()
                     cleanup_ok = True
                 except BaseException as e:
                     logging.exception(f"Component '{self._component.id}': stop unload failed: {e}")
@@ -165,7 +165,7 @@ class ModelLifecycleManager:
                 load_started = time.monotonic()
 
                 try:
-                    await self._driver.load_model()
+                    await self._loader.load_model()
 
                     if manager is not None and manager.has_reservation(self._component.id):
                         manager.confirm_residency(self._component.id)
@@ -209,7 +209,7 @@ class ModelLifecycleManager:
             self._cancel_idle_timer()
 
             try:
-                await self._driver.unload_model()
+                await self._loader.unload_model()
             except BaseException:
                 async with self._state_lock:
                     self._state = ModelLifecycleState.ERROR
@@ -274,7 +274,7 @@ class ModelLifecycleManager:
                 load_started = time.monotonic()
 
                 try:
-                    await self._driver.load_model()
+                    await self._loader.load_model()
 
                     if use_residency:
                         manager.confirm_residency(self._component.id)
@@ -300,7 +300,7 @@ class ModelLifecycleManager:
 
     async def _recover_from_error(self, manager: Optional[ModelResidencyManager]) -> None:
         try:
-            await self._driver.unload_model()
+            await self._loader.unload_model()
             cleanup_ok = True
         except BaseException as e:
             logging.warning(f"Component '{self._component.id}': ERROR recovery unload raised {e}")
@@ -333,7 +333,7 @@ class ModelLifecycleManager:
         caller uses this to decide whether to release the reservation.
         """
         try:
-            await self._driver.unload_model()
+            await self._loader.unload_model()
 
             return True
         except BaseException as e:

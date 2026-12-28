@@ -128,7 +128,7 @@ async def _scenario_idle_timeout_triggers_unload() -> None:
         preload=False,
         on_demand=OnDemandConfig(priority=OnDemandPriority.NORMAL, idle_timeout="0.15s"),
     )
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     driver: FakeDriver = component.driver  # type: ignore[assignment]
 
     await component.setup()
@@ -162,7 +162,7 @@ async def _scenario_request_before_timeout_prevents_unload() -> None:
         preload=False,
         on_demand=OnDemandConfig(idle_timeout="0.2s"),
     )
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     driver: FakeDriver = component.driver  # type: ignore[assignment]
 
     await component.setup()
@@ -193,7 +193,7 @@ async def _scenario_reload_after_unload() -> None:
         preload=False,
         on_demand=OnDemandConfig(idle_timeout="0.1s"),
     )
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     driver: FakeDriver = component.driver  # type: ignore[assignment]
 
     await component.setup()
@@ -223,7 +223,7 @@ async def _scenario_preload_auto_unloads() -> None:
         preload=True,
         on_demand=OnDemandConfig(idle_timeout="0.1s"),
     )
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     driver: FakeDriver = component.driver  # type: ignore[assignment]
 
     await component.setup()
@@ -252,7 +252,7 @@ async def _scenario_streaming_blocks_idle_unload() -> None:
         preload=False,
         on_demand=OnDemandConfig(idle_timeout="0.1s"),
     )
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     component._driver_cls = StreamingFakeDriver  # type: ignore[attr-defined]
     # Reconstruct driver with streaming behavior. The lifecycle manager
     # caches its loader at __init__ time, so rewire it too — otherwise
@@ -298,7 +298,7 @@ async def _scenario_shutdown_cancels_idle_timer() -> None:
         preload=True,
         on_demand=OnDemandConfig(idle_timeout="5s"),  # long timeout — would fire well after shutdown
     )
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     driver: FakeDriver = component.driver  # type: ignore[assignment]
 
     await component.setup()
@@ -327,7 +327,7 @@ def test_no_on_demand_means_no_auto_unload() -> None:
 
 async def _scenario_no_on_demand_no_auto_unload() -> None:
     config = _make_config(preload=True, on_demand=False)
-    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, daemon=False)  # type: ignore[arg-type]
+    component = FakeModelComponent(id="fake-model", config=config, global_configs=None, machine_service=None, daemon=False)  # type: ignore[arg-type]
     driver: FakeDriver = component.driver  # type: ignore[assignment]
 
     await component.setup()

@@ -57,6 +57,7 @@ class StreamingFakeComponent(ComponentService):
             id="fake",
             config=_make_config(max_concurrent_count),
             global_configs=None,  # type: ignore[arg-type]
+            machine_service=None,
             daemon=False,
         )
         self._wrap_as_stream_iterator: bool = wrap_as_stream_iterator

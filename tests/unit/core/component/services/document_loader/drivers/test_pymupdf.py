@@ -28,7 +28,7 @@ def test_document_loader_component_loads_pymupdf():
         driver=DocumentLoaderDriverType.PYMUPDF,
     )
     global_configs = MagicMock()
-    comp = DocumentLoaderComponent(id="pymupdf_comp", config=config, global_configs=global_configs, daemon=False)
+    comp = DocumentLoaderComponent(id="pymupdf_comp", config=config, global_configs=global_configs, machine_service=None, daemon=False)
 
     assert isinstance(comp.driver, PymupdfDocumentLoaderDriver)
 

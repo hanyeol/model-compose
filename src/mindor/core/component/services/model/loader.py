@@ -12,8 +12,9 @@ class ModelLoader(ABC):
     """Load/unload surface used by ``ModelLifecycleManager``.
 
     Decouples the manager from where the model actually lives: in the same
-    process as the driver (``LocalModelLoader``) or inside an isolated
-    worker reached over IPC (``RemoteModelLoader``).
+    process as the driver (``InProcessModelLoader``) or inside an isolated
+    unit of execution (child process, container, remote host) reached over
+    IPC (``IsolatedModelLoader``).
     """
 
     @property
@@ -29,7 +30,7 @@ class ModelLoader(ABC):
     async def unload_model(self) -> None:
         pass
 
-class LocalModelLoader(ModelLoader):
+class InProcessModelLoader(ModelLoader):
     """Direct passthrough to a ``ModelTaskDriver`` living in this process."""
 
     def __init__(self, driver: ModelTaskDriver):
@@ -45,7 +46,7 @@ class LocalModelLoader(ModelLoader):
     async def unload_model(self) -> None:
         await self._driver.unload_model()
 
-class RemoteModelLoader(ModelLoader):
+class IsolatedModelLoader(ModelLoader):
     """IPC-backed loader for isolated runtimes.
 
     Load/unload ride on the component's ``ComponentRuntimeManager`` as
@@ -87,7 +88,7 @@ class RemoteModelLoader(ModelLoader):
 
         if manager is None:
             raise RuntimeError(
-                f"Component '{self._component.id}': remote model loader used "
+                f"Component '{self._component.id}': isolated model loader used "
                 f"before the runtime manager was set up"
             )
 

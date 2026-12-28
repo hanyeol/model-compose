@@ -10,7 +10,7 @@ from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import ModelTaskDriver, ModelTaskDriverRegistry
-from .loader import LocalModelLoader
+from .loader import ModelLoader, InProcessModelLoader
 from .lifecycle import ModelLifecycleManager, ModelLifecycleState
 import importlib
 
@@ -47,12 +47,13 @@ class ModelComponent(ComponentService):
 
         self.driver: ModelTaskDriver = self._create_driver(self.config.task, self.config.driver)
 
+        model_loader = self._create_model_loader()
         on_demand = self.config.on_demand if isinstance(self.config.on_demand, OnDemandConfig) else None
         model_residency_manager = self._get_model_residency_manager()
 
         self._lifecycle_manager: ModelLifecycleManager = ModelLifecycleManager(
             component=self,
-            loader=LocalModelLoader(self.driver),
+            loader=model_loader,
             on_demand=on_demand,
             model_residency_manager=model_residency_manager,
             action_count=self._get_action_count,
@@ -100,6 +101,9 @@ class ModelComponent(ComponentService):
             return ModelTaskDriverRegistry[type][driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported model task type: {type} on {driver}")
+
+    def _create_model_loader(self) -> ModelLoader:
+        return InProcessModelLoader(self.driver)
 
     def _load_task_module(self, task: ModelTaskType, driver: ModelDriverType) -> None:
         """Import the module that registers the given model task and driver.

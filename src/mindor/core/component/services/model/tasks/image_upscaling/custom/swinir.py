@@ -295,18 +295,9 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
             "basicsr",
         ]
 
-    async def _load_model(self) -> None:
-        self.model, self.device = await self._load_pretrained_model()
-
-    async def _unload_model(self) -> None:
-        self.model = None
-        self.device = None
-
-    async def _load_pretrained_model(self) -> Tuple[SwinIR, torch.device]:
+    async def _setup(self) -> None:
         # basicsr 1.4.2 imports `torchvision.transforms.functional_tensor`, which
-        # torchvision 0.17+ no longer ships; patch the installed file in place
-        # before the first basicsr import. Doing this inline rather than in
-        # `_setup` matters because `model-compose run` bypasses `_setup`.
+        # torchvision 0.17+ no longer ships; patch the installed file in place.
         patch_installed_module_source(
             "basicsr",
             "data/degradations.py",
@@ -318,6 +309,14 @@ class SwinIRImageUpscalingTaskDriver(ModelTaskDriver):
             ],
         )
 
+    async def _load_model(self) -> None:
+        self.model, self.device = await self._load_pretrained_model()
+
+    async def _unload_model(self) -> None:
+        self.model = None
+        self.device = None
+
+    async def _load_pretrained_model(self) -> Tuple[SwinIR, torch.device]:
         from basicsr.archs.swinir_arch import SwinIR
 
         model_path = await self._provision_model(self.config.model, prefetch=True)

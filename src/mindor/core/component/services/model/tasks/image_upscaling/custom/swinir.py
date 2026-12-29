@@ -259,19 +259,23 @@ class SwinIRImageUpscalingTaskAction(ImageUpscalingTaskAction):
 
                     if overlap_h > 0:
                         blend_start_h = out_start_h
-                        blend_end_h = out_start_h + overlap_h
-                        output[:, :, blend_start_h:blend_end_h, out_start_w:out_end_w] = \
-                            (output[:, :, blend_start_h:blend_end_h, out_start_w:out_end_w] +
-                             upscaled_tile[:, :, :overlap_h, :]) / 2
+                        blend_end_h   = out_start_h + overlap_h
+
+                        existing_region = output[:, :, blend_start_h:blend_end_h, out_start_w:out_end_w]
+                        tile_region     = upscaled_tile[:, :, :overlap_h, :]
+                        output[:, :, blend_start_h:blend_end_h, out_start_w:out_end_w] = (existing_region + tile_region) / 2
+
                         upscaled_tile = upscaled_tile[:, :, overlap_h:, :]
                         out_start_h += overlap_h
 
                     if overlap_w > 0:
                         blend_start_w = out_start_w
-                        blend_end_w = out_start_w + overlap_w
-                        output[:, :, out_start_h:out_end_h, blend_start_w:blend_end_w] = \
-                            (output[:, :, out_start_h:out_end_h, blend_start_w:blend_end_w] +
-                             upscaled_tile[:, :, :, :overlap_w]) / 2
+                        blend_end_w   = out_start_w + overlap_w
+
+                        existing_region = output[:, :, out_start_h:out_end_h, blend_start_w:blend_end_w]
+                        tile_region     = upscaled_tile[:, :, :, :overlap_w]
+                        output[:, :, out_start_h:out_end_h, blend_start_w:blend_end_w] = (existing_region + tile_region) / 2
+
                         upscaled_tile = upscaled_tile[:, :, :, overlap_w:]
                         out_start_w += overlap_w
 

@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from mindor.dsl.schema.workflow import JobConfig
 from mindor.core.component import ComponentGlobalConfigs
 from mindor.core.component.streaming import ComponentOutputStreamEncodingIterator
+from mindor.core.foundation.streaming.cleanup import cleanup_dangling_streams
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamEncodingIterator
 from mindor.core.utils.time import TimeTracker
 from mindor.core.logger import logging
@@ -178,34 +179,10 @@ class WorkflowRunner:
                 quiescence_waiter = asyncio.create_task(quiescence_event.wait())
 
                 try:
-                    try:
-                        done, _ = await asyncio.wait(
-                            [ *scheduled_job_tasks.values(), quiescence_waiter ],
-                            return_when=asyncio.FIRST_COMPLETED,
-                        )
-                    except asyncio.CancelledError:
-                        quiescence_waiter.cancel()
-
-                        for job_id, job_task in scheduled_job_tasks.items():
-                            if not job_task.done():
-                                job_task.cancel()
-
-                        await asyncio.gather(*scheduled_job_tasks.values(), return_exceptions=True)
-
-                        for job_id in scheduled_job_tasks:
-                            job_elapsed = job_time_trackers[job_id].elapsed()
-
-                            await context.job_event_notifier.notify(
-                                "cancelled",
-                                job_id,
-                                self.jobs[job_id].type.value,
-                                context=context,
-                                elapsed=job_elapsed,
-                            )
-
-                            logging.info("[task-%s] Job '%s:%s' cancelled after %.2f seconds.", context.task_id, job_id, self.id, job_elapsed)
-
-                        raise
+                    done, _ = await asyncio.wait(
+                        [ *scheduled_job_tasks.values(), quiescence_waiter ],
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
 
                     if quiescence_waiter in done:
                         quiescence_event.clear()
@@ -229,6 +206,10 @@ class WorkflowRunner:
                 for completed_job_task in completed_job_tasks:
                     completed_job_id = next(job_id for job_id, job_task in scheduled_job_tasks.items() if job_task == completed_job_task)
                     is_job_completed = True
+
+                    # From here on this loop reports the job's outcome, so it must
+                    # not be picked up again by `_cancel_running_jobs`.
+                    del scheduled_job_tasks[completed_job_id]
 
                     try:
                         completed_job_output = await completed_job_task
@@ -397,7 +378,6 @@ class WorkflowRunner:
                                 output = completed_job_output
 
                     running_job_ids.remove(completed_job_id)
-                    del scheduled_job_tasks[completed_job_id]
 
                     if is_job_completed:
                         # on_error.to routed away: the source produced no usable
@@ -408,6 +388,10 @@ class WorkflowRunner:
                         else:
                             completed_job_ids.add(completed_job_id)
                         del pending_jobs[completed_job_id]
+        except (Exception, asyncio.CancelledError):
+            await self._cancel_running_jobs(context, scheduled_job_tasks, job_time_trackers)
+
+            raise
         finally:
             context.interrupt_handler.set_on_job_interrupted(None)
             context.interrupt_handler.set_on_interrupt_resolved(None)
@@ -464,6 +448,52 @@ class WorkflowRunner:
             return output
 
         return asyncio.create_task(_run_job())
+
+    async def _cancel_running_jobs(
+        self,
+        context: WorkflowContext,
+        scheduled_job_tasks: Dict[str, asyncio.Task],
+        job_time_trackers: Dict[str, TimeTracker],
+    ) -> None:
+        """Cancel and await every job left in flight when the workflow aborts.
+
+        Without this, siblings of a failed job would keep running detached from the
+        workflow, producing side effects after the task was already reported failed.
+        Jobs that had finished before the abort but were not processed yet report
+        their actual outcome rather than "cancelled".
+        """
+        finished_job_ids = { job_id for job_id, job_task in scheduled_job_tasks.items() if job_task.done() }
+
+        for job_task in scheduled_job_tasks.values():
+            if not job_task.done():
+                job_task.cancel()
+
+        results = await asyncio.gather(*scheduled_job_tasks.values(), return_exceptions=True)
+
+        for job_id, result in zip(scheduled_job_tasks, results):
+            job_elapsed = job_time_trackers[job_id].elapsed()
+            event, output, error = "cancelled", None, None
+
+            if job_id in finished_job_ids:
+                if isinstance(result, Exception):
+                    event, error = "failed", str(result)
+                elif not isinstance(result, (BaseException, RoutingTarget, StreamIterator, AsyncIterator)):
+                    event, output = "completed", result
+
+            await context.job_event_notifier.notify(
+                event,
+                job_id,
+                self.jobs[job_id].type.value,
+                context=context,
+                elapsed=job_elapsed,
+                output=output,
+                error=error,
+            )
+
+            logging.info("[task-%s] Job '%s:%s' %s after %.2f seconds.", context.task_id, job_id, self.id, event, job_elapsed)
+
+            # Never registered as a workflow source, so the context sweep can't reach it.
+            await cleanup_dangling_streams(result)
 
     def _running_jobs_quiesced(
         self,

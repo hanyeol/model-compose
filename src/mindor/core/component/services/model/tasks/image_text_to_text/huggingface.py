@@ -10,6 +10,7 @@ from mindor.core.foundation.variable.image import ImageArrayValue, collect_image
 from mindor.core.foundation.package.installer import remove_requirement
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.utils.streamer import SyncGeneratorStreamer
+from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
@@ -164,7 +165,10 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
                                 stopping_criteria=stopping_criteria,
                                 streamer=streamer,
                             )
-                    finally:
+                    except BaseException as e:
+                        logging.error("Streaming generation failed: %s", e, exc_info=e)
+                        streamer.fail(e)
+                    else:
                         streamer.end()
 
                 Thread(target=_run, daemon=True).start()

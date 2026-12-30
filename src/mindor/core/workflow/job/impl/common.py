@@ -28,6 +28,9 @@ class ComponentRunnerJob(Job):
 
         return id, component
 
+    def _get_inline_component_id(self, context: JobContext) -> str:
+        return f"{context.workflow.workflow_id}:{self.id}"
+
 class CompositeJob(ComponentRunnerJob):
     """A job whose body is one or more inline jobs, dispatched per iteration or step."""
 

@@ -139,7 +139,10 @@ class HuggingfaceTextToTextTaskAction(TextToTextTaskAction):
                                 stopping_criteria=stopping_criteria,
                                 streamer=streamer,
                             )
-                    finally:
+                    except BaseException as e:
+                        logging.error("Streaming generation failed: %s", e, exc_info=e)
+                        streamer.fail(e)
+                    else:
                         streamer.end()
 
                 Thread(target=_run, daemon=True).start()

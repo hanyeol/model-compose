@@ -4,6 +4,7 @@ from mindor.dsl.schema.job import ForEachJobConfig
 from mindor.core.component import ComponentGlobalConfigs
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
 from mindor.core.utils.iterators import BatchSourceIterator
+from mindor.core.utils.tasks import gather_or_cancel
 from mindor.core.utils.time import TimeTracker
 from mindor.core.logger import logging
 from ..base import JobType, JobContext, RoutingTarget, register_job
@@ -67,7 +68,7 @@ class ForEachJob(CompositeJob):
         return output
 
     async def _run_batch(self, batch_items: List[Any], context: JobContext) -> List[Any]:
-        return await asyncio.gather(*[
+        return await gather_or_cancel(*[
             self._run_item(item, context) for item in batch_items
         ])
 

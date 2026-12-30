@@ -156,7 +156,10 @@ class HuggingfaceTextGenerationTaskAction(TextGenerationTaskAction):
                                 logits_processor=logits_processor,
                                 streamer=streamer,
                             )
-                    finally:
+                    except BaseException as e:
+                        logging.error("Streaming generation failed: %s", e, exc_info=e)
+                        streamer.fail(e)
+                    else:
                         streamer.end()
 
                 Thread(target=_run, daemon=True).start()

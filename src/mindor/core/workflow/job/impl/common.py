@@ -10,7 +10,12 @@ class ComponentRunnerJob(Job):
     """A job that resolves and runs a component action."""
 
     async def _create_component(self, id: str, component: Union[ComponentConfig, str]) -> ComponentService:
-        service = create_component(*self._resolve_component(id, component), self.global_configs, daemon=False)
+        service = create_component(
+            *self._resolve_component(id, component),
+            self.global_configs,
+            machine_service=None, # Controller already cached id-referenced components with machine_service; inline configs on cache miss lack it
+            daemon=False
+        )
 
         if not service.started:
             await service.start()
@@ -22,6 +27,9 @@ class ComponentRunnerJob(Job):
             return ComponentResolver(self.global_configs.components).resolve(component)
 
         return id, component
+
+    def _get_inline_component_id(self, context: JobContext) -> str:
+        return f"{context.workflow.workflow_id}:{self.id}"
 
 class CompositeJob(ComponentRunnerJob):
     """A job whose body is one or more inline jobs, dispatched per iteration or step."""

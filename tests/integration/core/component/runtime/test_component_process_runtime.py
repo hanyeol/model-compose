@@ -132,7 +132,8 @@ class TestComponentIntegration:
             "test-component",
             config,
             global_configs,
-            daemon=False
+            None,
+            daemon=False,
         )
 
         assert component is not None
@@ -165,7 +166,8 @@ class TestComponentIntegration:
             "process-shell",
             config,
             global_configs,
-            daemon=False
+            None,
+            daemon=False,
         )
 
         await component.setup()
@@ -216,7 +218,8 @@ class TestComponentIntegration:
             "action-shell",
             config,
             global_configs,
-            daemon=False
+            None,
+            daemon=False,
         )
 
         assert len(component.config.actions) == 1
@@ -246,8 +249,8 @@ class TestComponentIntegration:
             command=[ "echo", "worker-2" ]
         )
 
-        component1 = create_component("component-1", config1, global_configs, False)
-        component2 = create_component("component-2", config2, global_configs, False)
+        component1 = create_component("component-1", config1, global_configs, None, False)
+        component2 = create_component("component-2", config2, global_configs, None, False)
 
         assert isinstance(component1.config.runtime, ProcessRuntimeConfig)
         assert isinstance(component2.config.runtime, ProcessRuntimeConfig)

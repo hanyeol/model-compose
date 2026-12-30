@@ -6,6 +6,7 @@ from mindor.core.utils.transport.websocket_client import WebSocketClient, WebSoc
 from mindor.core.foundation.streaming.bytes import BytesStreamResource
 from mindor.core.utils.shell import run_command_foreground
 from mindor.core.foundation.variable.time import parse_time
+from mindor.core.machine.service import MachineService
 from ..action.base import ComponentAction
 from ..base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ..context import ComponentActionContext
@@ -149,9 +150,10 @@ class WebSocketServerComponent(ComponentService):
         id: str,
         config: WebSocketServerComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.client: Optional[WebSocketClient] = None
 

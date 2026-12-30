@@ -12,6 +12,7 @@ from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from ...base.huggingface.streamer import BatchTextIteratorStreamer
+from ...utils.device import move_tensors_to_device
 from ...base.huggingface.cancellation import create_cancellation_criteria
 from .common import ImageToTextTaskAction
 from PIL import Image as PILImage
@@ -132,8 +133,8 @@ class HuggingfaceImageToTextTaskAction(ImageToTextTaskAction):
             from transformers import GenerationConfig
             import torch
 
-            inputs: Tensor = self.processor(images=images, text=prompts, **params["processor"])
-            inputs = inputs.to(self.device)
+            inputs: Dict[str, Tensor] = self.processor(images=images, text=prompts, **params["processor"])
+            inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
             stopping_criteria = self._build_stopping_criteria(params["stop_sequences"], cancellation_token)
 
@@ -156,7 +157,10 @@ class HuggingfaceImageToTextTaskAction(ImageToTextTaskAction):
                                 stopping_criteria=stopping_criteria,
                                 streamer=streamer,
                             )
-                    finally:
+                    except BaseException as e:
+                        logging.error("Streaming generation failed: %s", e, exc_info=e)
+                        streamer.fail(e)
+                    else:
                         streamer.end()
 
                 Thread(target=_run, daemon=True).start()

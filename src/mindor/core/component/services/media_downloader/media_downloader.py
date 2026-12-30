@@ -1,6 +1,7 @@
-from typing import Any
+from typing import Any, Optional
 from mindor.dsl.schema.component import MediaDownloaderComponentConfig, MediaDownloaderDriverType
 from mindor.dsl.schema.action import ActionConfig
+from mindor.core.machine.service import MachineService
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import MediaDownloaderDriver, MediaDownloaderDriverRegistry
@@ -13,9 +14,10 @@ class MediaDownloaderComponent(ComponentService):
         id: str,
         config: MediaDownloaderComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.driver: MediaDownloaderDriver = self._create_driver(self.config.driver)
 

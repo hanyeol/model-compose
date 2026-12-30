@@ -11,7 +11,12 @@ if TYPE_CHECKING:
 
 AdapterInstances: Dict[str, ControllerAdapterService] = {}
 
-def create_controller_adapter(config: ControllerAdapterConfig, controller: ControllerService, daemon: bool, cache: bool = True) -> ControllerAdapterService:
+def create_controller_adapter(
+    config: ControllerAdapterConfig,
+    controller: ControllerService,
+    daemon: bool,
+    cache: bool = True
+) -> ControllerAdapterService:
     try:
         adapter = AdapterInstances.get(config.type) if cache else None
 

@@ -29,7 +29,7 @@ def test_vector_store_component_loads_pinecone():
         api_key="test-key",
     )
     global_configs = MagicMock()
-    comp = VectorStoreComponent(id="pinecone_comp", config=config, global_configs=global_configs, daemon=False)
+    comp = VectorStoreComponent(id="pinecone_comp", config=config, global_configs=global_configs, machine_service=None, daemon=False)
 
     assert isinstance(comp.driver, PineconeVectorStoreDriver)
 

@@ -7,6 +7,7 @@ from mindor.core.workflow import WorkflowResolver, WorkflowContext, create_workf
 from mindor.core.workflow.interrupt import InterruptPoint
 from mindor.core.workflow.tool import WorkflowToolGenerator, WorkflowTool
 from mindor.core.workflow.schema import create_workflow_schemas
+from mindor.core.machine.service import MachineService
 from ..action.base import ComponentAction
 from ..base import ComponentType, register_component
 from ..context import ComponentActionContext
@@ -119,15 +120,19 @@ class AgentAction(ComponentAction):
         return messages
 
     def _extract_tool_calls(self, message: Dict[str, Any]) -> List[Dict[str, Any]]:
-        return [
-            {
-                "id": block.get("id") or _stable_tool_call_id(block.get("name", ""), block.get("arguments", {})),
+        tool_calls: List[Dict[str, Any]] = []
+
+        for block in message.get("content") or []:
+            if block.get("type") != "tool_call":
+                continue
+
+            tool_calls.append({
+                "id": block.get("id") or self._build_tool_call_id(block.get("name", ""), block.get("arguments", {})),
                 "name": block.get("name", ""),
                 "arguments": block.get("arguments", {}),
-            }
-            for block in (message.get("content") or [])
-            if block.get("type") == "tool_call"
-        ]
+            })
+
+        return tool_calls
 
     async def _render_llm_input(
         self,
@@ -282,6 +287,12 @@ class AgentAction(ComponentAction):
     def _format_messages(self, role: str, blocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         return [ { "role": role, "content": blocks } ]
 
+    def _build_tool_call_id(self, name: str, arguments: Any) -> str:
+        payload = f"{name}\x00{json.dumps(arguments, sort_keys=True, ensure_ascii=False)}"
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+        return "call_" + digest
+
 @register_component(ComponentType.AGENT)
 class AgentComponent(ComponentService):
     config: AgentComponentConfig
@@ -291,9 +302,10 @@ class AgentComponent(ComponentService):
         id: str,
         config: AgentComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self._llm_component: Optional[ComponentService] = None
         self._tools: Optional[Dict[str, Union[WorkflowTool, ModelTool]]] = None
@@ -356,7 +368,3 @@ class AgentComponent(ComponentService):
             self.config.instructions,
             self.config.max_iteration_count
         ).run(context)
-
-def _stable_tool_call_id(name: str, arguments: Any) -> str:
-    payload = f"{name}\x00{json.dumps(arguments, sort_keys=True, ensure_ascii=False)}"
-    return "call_" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]

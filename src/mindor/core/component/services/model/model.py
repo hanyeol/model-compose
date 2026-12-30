@@ -1,14 +1,17 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
-from typing import Any, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 from mindor.dsl.schema.component import ModelComponentConfig, ModelTaskType, ModelDriverType
 from mindor.dsl.schema.component.impl.model.tasks.common import OnDemandConfig, DeviceDemandSpec
 from mindor.dsl.schema.action import ActionConfig, ModelActionConfig
+from mindor.dsl.schema.runtime import RuntimeType
+from mindor.core.machine.service import MachineService
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
 from .base import ModelTaskDriver, ModelTaskDriverRegistry
+from .loader import ModelLoader, InProcessModelLoader, IsolatedModelLoader
 from .lifecycle import ModelLifecycleManager, ModelLifecycleState
 import importlib
 
@@ -38,18 +41,20 @@ class ModelComponent(ComponentService):
         id: str,
         config: ModelComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.driver: ModelTaskDriver = self._create_driver(self.config.task, self.config.driver)
 
+        model_loader = self._create_model_loader()
         on_demand = self.config.on_demand if isinstance(self.config.on_demand, OnDemandConfig) else None
         model_residency_manager = self._get_model_residency_manager()
 
         self._lifecycle_manager: ModelLifecycleManager = ModelLifecycleManager(
             component=self,
-            driver=self.driver,
+            loader=model_loader,
             on_demand=on_demand,
             model_residency_manager=model_residency_manager,
             action_count=self._get_action_count,
@@ -97,6 +102,12 @@ class ModelComponent(ComponentService):
             return ModelTaskDriverRegistry[type][driver](self, self.daemon)
         except KeyError:
             raise ValueError(f"Unsupported model task type: {type} on {driver}")
+
+    def _create_model_loader(self) -> ModelLoader:
+        if self.config.runtime.type not in (RuntimeType.NATIVE, RuntimeType.EMBEDDED):
+            return IsolatedModelLoader(self)
+
+        return InProcessModelLoader(self.driver)
 
     def _load_task_module(self, task: ModelTaskType, driver: ModelDriverType) -> None:
         """Import the module that registers the given model task and driver.

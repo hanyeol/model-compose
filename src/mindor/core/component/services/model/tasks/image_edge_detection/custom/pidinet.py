@@ -127,7 +127,7 @@ class PidinetImageEdgeDetectionTaskDriver(ModelTaskDriver):
         model_path = await self._provision_model(self.config.model, prefetch=True)
 
         def _load() -> Any:
-            model = self._build_network()
+            model = self._build_model()
             checkpoint = torch.load(model_path, map_location="cpu", weights_only=False)
 
             # Upstream checkpoint was saved via DataParallel so every key is
@@ -145,7 +145,7 @@ class PidinetImageEdgeDetectionTaskDriver(ModelTaskDriver):
         self.model = None
         self.device = None
 
-    def _build_network(self) -> Any:
+    def _build_model(self) -> Any:
         import math
         import torch
         import torch.nn as nn

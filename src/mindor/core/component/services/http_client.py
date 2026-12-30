@@ -10,6 +10,7 @@ from mindor.core.foundation.rate_limit import RateLimiter
 from mindor.core.foundation.streaming.http import HttpEventStreamResource
 from mindor.core.foundation.streaming.iterators import StreamChunkIterator
 from mindor.core.foundation.streaming.resources import StreamResource
+from mindor.core.machine.service import MachineService
 from ..action.base import ComponentAction
 from ..base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ..context import ComponentActionContext
@@ -197,9 +198,10 @@ class HttpClientComponent(ComponentService):
         id: str,
         config: HttpClientComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.client: Optional[HttpClient] = None
 

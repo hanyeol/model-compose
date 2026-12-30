@@ -9,6 +9,7 @@ from mindor.core.utils.transport.http_status import is_status_code_matched
 from mindor.core.foundation.streaming.http import HttpEventStreamResource
 from mindor.core.foundation.streaming.resources import StreamResource
 from mindor.core.utils.shell import run_command_foreground
+from mindor.core.machine.service import MachineService
 from ..action.base import ComponentAction
 from ..base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ..context import ComponentActionContext
@@ -185,9 +186,10 @@ class HttpServerComponent(ComponentService):
         id: str,
         config: HttpServerComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
         self.client: Optional[HttpClient] = None
 

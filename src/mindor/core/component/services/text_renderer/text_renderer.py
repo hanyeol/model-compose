@@ -1,9 +1,10 @@
-from typing import List, Any
+from typing import List, Any, Optional
 from collections.abc import AsyncIterator
 from mindor.dsl.schema.component import TextRendererComponentConfig
 from mindor.dsl.schema.action import ActionConfig, TextRendererActionConfig
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamChunkIterator
 from mindor.core.utils.iterators import BatchSourceIterator
+from mindor.core.machine.service import MachineService
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
@@ -46,9 +47,10 @@ class TextRendererComponent(ComponentService):
         id: str,
         config: TextRendererComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
         return await TextRendererAction(

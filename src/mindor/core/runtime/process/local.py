@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import Any, Callable, Optional
 from mindor.dsl.schema.runtime import ProcessRuntimeConfig
 from mindor.core.foundation.variable.time import parse_time
+from mindor.core.utils.env import override_environ
 from ..common import CommonRuntime
 from multiprocessing import Process
-import asyncio, multiprocessing, os
+import asyncio, multiprocessing
 
 # Use `spawn` explicitly. Linux defaults to `fork`, which duplicates the entire
 # parent state (open fds, threads, partially-initialized CUDA / asyncio loops,
@@ -54,16 +55,16 @@ class LocalProcessRuntime(CommonRuntime):
         `on_exit` lets IPC transports that can't observe writer death on their
         own — notably `multiprocessing.Queue`, where the parent still holds
         a writer fd — bridge the gap with a watcher task owned by the runtime."""
-        if self.config.env:
-            for key, value in self.config.env.items():
-                os.environ[key] = value
-
         self._subprocess = _SPAWN_CONTEXT.Process(
             target=self.entrypoint,
             args=self.args,
             daemon=False,
         )
-        self._subprocess.start()
+
+        # `multiprocessing` has no per-process env argument; the child inherits
+        # `os.environ` as it is at spawn time.
+        with override_environ(self.config.env or {}):
+            self._subprocess.start()
 
         if on_exit is not None:
             self._exit_watcher = asyncio.create_task(self._watch_exit(on_exit))

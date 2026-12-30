@@ -8,6 +8,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext, ModelTaskDriver
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
+from ...utils.device import move_tensors_to_device
 from .common import ImageEmbedding, ImageEmbeddingTaskAction
 from PIL import Image as PILImage
 
@@ -49,7 +50,7 @@ class HuggingfaceImageEmbeddingTaskAction(ImageEmbeddingTaskAction):
             import torch, torch.nn.functional as F
 
             inputs: Dict[str, Tensor] = self.processor(images=images, return_tensors="pt")
-            inputs = { key: value.to(self.device) for key, value in inputs.items() }
+            inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
             with torch.inference_mode():
                 embeddings = self._extract_image_features(inputs, params["pooling"])

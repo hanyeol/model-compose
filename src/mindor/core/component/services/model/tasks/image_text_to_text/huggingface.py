@@ -8,11 +8,14 @@ from mindor.dsl.schema.action import ModelActionConfig, ImageTextToTextModelActi
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.variable.image import ImageArrayValue, collect_images
 from mindor.core.foundation.package.installer import remove_requirement
+from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.utils.streamer import SyncGeneratorStreamer
+from mindor.core.logger import logging
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
 from ...base.huggingface.streamer import BatchTextIteratorStreamer
+from ...utils.device import move_tensors_to_device
 from ...base.huggingface.cancellation import create_cancellation_criteria
 from .common import ImageTextToTextTaskAction
 from threading import Thread
@@ -140,8 +143,8 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
                 for index in range(len(prompts))
             ]
 
-            inputs: Tensor = self.processor(images=images, text=text, **params["processor"])
-            inputs = inputs.to(self.device)
+            inputs: Dict[str, Tensor] = self.processor(images=images, text=text, **params["processor"])
+            inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
             if streaming:
                 # generate() flattens (prompt, sequence) into the batch dim, so
@@ -162,7 +165,10 @@ class HuggingfaceImageTextToTextTaskAction(ImageTextToTextTaskAction):
                                 stopping_criteria=stopping_criteria,
                                 streamer=streamer,
                             )
-                    finally:
+                    except BaseException as e:
+                        logging.error("Streaming generation failed: %s", e, exc_info=e)
+                        streamer.fail(e)
+                    else:
                         streamer.end()
 
                 Thread(target=_run, daemon=True).start()
@@ -265,6 +271,18 @@ class HuggingfaceImageTextToTextTaskDriver(HuggingfaceMultimodalModelTaskDriver)
             requirements.append("transformers>=5.0.0")
 
         return requirements
+
+    def _get_torch_requirements(self) -> List[str]:
+        # The Qwen-VL and InternVL processors fail to load without torchvision, and AUTO can resolve to them.
+        if self.config.architecture in (
+            HuggingfaceImageTextToTextModelArchitecture.AUTO,
+            HuggingfaceImageTextToTextModelArchitecture.QWEN2_VL,
+            HuggingfaceImageTextToTextModelArchitecture.QWEN2_5_VL,
+            HuggingfaceImageTextToTextModelArchitecture.INTERNVL,
+        ):
+            return torch_requirements("torch", "torchvision")
+
+        return super()._get_torch_requirements()
 
     def _get_model_class(self) -> Type[PreTrainedModel]:
         if self.config.architecture == HuggingfaceImageTextToTextModelArchitecture.AUTO:

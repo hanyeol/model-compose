@@ -938,8 +938,8 @@ class ControllerService(AsyncService):
                 component.id or "__default__",
                 component,
                 global_configs,
+                self._machine_service,
                 self.daemon,
-                machine_service=self._machine_service,
             )
             for component in self.components
         ]

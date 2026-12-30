@@ -5,6 +5,7 @@ from typing import Union, Tuple, Optional, Dict, List, Any
 from mindor.dsl.schema.component import ModelComponentConfig
 from mindor.core.component.base import ComponentService
 from mindor.dsl.schema.action import ModelActionConfig, EsrganImageUpscalingModelActionConfig
+from mindor.core.foundation.package.installer import patch_installed_module_source
 from mindor.core.foundation.package.torch import torch_requirements
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.logger import logging
@@ -27,11 +28,13 @@ class EsrganImageUpscalingTaskAction(ImageUpscalingTaskAction):
         config: EsrganImageUpscalingModelActionConfig,
         driver: EsrganImageUpscalingTaskDriver,
         model: RRDBNet,
-        device: Optional[torch.device]
+        device: Optional[torch.device],
+        scale: int
     ):
         super().__init__(owner, config, driver, device)
 
         self.model: RRDBNet = model
+        self.scale: int = scale
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
         params = await super()._resolve_params(context)
@@ -46,7 +49,7 @@ class EsrganImageUpscalingTaskAction(ImageUpscalingTaskAction):
             "tile_pad_size":  tile_pad_size,
             "pre_pad_size":   pre_pad_size,
             "half_precision": half_precision,
-            "scale":          self.config.scale,
+            "scale":          self.scale,
         })
 
         return params
@@ -165,6 +168,20 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
             "basicsr",
         ]
 
+    async def _setup(self) -> None:
+        # basicsr 1.4.2 imports `torchvision.transforms.functional_tensor`, which
+        # torchvision 0.17+ no longer ships; patch the installed file in place.
+        patch_installed_module_source(
+            "basicsr",
+            "data/degradations.py",
+            [
+                (
+                    "from torchvision.transforms.functional_tensor import rgb_to_grayscale",
+                    "from torchvision.transforms.functional import rgb_to_grayscale"
+                ),
+            ],
+        )
+
     async def _load_model(self) -> None:
         self.model, self.device = await self._load_pretrained_model()
 
@@ -179,7 +196,15 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
         device = self._resolve_device(self.config.device)
 
         def _load() -> RRDBNet:
-            model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=self.config.scale)
+            model = RRDBNet(
+                num_in_ch=3,
+                num_out_ch=3,
+                num_feat=64,
+                num_block=23,
+                num_grow_ch=32,
+                scale=self.config.scale
+            )
+
             self._load_model_checkpoint(model, model_path)
 
             model = model.to(device)
@@ -197,5 +222,6 @@ class EsrganImageUpscalingTaskDriver(ModelTaskDriver):
             action,
             self,
             self.model,
-            self.device
+            self.device,
+            self.config.scale
         ).run(context)

@@ -8,6 +8,7 @@ from mindor.core.foundation.streaming.text import TextStreamResource
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.utils.iterators import BatchSourceIterator, TextDecodeIterator
 from mindor.core.logger import logging
+from mindor.core.machine.service import MachineService
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext
@@ -415,9 +416,10 @@ class TextSplitterComponent(ComponentService):
         id: str,
         config: TextSplitterComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
         return await TextSplitterAction(

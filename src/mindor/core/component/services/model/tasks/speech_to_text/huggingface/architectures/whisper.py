@@ -7,6 +7,7 @@ from mindor.dsl.schema.action import ModelActionConfig
 from mindor.core.foundation.cancellation import CancellationToken
 from mindor.core.foundation.streaming.media import MediaSource
 from mindor.core.utils.streamer import SyncGeneratorStreamer
+from mindor.core.logger import logging
 from .....base import ComponentActionContext
 from .....base.huggingface.streamer import BatchTextIteratorStreamer
 from ..base import HuggingfaceSpeechToTextTaskAction, HuggingfaceSpeechToTextBaseDriver
@@ -106,7 +107,10 @@ class WhisperHuggingfaceSpeechToTextTaskAction(HuggingfaceSpeechToTextTaskAction
                                 stopping_criteria=stopping_criteria,
                                 streamer=streamer
                             )
-                    finally:
+                    except BaseException as e:
+                        logging.error("Streaming generation failed: %s", e, exc_info=e)
+                        streamer.fail(e)
+                    else:
                         streamer.end()
 
                 Thread(target=_run, daemon=True).start()

@@ -46,7 +46,7 @@ def phone_config(**extra):
     })
 
 
-phone = create_component("phone", phone_config(), ComponentGlobalConfigs(), daemon=False, cache=False)
+phone = create_component("phone", phone_config(), ComponentGlobalConfigs(), None, daemon=False, cache=False)
 
 
 def act(action, call_id, **input):

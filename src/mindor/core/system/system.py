@@ -4,7 +4,12 @@ from .base import SystemService, SystemRegistry
 
 SystemInstances: Dict[str, SystemService] = {}
 
-def create_system(id: str, config: SystemConfig, daemon: bool, cache: bool = True) -> SystemService:
+def create_system(
+    id: str,
+    config: SystemConfig,
+    daemon: bool,
+    cache: bool = True
+) -> SystemService:
     try:
         system = SystemInstances[id] if cache and id in SystemInstances else None
 

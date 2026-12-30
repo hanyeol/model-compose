@@ -1,6 +1,7 @@
-from typing import Any
+from typing import Any, Optional
 from mindor.dsl.schema.component import WorkflowComponentConfig
 from mindor.dsl.schema.action import ActionConfig, WorkflowActionConfig
+from mindor.core.machine.service import MachineService
 from ..action.base import ComponentAction
 from ..base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ..context import ComponentActionContext
@@ -24,12 +25,10 @@ class WorkflowComponent(ComponentService):
         id: str,
         config: WorkflowComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
-        super().__init__(id, config, global_configs, daemon)
+        super().__init__(id, config, global_configs, machine_service, daemon)
 
     async def _run(self, action: ActionConfig, context: ComponentActionContext) -> Any:
-        return await WorkflowAction(
-            self,
-            action
-        ).run(context)
+        return await WorkflowAction(self, action).run(context)

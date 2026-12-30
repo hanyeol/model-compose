@@ -430,8 +430,8 @@ class TestMachineReferences:
             gateways=config.gateways,
             workflows=config.workflows,
         )
-        component = create_component("c1", config.components[0], global_configs, daemon=False, cache=False)
-        resolved = component._resolve_runtime_remote_machine()
+        component = create_component("c1", config.components[0], global_configs, None, daemon=False, cache=False)
+        resolved = component._resolve_component_config()
         assert resolved.runtime.remote.host == "10.0.0.5"
         assert resolved.runtime.remote.user == "hanyeol"
 

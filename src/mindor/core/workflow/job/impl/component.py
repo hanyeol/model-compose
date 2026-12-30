@@ -1,12 +1,13 @@
 from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Callable, Any
 from mindor.dsl.schema.job import ComponentJobConfig, JobType
 from mindor.core.component import ComponentService, ComponentGlobalConfigs
+from mindor.core.utils.tasks import gather_or_cancel
 from mindor.core.utils.time import TimeTracker
 from mindor.core.logger import logging
 from ..base import JobType, JobContext, RoutingTarget, register_job
 from .common import ComponentRunnerJob
 from datetime import datetime
-import asyncio, ulid
+import ulid
 
 @register_job(JobType.COMPONENT)
 class ComponentJob(ComponentRunnerJob):
@@ -20,14 +21,14 @@ class ComponentJob(ComponentRunnerJob):
         default_input: Any,
         is_terminal: bool
     ) -> Union[Any, RoutingTarget]:
-        component: ComponentService = await self._create_component(self.id, self.config.component)
+        component: ComponentService = await self._create_component(self._get_inline_component_id(context), self.config.component)
 
         input        = await context.render_variable(run_id, self.config.input) if self.config.input is not None else self._default_input(context, default_input)
         repeat_count = await context.render_variable(run_id, self.config.repeat_count) if self.config.repeat_count is not None else None
 
         await self._started(input)
 
-        outputs = await asyncio.gather(*[
+        outputs = await gather_or_cancel(*[
             self._run_once(input, component, context, run_id or ulid.ulid(), is_terminal)
             for _ in range(int(repeat_count or 1))
         ])

@@ -4,7 +4,12 @@ from .base import GatewayService, GatewayRegistry
 
 GatewayInstances: Dict[str, GatewayService] = {}
 
-def create_gateway(id: str, config: GatewayConfig, daemon: bool, cache: bool = True) -> GatewayService:
+def create_gateway(
+    id: str,
+    config: GatewayConfig,
+    daemon: bool,
+    cache: bool = True
+) -> GatewayService:
     try:
         gateway = GatewayInstances[id] if cache and id in GatewayInstances else None
 

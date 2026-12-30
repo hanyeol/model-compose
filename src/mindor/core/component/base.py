@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from typing import Type, Union, Literal, Optional, Dict, List, Tuple, Set, Annotated, Awaitable, Callable, Any
 from typing_extensions import Self
@@ -13,6 +14,7 @@ from mindor.dsl.schema.machine import MachineConfig
 from mindor.dsl.schema.runtime import RuntimeType
 from mindor.core.foundation.async_service import AsyncService
 from mindor.core.foundation.streaming.iterators import StreamIterator, StreamEncodingIterator
+from mindor.core.machine.service import MachineService
 from mindor.core.utils.work_queue import WorkQueue
 from mindor.core.utils.active_counter import ActiveCounter
 from mindor.core.utils.time import TimeTracker
@@ -22,6 +24,9 @@ from concurrent.futures import ThreadPoolExecutor
 from .context import ComponentActionContext
 from .streaming import ComponentOutputStreamIterator, ComponentOutputStreamEncodingIterator, StreamTerminatedEvent
 import asyncio, functools
+
+if TYPE_CHECKING:
+    from .runtime.common import ComponentRuntimeManager
 
 class ActionResolver:
     def __init__(self, actions: List[ActionConfig]):
@@ -98,7 +103,8 @@ class ComponentService(AsyncService):
         id: str,
         config: ComponentConfig,
         global_configs: ComponentGlobalConfigs,
-        daemon: bool
+        machine_service: Optional[MachineService],
+        daemon: bool,
     ):
         super().__init__(daemon)
 
@@ -107,11 +113,9 @@ class ComponentService(AsyncService):
         self.global_configs: ComponentGlobalConfigs = global_configs
         self.work_queue: Optional[WorkQueue] = None
         self.driver: Optional[ComponentDriver] = None
-        # Set by `create_component` on the controller side; stays ``None``
-        # inside remote workers, where no further machines are acquired.
-        self.machine_service: Optional[Any] = None
+        self.machine_service: Optional[MachineService] = machine_service
 
-        self._runtime_manager = None
+        self._runtime_manager: Optional[ComponentRuntimeManager] = None
         self._active_counter: ActiveCounter = ActiveCounter(on_change=self._on_count_changed)
         self._executor: Optional[ThreadPoolExecutor] = None
 
@@ -314,10 +318,16 @@ class ComponentService(AsyncService):
         resolver = ComponentResolver(self.global_configs.components)
         id, config = resolver.resolve(component_id)
 
-        return create_component(id, config, self.global_configs, daemon=False)
+        return create_component(
+            id,
+            config,
+            self.global_configs,
+            self.machine_service,
+            daemon=False
+        )
 
     def _create_runtime_manager(self):
-        component_config = self._resolve_runtime_remote_machine()
+        component_config = self._resolve_component_config()
         runtime_type = component_config.runtime.type
 
         if runtime_type == RuntimeType.PROCESS:
@@ -338,27 +348,25 @@ class ComponentService(AsyncService):
 
         return None
 
-    def _resolve_runtime_remote_machine(self) -> ComponentConfig:
-        """Inline a named-machine reference so downstream managers always see
-        `runtime.remote` as a resolved MachineConfig, never a bare id."""
+    def _resolve_component_config(self) -> ComponentConfig:
         remote = getattr(self.config.runtime, "remote", None)
 
-        if remote is None or not isinstance(remote, str):
-            return self.config
+        if isinstance(remote, str):
+            machine = None
 
-        resolved = None
+            for candidate in self.global_configs.machines:
+                if candidate.id == remote:
+                    machine = candidate
+                    break
 
-        for machine in self.global_configs.machines:
-            if machine.id == remote:
-                resolved = machine
-                break
+            if machine is None:
+                raise LookupError(f"runtime.remote references unknown machine '{remote}'")
 
-        if resolved is None:
-            raise LookupError(f"runtime.remote references unknown machine '{remote}'")
+            runtime = self.config.runtime.model_copy(update={"remote": machine})
 
-        projected_runtime = self.config.runtime.model_copy(update={"remote": resolved})
+            return self.config.model_copy(update={"runtime": runtime})
 
-        return self.config.model_copy(update={"runtime": projected_runtime})
+        return self.config
 
     def _build_runtime_event_forwarder(
         self,

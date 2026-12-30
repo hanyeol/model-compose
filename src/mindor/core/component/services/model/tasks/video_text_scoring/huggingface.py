@@ -11,6 +11,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from ...base import ModelTaskType, ModelDriverType, register_model_task_driver
 from ...base import ComponentActionContext
 from ...base.huggingface.multimodal import HuggingfaceMultimodalModelTaskDriver
+from ...utils.device import move_tensors_to_device
 from .common import VideoTextScoringTaskAction
 from PIL import Image as PILImage
 
@@ -64,8 +65,7 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
         # independent scoring contexts and cannot be concatenated into one call.
         frame_count = self._get_expected_frame_count()
         videos: List[List[List[PILImage.Image]]] = [
-            [ await frames.sample(frame_count, as_image=True) for frames in videos_ ]
-            for videos_ in videos
+            await self._sample_videos(videos_, frame_count) for videos_ in videos
         ]
 
         def _score() -> List[Dict[str, Any]]:
@@ -83,6 +83,9 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
 
         return await self._run_in_executor(_score)
 
+    async def _sample_videos(self, videos: List[ImageArrayValue], frame_count: int) -> List[List[PILImage.Image]]:
+        return [ await frames.sample(frame_count, as_image=True) for frames in videos ]
+
     def _forward(
         self,
         videos: List[List[PILImage.Image]],
@@ -99,7 +102,7 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
             padding=True,
             truncation=True
         )
-        inputs = { key: value.to(self.device) for key, value in inputs.items() }
+        inputs = move_tensors_to_device(inputs, self.device, self.model.dtype)
 
         with torch.inference_mode():
             outputs = self.model(**inputs, return_dict=True)
@@ -187,7 +190,6 @@ class HuggingfaceVideoTextScoringTaskAction(VideoTextScoringTaskAction):
             num_frames = getattr(self.model.config, "num_frames", None)
 
         return int(num_frames) if num_frames else 8
-
 
 @register_model_task_driver(ModelTaskType.VIDEO_TEXT_SCORING, ModelDriverType.HUGGINGFACE)
 class HuggingfaceVideoTextScoringTaskDriver(HuggingfaceMultimodalModelTaskDriver):

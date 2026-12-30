@@ -26,6 +26,9 @@ class BatchedSequenceStream:
     (prompt, sequence) pair; each pair owns a stream and receives its own text chunks.
     Push/close run on the worker thread and are forwarded onto the caller's loop so
     asynchronous iteration can drain them with backpressure.
+
+    The worker terminates each stream with ``close()``, or with ``fail(error)`` to raise
+    ``error`` out of the iteration once the chunks pushed before it have been consumed.
     """
     _END = object()
 
@@ -51,6 +54,11 @@ class BatchedSequenceStream:
 
             raise StopAsyncIteration
 
+        if isinstance(item, BaseException):
+            self._exhausted = True
+
+            raise item
+
         return item
 
     def push(self, chunk: str) -> None:
@@ -58,6 +66,9 @@ class BatchedSequenceStream:
 
     def close(self) -> None:
         asyncio.run_coroutine_threadsafe(self._queue.put(self._END), self._loop).result()
+
+    def fail(self, error: BaseException) -> None:
+        asyncio.run_coroutine_threadsafe(self._queue.put(error), self._loop).result()
 
 @dataclass
 class SequenceState:
@@ -174,11 +185,15 @@ class LlamaCppTextGenerationTaskAction(TextGenerationTaskAction):
                         streams,
                         cancellation_token,
                     )
-                except BaseException:
+                except BaseException as e:
                     logging.exception("llamacpp batched decode worker failed")
-                finally:
-                    for row in streams:
-                        for stream in row:
+
+                    for streams_ in streams:
+                        for stream in streams_:
+                            stream.fail(e)
+                else:
+                    for streams_ in streams:
+                        for stream in streams_:
                             stream.close()
 
             Thread(target=_run, daemon=True).start()

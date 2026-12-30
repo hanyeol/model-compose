@@ -65,8 +65,10 @@ class ComponentRuntimeWorker(IpcRuntimeWorker):
             self.worker_id,
             embedded_config,
             self.global_configs,
+            machine_service=None,  # Workers do not acquire further machines
             daemon=True,
         )
+    
         await self.component.setup()
         await self.component.start()
 
@@ -87,12 +89,50 @@ class ComponentRuntimeWorker(IpcRuntimeWorker):
         payload: Dict[str, Any],
         on_event: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
     ) -> Any:
+        kind = payload.get("kind", "run")
+
+        if kind == "load":
+            return await self._execute_control_load()
+
+        if kind == "unload":
+            return await self._execute_control_unload()
+
         return await self.component.run(
             payload["action_id"],
             payload["run_id"],
             payload["input"],
             on_event=on_event,
         )
+
+    async def _execute_control_load(self) -> Dict[str, Any]:
+        """Parent-driven model load, routed to the embedded component's
+        lifecycle manager so state (LOADED/ERROR) stays coherent on the
+        worker side. Only model components expose a lifecycle manager."""
+        lifecycle_manager = getattr(self.component, "_lifecycle_manager", None)
+
+        if lifecycle_manager is None:
+            raise RuntimeError(
+                f"Component '{self.worker_id}' does not expose a model lifecycle; "
+                f"load control is only valid for model components"
+            )
+
+        await lifecycle_manager.prepare()
+
+        return { "status": "loaded" }
+
+    async def _execute_control_unload(self) -> Dict[str, Any]:
+        """Parent-driven model unload. Mirrors `_execute_control_load`."""
+        lifecycle_manager = getattr(self.component, "_lifecycle_manager", None)
+
+        if lifecycle_manager is None:
+            raise RuntimeError(
+                f"Component '{self.worker_id}' does not expose a model lifecycle; "
+                f"unload control is only valid for model components"
+            )
+
+        evicted = await lifecycle_manager.evict()
+
+        return { "status": "unloaded" if evicted else "busy" }
 
     async def _send_message(self, message: bytes) -> None:
         await self.channel.send(message)
@@ -163,6 +203,7 @@ class ComponentRuntimeProxy(IpcRuntimeProxy):
         on_event: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
     ) -> Any:
         return await self.request({
+            "kind": "run",
             "action_id": action_id,
             "run_id": run_id,
             "input": input_data,
@@ -269,6 +310,19 @@ class ComponentRuntimeManager(RuntimeManager):
     async def restart(self) -> None:
         await self.stop()
         await self.start()
+
+    async def control(self, payload: Dict[str, Any]) -> Any:
+        """Forward a control-kind IPC request (e.g. model load/unload) to the
+        worker. Distinct from `run()` because the payload is not an action."""
+        if self._restart_gaveup:
+            raise ConnectionError(f"worker '{self.worker_id}' is unavailable")
+
+        proxy = self._proxy
+
+        if proxy is None:
+            raise ConnectionError(f"worker '{self.worker_id}' is not available")
+
+        return await proxy.request(payload)
 
     async def run(
         self,

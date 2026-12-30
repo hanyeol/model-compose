@@ -4,7 +4,12 @@ from .base import ListenerService, ListenerRegistry
 
 ListenerInstances: Dict[str, ListenerService] = {}
 
-def create_listener(id: str, config: ListenerConfig, daemon: bool, cache: bool = True) -> ListenerService:
+def create_listener(
+    id: str,
+    config: ListenerConfig,
+    daemon: bool,
+    cache: bool = True
+) -> ListenerService:
     try:
         listener = ListenerInstances[id] if cache and id in ListenerInstances else None
 

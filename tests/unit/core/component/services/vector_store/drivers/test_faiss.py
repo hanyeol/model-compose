@@ -67,7 +67,7 @@ def _make_faiss_component(dimension=3, metric="l2", storage_dir=None):
         storage_dir=storage_dir,
         actions=_make_faiss_actions(),
     )
-    return VectorStoreComponent(id="faiss_comp", config=config, global_configs=MagicMock(), daemon=False)
+    return VectorStoreComponent(id="faiss_comp", config=config, global_configs=MagicMock(), machine_service=None, daemon=False)
 
 
 def test_faiss_driver_registration():
@@ -84,7 +84,7 @@ def test_vector_store_component_loads_faiss():
         dimension=3,
     )
     global_configs = MagicMock()
-    comp = VectorStoreComponent(id="faiss_comp", config=config, global_configs=global_configs, daemon=False)
+    comp = VectorStoreComponent(id="faiss_comp", config=config, global_configs=global_configs, machine_service=None, daemon=False)
 
     assert isinstance(comp.driver, FaissVectorStoreDriver)
 

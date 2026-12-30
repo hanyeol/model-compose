@@ -321,11 +321,22 @@ class HttpServerControllerAdapterService(ControllerAdapterService):
 
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=[self.config.origins],
+            allow_origins=self._resolve_allowed_origins(),
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
         )
+
+    def _resolve_allowed_origins(self) -> List[str]:
+        origins: List[str] = []
+
+        for origin in (self.config.origins or "").split(","):
+            origin = origin.strip()
+
+            if origin:
+                origins.append(origin)
+
+        return origins
 
     def _configure_routes(self) -> None:
         from fastapi import Body, HTTPException

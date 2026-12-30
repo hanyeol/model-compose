@@ -9,7 +9,7 @@ from mindor.dsl.schema.component.impl.model.tasks.base.vllm import VllmEngineOpt
 from mindor.core.foundation.package.cuda import is_cuda_installed
 from mindor.core.logger import logging
 from .common import ModelTaskDriver
-import os
+import os, sys
 
 if TYPE_CHECKING:
     from vllm import AsyncLLMEngine, AsyncEngineArgs
@@ -36,8 +36,8 @@ class VllmModelTaskDriver(ModelTaskDriver):
         # Unlocks FlashInfer kernels (CUTLASS MoE, TRTLLM, CuTe DSL) that vLLM
         # leaves as optional deps. flashinfer-cubin ships pre-built CUDA
         # binaries so no nvcc is needed at runtime; nvidia-cutlass-dsl enables
-        # the Python-side CuTe DSL path. Both are CUDA-only.
-        if is_cuda_installed():
+        # the Python-side CuTe DSL path. Both are Linux-only CUDA wheels.
+        if sys.platform == "linux" and is_cuda_installed():
             requirements.extend([
                 "nvidia-cutlass-dsl",
                 "flashinfer-cubin"

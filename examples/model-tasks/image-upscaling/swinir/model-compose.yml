@@ -20,6 +20,11 @@ component:
   task: image-upscaling
   driver: custom
   family: swinir
+  # Must match the checkpoint's architecture: classical-sr, lightweight-sr,
+  # real-sr-medium, real-sr-large, color-dn, gray-dn, color-jpeg-car, jpeg-car.
+  variant: real-sr-large
+  # Must match the checkpoint's upscale factor (1 for dn/jpeg-car variants).
+  scale: 4
   model:
     provider: local
     path: ./003_realSR_BSRGAN_DFO_s64w8_SwinIR-L_x4_GAN.pth
@@ -27,11 +32,6 @@ component:
   action:
     image: ${input.image as image}
     params:
-      task: real_sr
-      # Must match the checkpoint's upscale factor (1 for dn/jpeg_car).
-      scale: 4
-      # Must match the `_s64w8_` tag in the official filename.
-      window_size: 8
       # Set to 0 to disable tiling.
       tile_size: 400
       tile_overlap: 32

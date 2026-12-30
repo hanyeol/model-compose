@@ -7,7 +7,7 @@
 SwinIR（Liang et al., ICCVW 2021）是用于像素级复原的 Swin Transformer。与基于 RRDB 的超分辨率器（`esrgan`、`real-esrgan`）相比：
 
 1. **基于窗口的 attention** — 捕获长程依赖，而不仅是局部卷积上下文
-2. **多任务骨干** — 一个架构，`real_sr`、`classical_sr`、`dn`（去噪）、`jpeg_car`（JPEG 伪影去除）的训练检查点
+2. **多任务骨干** — 一个架构，为真实世界 SR、classical SR、去噪与 JPEG 伪影去除分别训练的检查点
 3. **擅长细结构** — 文字、头发、网格等 GAN 类超分可能产生幻觉的内容
 
 对带噪声真实世界输入想要 GAN 式锐化效果时，Real-ESRGAN 通常更清晰；想要减少幻觉时，SwinIR 更合适。
@@ -23,7 +23,7 @@ SwinIR（Liang et al., ICCVW 2021）是用于像素级复原的 Swin Transformer
 - 经典 x2: `001_classicalSR_DF2K_s64w8_SwinIR-M_x2.pth`
 - 灰度去噪 (sigma 25): `005_colorDN_DFWB_s128w8_SwinIR-M_noise25.pth`
 
-文件名编码了配置 — `_s64w8_` 表示 64 像素训练 patch 和 window-size 8。将 YAML 中的 `window_size` 和 `scale` 对齐到这些值。
+文件名编码了配置 — `SwinIR-L` 是 real-world large 变体，`_x4_` 是 upscale factor。将组件的 `variant` 和 `scale` 对齐到这些值。
 
 ### 前置条件
 
@@ -58,18 +58,20 @@ SwinIR（Liang et al., ICCVW 2021）是用于像素级复原的 Swin Transformer
    model-compose run --input '{"image": "/path/to/your/low-resolution-image.jpg"}'
    ```
 
-## 任务变体
+## 变体
 
-`action.params.task` 选择模型的工作内容 — 同一个检查点无法覆盖多个任务：
+组件上的 `variant` 选择架构 — 挑选与检查点匹配的那个：
 
-| 任务           | 功能                                | 典型 `scale` |
-|----------------|-------------------------------------|--------------|
-| `real_sr`      | 真实世界超分辨率                    | 2, 3, 4      |
-| `classical_sr` | Bicubic degradation 超分辨率         | 2, 3, 4, 8   |
-| `dn`           | 彩色/灰度去噪                       | 1            |
-| `jpeg_car`     | JPEG 压缩伪影去除                   | 1            |
-
-使用 `jpeg_car` 时，同时将 `params.jpeg_quality` 设置为检查点训练时的质量级别（10、20、30 或 40）。
+| Variant            | 功能                                       | 典型 `scale` |
+|--------------------|--------------------------------------------|--------------|
+| `real-sr-medium`   | 真实世界超分辨率 (SwinIR-M)                 | 2, 3, 4      |
+| `real-sr-large`    | 真实世界超分辨率 (SwinIR-L)                 | 4            |
+| `classical-sr`     | Bicubic degradation 超分辨率                | 2, 3, 4, 8   |
+| `lightweight-sr`   | 小骨干的 classical SR                       | 2, 3, 4      |
+| `color-dn`         | 彩色去噪                                   | 1            |
+| `gray-dn`          | 灰度去噪                                   | 1            |
+| `color-jpeg-car`   | 彩色 JPEG 压缩伪影去除                      | 1            |
+| `jpeg-car`         | 灰度 JPEG 压缩伪影去除                      | 1            |
 
 ## 自定义
 
@@ -89,21 +91,18 @@ action:
 
 ```yaml
 component:
+  variant: classical-sr
+  scale: 2
   model:
     provider: local
     path: ./001_classicalSR_DF2K_s64w8_SwinIR-M_x2.pth
-  # scale 位于 action 中；无需组件 `scale:` 字段
 action:
   image: ${input.image as image}
-  params:
-    task: classical_sr
-    scale: 2
-    window_size: 8
 ```
 
 ## 故障排除
 
 1. **加载时找不到文件**：确认 `model.path` 相对于运行 `model-compose up` 的工作目录能正确解析
-2. **state_dict 形状不匹配**：`window_size`、`scale` 和任务变体必须都与检查点文件名标签匹配
+2. **state_dict 形状不匹配**：`variant` 与 `scale` 必须和检查点的架构与 upscale factor 匹配
 3. **大图上内存不足**：降低 `tile_size` 或先下采样输入
 4. **输出看起来模糊**：对真实世界照片，经 GAN 训练的 Real-ESRGAN 通常更清晰；SwinIR 倾向于更少幻觉

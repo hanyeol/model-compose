@@ -7,7 +7,7 @@ This example demonstrates image restoration with the SwinIR (Swin Transformer fo
 SwinIR (Liang et al., ICCVW 2021) is a Swin Transformer applied to pixel-level restoration. Compared to the RRDB-based upscalers (`esrgan`, `real-esrgan`):
 
 1. **Window-based attention** — captures long-range dependencies instead of only local convolution context
-2. **Multi-task backbone** — one architecture, trained checkpoints for `real_sr`, `classical_sr`, `dn` (denoising), `jpeg_car` (JPEG artifact removal)
+2. **Multi-task backbone** — one architecture, trained checkpoints for real-world SR, classical SR, denoising, and JPEG artifact removal
 3. **Strong on thin structures** — text, hair, grids where GAN-based upscalers can hallucinate
 
 For a GAN-sharpened result on noisy real-world input, Real-ESRGAN usually looks crisper; SwinIR is the choice when you want fewer hallucinations.
@@ -23,7 +23,7 @@ This family does **not** auto-download a default checkpoint. Pick the file that 
 - Classical x2: `001_classicalSR_DF2K_s64w8_SwinIR-M_x2.pth`
 - Grayscale denoising (sigma 25): `005_colorDN_DFWB_s128w8_SwinIR-M_noise25.pth`
 
-The filename encodes the configuration — `_s64w8_` means 64-pixel training patches with window-size 8. Match the YAML's `window_size` and `scale` to those values.
+The filename encodes the configuration — `SwinIR-L` is the real-world large variant, `_x4_` is the upscale factor. Set the component's `variant` and `scale` to match.
 
 ### Prerequisites
 
@@ -58,18 +58,20 @@ The filename encodes the configuration — `_s64w8_` means 64-pixel training pat
    model-compose run --input '{"image": "/path/to/your/low-resolution-image.jpg"}'
    ```
 
-## Task Variants
+## Variants
 
-`action.params.task` selects what the model does — the same checkpoint cannot cover multiple tasks:
+`variant` on the component selects the architecture — pick the one that matches the checkpoint:
 
-| Task           | What it does                     | Typical `scale` |
-|----------------|----------------------------------|-----------------|
-| `real_sr`      | Real-world super-resolution      | 2, 3, 4         |
-| `classical_sr` | Bicubic-degraded super-resolution| 2, 3, 4, 8      |
-| `dn`           | Color/grayscale denoising        | 1               |
-| `jpeg_car`     | JPEG compression-artifact removal| 1               |
-
-For `jpeg_car`, also set `params.jpeg_quality` to the quality level the checkpoint was trained for (10, 20, 30, or 40).
+| Variant            | What it does                              | Typical `scale` |
+|--------------------|-------------------------------------------|-----------------|
+| `real-sr-medium`   | Real-world super-resolution (SwinIR-M)    | 2, 3, 4         |
+| `real-sr-large`    | Real-world super-resolution (SwinIR-L)    | 4               |
+| `classical-sr`     | Bicubic-degraded super-resolution         | 2, 3, 4, 8      |
+| `lightweight-sr`   | Classical SR with a smaller backbone      | 2, 3, 4         |
+| `color-dn`         | Color denoising                           | 1               |
+| `gray-dn`          | Grayscale denoising                       | 1               |
+| `color-jpeg-car`   | Color JPEG compression-artifact removal   | 1               |
+| `jpeg-car`         | Grayscale JPEG compression-artifact removal | 1             |
 
 ## Customization
 
@@ -89,21 +91,18 @@ action:
 
 ```yaml
 component:
+  variant: classical-sr
+  scale: 2
   model:
     provider: local
     path: ./001_classicalSR_DF2K_s64w8_SwinIR-M_x2.pth
-  # Scale lives on the action; no `scale:` component field is needed.
 action:
   image: ${input.image as image}
-  params:
-    task: classical_sr
-    scale: 2
-    window_size: 8
 ```
 
 ## Troubleshooting
 
 1. **File not found at load**: Verify `model.path` resolves from the working directory where `model-compose up` ran
-2. **state_dict shape mismatch**: `window_size`, `scale`, and task variant must all match the checkpoint's filename tags
+2. **state_dict shape mismatch**: `variant` and `scale` must match the checkpoint's architecture and upscale factor
 3. **Out of memory on large input**: Lower `tile_size`, or downsample input first
 4. **Output looks blurry**: On real-world photos, GAN-trained Real-ESRGAN typically looks sharper; SwinIR errs on the side of fewer hallucinations

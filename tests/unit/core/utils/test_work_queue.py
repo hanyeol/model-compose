@@ -18,7 +18,7 @@ import asyncio
 
 import pytest
 
-from mindor.core.utils.work_queue import WorkQueue
+from mindor.core.utils.work_queue import WorkQueue, WorkSlot
 
 
 @pytest.fixture
@@ -266,3 +266,94 @@ class TestCancelWhileRunning:
             assert await asyncio.wait_for(f2, timeout=1.0) == "after"
         finally:
             await q.stop(timeout=1.0)
+
+
+class TestWorkSlot:
+    @staticmethod
+    async def _start(max_concurrent_count=1):
+        started = []
+
+        async def handler(name):
+            started.append(name)
+            if name == "boom":
+                raise ValueError(name)
+
+        q = WorkQueue(max_concurrent_count=max_concurrent_count, handler=handler)
+        await q.start()
+
+        return q, started
+
+    @pytest.mark.anyio
+    async def test_worker_stays_occupied_until_the_slot_is_released(self):
+        q, started = await self._start()
+        slot = WorkSlot(group="a")
+        try:
+            await (await q.schedule("first", slot=slot))
+            second = await q.schedule("second", slot=WorkSlot(group="b"))
+            await asyncio.sleep(0.02)
+            assert started == [ "first" ]
+
+            slot.release()
+            await asyncio.wait_for(second, timeout=1.0)
+            assert started == [ "first", "second" ]
+        finally:
+            await q.stop(timeout=0.05)
+
+    @pytest.mark.anyio
+    async def test_group_does_not_wait_for_a_slot_it_keeps_itself(self):
+        q, _ = await self._start()
+        slot = WorkSlot(group="a")
+        try:
+            await (await q.schedule("first", slot=slot))
+            await asyncio.wait_for(await q.schedule("second", slot=WorkSlot(group="a")), timeout=1.0)
+            assert slot.released
+        finally:
+            await q.stop(timeout=0.05)
+
+    @pytest.mark.anyio
+    async def test_group_already_waiting_does_not_keep_the_slot(self):
+        # Scheduled together, so nothing was kept yet when "second" was queued.
+        q, _ = await self._start()
+        try:
+            first = await q.schedule("first", slot=WorkSlot(group="a"))
+            second = await q.schedule("second", slot=WorkSlot(group="a"))
+            await asyncio.wait_for(asyncio.gather(first, second), timeout=1.0)
+        finally:
+            await q.stop(timeout=0.05)
+
+    @pytest.mark.anyio
+    async def test_slot_is_kept_while_another_worker_is_free(self):
+        q, _ = await self._start(max_concurrent_count=2)
+        slot = WorkSlot(group="a")
+        try:
+            await (await q.schedule("first", slot=slot))
+            await (await q.schedule("second", slot=WorkSlot(group="a")))
+            assert not slot.released
+        finally:
+            await q.stop(timeout=0.05)
+
+    @pytest.mark.anyio
+    async def test_failed_work_does_not_keep_its_worker(self):
+        q, started = await self._start()
+        try:
+            with pytest.raises(ValueError):
+                await (await q.schedule("boom", slot=WorkSlot(group="a")))
+
+            await asyncio.wait_for(await q.schedule("next"), timeout=1.0)
+            assert started == [ "boom", "next" ]
+        finally:
+            await q.stop(timeout=0.05)
+
+    @pytest.mark.anyio
+    async def test_groups_are_forgotten_once_their_work_started(self):
+        q, _ = await self._start()
+        try:
+            for index in range(3):
+                slot = WorkSlot(group=str(index))
+                await (await q.schedule("work", slot=slot))
+                slot.release()
+
+            await asyncio.sleep(0)
+            assert len(q._waiting_groups) == 0 and len(q._kept_slots) == 0
+        finally:
+            await q.stop(timeout=0.05)

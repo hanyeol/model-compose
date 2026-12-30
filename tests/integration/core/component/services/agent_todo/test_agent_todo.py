@@ -953,14 +953,14 @@ class TestAgentTodoComponentLifecycle:
     def test_component_creates_default_memory_storage(self):
         """A minimal config yields an in-process memory storage driver."""
         config = make_component_config()
-        comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+        comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
         assert isinstance(comp._storage, MemoryAgentTodoStorage)
 
     def test_component_creates_sqlite_storage(self):
         """An explicit sqlite config yields a SqliteAgentTodoStorage driver."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
             assert isinstance(comp._storage, SqliteAgentTodoStorage)
 
     @pytest.mark.anyio
@@ -968,7 +968,7 @@ class TestAgentTodoComponentLifecycle:
         """_start configures the SQLite DB; _stop closes it cleanly."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
 
             await comp._start()
             assert await comp._storage.load("s1") == []
@@ -979,7 +979,7 @@ class TestAgentTodoComponentLifecycle:
     async def test_run_dispatches_to_action(self, mock_context):
         """_run executes a write action end-to-end through the component."""
         config = make_component_config()
-        comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+        comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
         await comp._start()
         try:
             action_config = AgentTodoWriteActionConfig(
@@ -1003,13 +1003,13 @@ class TestAgentTodoComponentLifecycle:
 
         config = make_component_config()
         with pytest.raises(ValueError, match="Unsupported agent todo storage driver"):
-            AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+            AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
 
     def test_get_setup_requirements_sqlite_includes_aiosqlite(self):
         """SQLite driver contributes aiosqlite to setup requirements."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
             reqs = comp._get_setup_requirements()
             assert reqs is not None
             assert "aiosqlite" in reqs
@@ -1017,5 +1017,5 @@ class TestAgentTodoComponentLifecycle:
     def test_get_setup_requirements_memory_is_none(self):
         """The memory driver contributes nothing to setup requirements."""
         config = make_component_config()
-        comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), daemon=False)
+        comp = AgentTodoComponent("todo", config, make_lifecycle_global_configs(), None, daemon=False)
         assert comp._get_setup_requirements() is None

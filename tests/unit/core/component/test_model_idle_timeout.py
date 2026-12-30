@@ -24,7 +24,7 @@ import pytest
 
 from mindor.core.component.context import ComponentActionContext
 from mindor.core.component.services.model.base.common import ModelTaskDriver
-from mindor.core.component.services.model.loader import LocalModelLoader
+from mindor.core.component.services.model.loader import InProcessModelLoader
 from mindor.core.component.services.model.model import ModelComponent
 from mindor.dsl.schema.component.impl.model.tasks.text_classification.impl.huggingface import (
     HuggingfaceTextClassificationModelComponentConfig,
@@ -259,7 +259,7 @@ async def _scenario_streaming_blocks_idle_unload() -> None:
     # prepare/evict touch the original driver while run() routes through
     # the streaming replacement.
     component.driver = StreamingFakeDriver(component, component.daemon)
-    component._lifecycle_manager._loader = LocalModelLoader(component.driver)  # type: ignore[attr-defined]
+    component._lifecycle_manager._loader = InProcessModelLoader(component.driver)  # type: ignore[attr-defined]
     driver: StreamingFakeDriver = component.driver  # type: ignore[assignment]
     driver._stream_chunks = 4
     driver._stream_delay = 0.1  # total stream time = 0.4s, well past idle_timeout

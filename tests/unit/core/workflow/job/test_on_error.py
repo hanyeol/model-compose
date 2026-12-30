@@ -68,6 +68,7 @@ class _FakeConfig:
     ):
         self.retry = retry
         self.on_error = on_error
+        self.depends_on = []
 
 
 class _ScriptedJob(Job):

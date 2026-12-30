@@ -317,7 +317,7 @@ class TestAgentSkillStoreComponentLifecycle:
             "repository": "my-fs",
             "actions": [],
         })
-        comp = AgentSkillStoreComponent("skills", cfg, make_lifecycle_global_configs(), daemon=False)
+        comp = AgentSkillStoreComponent("skills", cfg, make_lifecycle_global_configs(), None, daemon=False)
 
         stub_repo = MagicMock()
         monkeypatch.setattr(comp, "_create_component", MagicMock(return_value=stub_repo))
@@ -338,7 +338,7 @@ class TestAgentSkillStoreComponentLifecycle:
             "repository": "my-fs",
             "actions": [{"id": "get_pdf", "method": "get", "name": "pdf"}],
         })
-        comp = AgentSkillStoreComponent("skills", cfg, make_lifecycle_global_configs(), daemon=False)
+        comp = AgentSkillStoreComponent("skills", cfg, make_lifecycle_global_configs(), None, daemon=False)
 
         stub_repo = make_repository()
         monkeypatch.setattr(comp, "_create_component", MagicMock(return_value=stub_repo))

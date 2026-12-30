@@ -85,7 +85,7 @@ async def test_component_virtualenv_lifecycle(venv_dir: Path, global_configs):
         ],
     )
 
-    component = create_component("venv-shell", config, global_configs, daemon=False)
+    component = create_component("venv-shell", config, global_configs, None, daemon=False)
 
     await component.setup()  # should skip — virtualenv runtime
     await component.start()
@@ -166,7 +166,7 @@ async def test_component_virtualenv_skips_injection_when_version_unchanged(
         ],
     )
 
-    component = create_component("venv-skip-injection", config, global_configs, daemon=False)
+    component = create_component("venv-skip-injection", config, global_configs, None, daemon=False)
 
     await component.setup()
     await component.start()
@@ -190,7 +190,7 @@ async def test_component_virtualenv_skips_injection_when_version_unchanged(
     from mindor.core.component.component import ComponentInstances
     ComponentInstances.pop("venv-skip-injection", None)
     component2 = create_component(
-        "venv-skip-injection", config, global_configs, daemon=False
+        "venv-skip-injection", config, global_configs, None, daemon=False
     )
     await component2.setup()
     await component2.start()

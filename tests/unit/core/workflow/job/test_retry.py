@@ -42,6 +42,7 @@ class _FakeConfig:
     def __init__(self, retry: Optional[JobRetryConfig] = None):
         self.retry = retry
         self.on_error = None
+        self.depends_on = []
 
 
 class _ScriptedJob(Job):

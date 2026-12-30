@@ -8,48 +8,55 @@ repeated invocations with the same payload correlate.
 
 import pytest
 
-from mindor.core.component.services.agent import AgentAction, _stable_tool_call_id
+from mindor.core.component.services.agent import AgentAction
+
+
+def _action():
+    return AgentAction.__new__(AgentAction)
+
+
+def _build_id(name, arguments):
+    return _action()._build_tool_call_id(name, arguments)
 
 
 def _extract(message):
-    stub = AgentAction.__new__(AgentAction)
-    return stub._extract_tool_calls(message)
+    return _action()._extract_tool_calls(message)
 
 
 class TestStableToolCallId:
     def test_same_input_produces_same_id(self):
-        a = _stable_tool_call_id("get_weather", {"city": "Seoul", "unit": "celsius"})
-        b = _stable_tool_call_id("get_weather", {"city": "Seoul", "unit": "celsius"})
+        a = _build_id("get_weather", {"city": "Seoul", "unit": "celsius"})
+        b = _build_id("get_weather", {"city": "Seoul", "unit": "celsius"})
         assert a == b
 
     def test_key_order_is_irrelevant(self):
-        a = _stable_tool_call_id("get_weather", {"city": "Seoul", "unit": "celsius"})
-        b = _stable_tool_call_id("get_weather", {"unit": "celsius", "city": "Seoul"})
+        a = _build_id("get_weather", {"city": "Seoul", "unit": "celsius"})
+        b = _build_id("get_weather", {"unit": "celsius", "city": "Seoul"})
         assert a == b
 
     def test_different_arguments_produce_different_ids(self):
-        a = _stable_tool_call_id("get_weather", {"city": "Seoul"})
-        b = _stable_tool_call_id("get_weather", {"city": "Busan"})
+        a = _build_id("get_weather", {"city": "Seoul"})
+        b = _build_id("get_weather", {"city": "Busan"})
         assert a != b
 
     def test_different_name_produces_different_id(self):
-        a = _stable_tool_call_id("get_weather", {"city": "Seoul"})
-        b = _stable_tool_call_id("get_time", {"city": "Seoul"})
+        a = _build_id("get_weather", {"city": "Seoul"})
+        b = _build_id("get_time", {"city": "Seoul"})
         assert a != b
 
     def test_empty_arguments(self):
-        result = _stable_tool_call_id("ping", {})
+        result = _build_id("ping", {})
         assert result.startswith("call_")
         assert len(result) == len("call_") + 16
 
     def test_non_ascii_arguments(self):
-        a = _stable_tool_call_id("get_weather", {"도시": "서울"})
-        b = _stable_tool_call_id("get_weather", {"도시": "서울"})
+        a = _build_id("get_weather", {"도시": "서울"})
+        b = _build_id("get_weather", {"도시": "서울"})
         assert a == b
         assert a.startswith("call_")
 
     def test_id_shape(self):
-        result = _stable_tool_call_id("x", {})
+        result = _build_id("x", {})
         assert result.startswith("call_")
         hex_part = result[len("call_"):]
         assert len(hex_part) == 16

@@ -1,5 +1,6 @@
 """Tests for the WebSocketManager used by the HTTP server controller adapter."""
 
+import asyncio
 import inspect
 import json
 from typing import Annotated, Optional, get_args, get_type_hints
@@ -544,6 +545,7 @@ class FakeWebSocket:
     def __init__(self):
         import asyncio
 
+        self.headers = {}
         self.inbox = asyncio.Queue()
         self.sent = []
         self._changed = asyncio.Event()
@@ -761,3 +763,66 @@ class TestWebSocketStreamPull:
         ws.push("ping", message_id="p1")
         await ws.wait_for(lambda sent: "pong" in [m["type"] for m in sent])
         await self._disconnect(ws, loop)
+
+
+class TestCorsOrigins:
+    async def _allowed(self, origins: Optional[str], requested: list) -> list:
+        httpx = pytest.importorskip("httpx")
+        config = HttpServerControllerAdapterConfig(type=ControllerAdapterType.HTTP_SERVER, websocket=False, origins=origins)
+        adapter = HttpServerControllerAdapterService(config, MagicMock(workflow_schemas={}), daemon=False)
+        await adapter._setup()
+
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=adapter.app), base_url="http://test") as client:
+            responses = [ await client.get("/health", headers={ "Origin": origin }) for origin in requested ]
+
+        return [ origin for origin, response in zip(requested, responses) if "access-control-allow-origin" in response.headers ]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("origins, allowed", [
+        ("https://a.example",                      [ "https://a.example" ]),
+        ("https://a.example,https://b.example",    [ "https://a.example", "https://b.example" ]),
+        (" https://a.example , https://b.example ,", [ "https://a.example", "https://b.example" ]),
+        ("*",                                      [ "https://a.example", "https://b.example", "https://c.example" ]),
+        (None,                                     []),
+    ], ids=[ "single", "comma-separated", "surrounding-spaces", "wildcard", "none" ])
+    async def test_only_listed_origins_are_allowed(self, origins, allowed):
+        requested = [ "https://a.example", "https://b.example", "https://c.example" ]
+
+        assert await self._allowed(origins, requested) == allowed
+
+
+class TestWebSocketOrigins:
+    """Browsers don't apply CORS to WebSocket, so the server has to check `origins` itself."""
+
+    @staticmethod
+    def _connects(origins: Optional[str], headers: dict) -> bool:
+        from starlette.testclient import TestClient
+        from starlette.websockets import WebSocketDisconnect
+
+        config = HttpServerControllerAdapterConfig(type=ControllerAdapterType.HTTP_SERVER, origins=origins)
+        adapter = HttpServerControllerAdapterService(config, MagicMock(workflow_schemas={}), daemon=False)
+        asyncio.run(adapter._setup())
+
+        try:
+            with TestClient(adapter.app, base_url="http://app.example:8080").websocket_connect("/ws", headers=headers) as websocket:
+                websocket.send_json({ "type": "ping" })
+                return websocket.receive_json()["type"] == "pong"
+        except WebSocketDisconnect as e:
+            assert e.code == 4403
+            return False
+
+    @pytest.mark.parametrize("origins, origin, allowed", [
+        ("https://a.example",                   "https://a.example",       True),
+        ("https://a.example,https://b.example", "https://b.example",       True),
+        ("https://a.example",                   "https://evil.example",    False),
+        ("https://a.example",                   "null",                    False),
+        ("*",                                   "https://evil.example",    True),
+        (None,                                  "https://evil.example",    False),
+        (None,                                  "http://app.example:8080", True),
+        (None,                                  "http://app.example:9090", False),
+    ], ids=[ "listed", "second-listed", "unlisted", "opaque", "wildcard", "none", "same-origin", "same-host-other-port" ])
+    def test_browser_origin(self, origins, origin, allowed):
+        assert self._connects(origins, { "Origin": origin, "Host": "app.example:8080" }) is allowed
+
+    def test_client_without_origin_is_not_a_browser(self):
+        assert self._connects("https://a.example", {})

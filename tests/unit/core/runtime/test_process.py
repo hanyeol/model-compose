@@ -9,6 +9,7 @@ point via `target`/`args`.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 from multiprocessing import Queue
@@ -48,6 +49,11 @@ def _sleep_forever() -> None:
 
 def _read_env_var(out_q: Queue, name: str) -> None:
     out_q.put(os.environ.get(name, "<missing>"))
+
+
+def _dump_env_vars(path: str, names: tuple) -> None:
+    with open(path, "w") as file:
+        json.dump({ name: os.environ.get(name) for name in names }, file)
 
 
 # ---------------------------------------------------------------------------
@@ -100,7 +106,6 @@ class TestLocalProcessRuntimeLifecycle:
 
     @pytest.mark.anyio
     async def test_env_overrides_propagate_to_child(self):
-        # LocalProcessRuntime updates the parent's `os.environ`; the child inherits.
         out_q: Queue = Queue()
         runtime = LocalProcessRuntime(
             entrypoint=_read_env_var,
@@ -112,7 +117,41 @@ class TestLocalProcessRuntimeLifecycle:
             assert out_q.get(timeout=5.0) == "from-config"
         finally:
             await runtime.stop()
-            os.environ.pop("MINDOR_TEST_VAR", None)
+
+    @pytest.mark.anyio
+    async def test_env_overrides_do_not_leak_into_the_parent(self, monkeypatch, tmp_path):
+        # Anything left in the controller's environment is inherited by every
+        # component started afterwards, secrets and CUDA_VISIBLE_DEVICES included.
+        monkeypatch.delenv("MINDOR_TEST_NEW", raising=False)
+        monkeypatch.setenv("MINDOR_TEST_EXISTING", "from-parent")
+        output = tmp_path / "env.json"
+
+        runtime = LocalProcessRuntime(
+            entrypoint=_dump_env_vars,
+            args=(str(output), ("MINDOR_TEST_NEW", "MINDOR_TEST_EXISTING")),
+            config=_config(env={"MINDOR_TEST_NEW": "from-config", "MINDOR_TEST_EXISTING": "from-config"}),
+        )
+        await runtime.start()
+        runtime.subprocess.join(timeout=30.0)
+        await runtime.stop()
+
+        assert json.loads(output.read_text()) == {"MINDOR_TEST_NEW": "from-config", "MINDOR_TEST_EXISTING": "from-config"}
+        assert "MINDOR_TEST_NEW" not in os.environ
+        assert os.environ["MINDOR_TEST_EXISTING"] == "from-parent"
+
+    @pytest.mark.anyio
+    async def test_env_is_restored_when_spawning_fails(self, monkeypatch):
+        monkeypatch.delenv("MINDOR_TEST_NEW", raising=False)
+        runtime = LocalProcessRuntime(
+            entrypoint=lambda: None, # not picklable, so `spawn` raises
+            args=(),
+            config=_config(env={"MINDOR_TEST_NEW": "from-config"}),
+        )
+
+        with pytest.raises(Exception):
+            await runtime.start()
+
+        assert "MINDOR_TEST_NEW" not in os.environ
 
     @pytest.mark.anyio
     async def test_stop_is_safe_before_start(self):

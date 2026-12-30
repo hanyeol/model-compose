@@ -462,7 +462,7 @@ def make_action(action_config, component_config, global_configs=None):
 
         if summary_component is None and global_configs is not None and not isinstance(global_configs, MagicMock):
             _, resolved_config = ComponentResolver(global_configs.components).resolve(summary_component_id)
-            summary_component = create_component(summary_component_id, resolved_config, global_configs, daemon=False)
+            summary_component = create_component(summary_component_id, resolved_config, global_configs, None, daemon=False)
 
     return AgentMemoryAction(make_mock_action_owner(), action_config, component_config.window, component_config.summary, summary_component)
 
@@ -1354,7 +1354,7 @@ class TestAgentMemoryComponentLifecycle:
         """A minimal config produces SQLite storage + memory buffer instances."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), None, daemon=False)
             assert isinstance(comp._buffer, MemoryAgentMemoryBuffer)
             assert isinstance(comp._storage, SqliteAgentMemoryStorage)
 
@@ -1363,7 +1363,7 @@ class TestAgentMemoryComponentLifecycle:
         """_start sets up buffer+storage; _stop closes them cleanly."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), None, daemon=False)
 
             await comp._start()
             # Storage usable after setup
@@ -1378,7 +1378,7 @@ class TestAgentMemoryComponentLifecycle:
         """_run executes a load action end-to-end through the component."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), None, daemon=False)
             await comp._start()
             try:
                 action_config = AgentMemoryLoadActionConfig(method="load", session_id="s1")
@@ -1396,7 +1396,7 @@ class TestAgentMemoryComponentLifecycle:
 
         config = make_component_config()
         with pytest.raises(ValueError, match="Unsupported agent memory buffer driver"):
-            AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), daemon=False)
+            AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), None, daemon=False)
 
     def test_unsupported_storage_driver_raises(self, monkeypatch):
         """An empty storage registry should raise a clear ValueError."""
@@ -1406,14 +1406,14 @@ class TestAgentMemoryComponentLifecycle:
 
         config = make_component_config()
         with pytest.raises(ValueError, match="Unsupported agent memory storage driver"):
-            AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), daemon=False)
+            AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), None, daemon=False)
 
     @pytest.mark.anyio
     async def test_get_setup_requirements_aggregates(self):
         """_get_setup_requirements combines buffer + storage requirements into a flat list."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_component_config(storage={"driver": "sqlite", "path": os.path.join(tmpdir, "c.db")})
-            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), daemon=False)
+            comp = AgentMemoryComponent("mem", config, make_lifecycle_global_configs(), None, daemon=False)
             reqs = comp._get_setup_requirements()
             # SQLite storage contributes aiosqlite; memory buffer contributes nothing.
             assert reqs is not None

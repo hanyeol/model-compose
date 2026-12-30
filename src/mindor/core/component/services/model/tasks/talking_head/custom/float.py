@@ -18,6 +18,7 @@ from PIL import Image as PILImage
 import os, tempfile, argparse
 
 if TYPE_CHECKING:
+    from float_talker.generate import InferenceAgent
     import torch
 
 class FloatTalkingHeadTaskAction(TalkingHeadTaskAction):
@@ -29,12 +30,12 @@ class FloatTalkingHeadTaskAction(TalkingHeadTaskAction):
         owner: ComponentService,
         config: FloatTalkingHeadModelActionConfig,
         driver: FloatTalkingHeadTaskDriver,
-        agent: Any,
+        agent: InferenceAgent,
         device: torch.device
     ):
         super().__init__(owner, config, driver)
 
-        self.agent: Any = agent
+        self.agent: InferenceAgent = agent
         self.device: torch.device = device
 
     async def _resolve_params(self, context: ComponentActionContext) -> Dict[str, Any]:
@@ -129,7 +130,7 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
     def __init__(self, owner: ComponentService, daemon: bool):
         super().__init__(owner, daemon)
 
-        self.agent: Optional[Any] = None
+        self.agent: Optional[InferenceAgent] = None
         self.device: Optional[torch.device] = None
 
     def _get_setup_requirements(self) -> Optional[List[Union[str, Tuple[str, List[str]]]]]:
@@ -175,14 +176,14 @@ class FloatTalkingHeadTaskDriver(ModelTaskDriver):
         self.agent = None
         self.device = None
 
-    async def _load_pipeline(self) -> Tuple[Any, torch.device]:
+    async def _load_pipeline(self) -> Tuple[InferenceAgent, torch.device]:
         from float_talker.generate import InferenceAgent
         from float_talker.options.base_options import BaseOptions
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
         device = self._resolve_device(self.config.device)
 
-        def _load() -> Any:
+        def _load() -> InferenceAgent:
             # BaseOptions parses argparse from sys.argv, so hand it a synthetic
             # argv that points every checkpoint path at the user-provided dir.
             parser = BaseOptions().initialize(argparse.ArgumentParser())

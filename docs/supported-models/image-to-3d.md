@@ -1,6 +1,6 @@
 # `image-to-3d`
 
-Custom families: `anigen`, `pixal3d`, `pixal3d-mv`, `world-mirror`, `hi3d`, `triposplat`, `idol`. **All seven require `runtime: virtualenv`**. Pick `anigen` for rigged characters, `pixal3d` / `pixal3d-mv` for PBR meshes (single-view or posed multi-view), `world-mirror` for scene-scale multi-view reconstruction, `triposplat` or `idol` for 3DGS, and `hi3d` to refine a coarse mesh another component produced.
+Custom families: `anigen`, `pixal3d`, `pixal3d-mv`, `world-mirror`, `map-anything`, `hi3d`, `triposplat`, `idol`. **All eight require `runtime: virtualenv`**. Pick `anigen` for rigged characters, `pixal3d` / `pixal3d-mv` for PBR meshes (single-view or posed multi-view), `world-mirror` for scene-scale Gaussian-splat reconstruction, `map-anything` for metric point-cloud + camera reconstruction, `triposplat` or `idol` for 3DGS, and `hi3d` to refine a coarse mesh another component produced.
 
 ---
 
@@ -145,6 +145,42 @@ Tencent HY-World 2.0's feed-forward reconstruction head (ICML 2026). Takes multi
         apply_sky_mask: ${input.apply_sky_mask as boolean | true}
         compress_pts_max_points: ${input.compress_pts_max_points as integer | 2000000}
         compress_gs_max_points: ${input.compress_gs_max_points as integer | 5000000}
+  ```
+
+---
+
+### MapAnything
+
+Meta's feed-forward metric 3D reconstructor. One transformer forward pass over a set of unposed images regresses world-frame pointmaps, intrinsics, cam2world poses, Z-depth, and pixel confidence — all at real-world scale. Scene-scale like WorldMirror, but biased to **metric point cloud + cameras** rather than Gaussian splats; ideal when downstream steps want measurements or alignment across scenes. Default repo is the Apache-2.0 variant; swap to `facebook/map-anything` for the headline CC-BY-NC checkpoint.
+
+- **Checkpoints**: `facebook/map-anything-apache` (default), `facebook/map-anything`, `-v1` variants
+- **Format / Driver**: `safetensors` / `custom` (`map-anything`)
+- **Devices**: CUDA (Ampere+ recommended for bf16)
+- **Runtime**: `virtualenv` (installs `mapanything` from the GitHub repo via `pip install -e .`)
+- **Demands (estimated)**: ~12-16 GB VRAM for 4-8 views at default resolution with `memory_efficient_inference: true` and `amp_dtype: bf16`
+- **License**: Apache-2.0 (`-apache` checkpoints); CC-BY-NC-4.0 (headline checkpoints)
+- **YAML snippet**:
+  ```yaml
+  component:
+    type: model
+    task: image-to-3d
+    driver: custom
+    family: map-anything
+    model: facebook/map-anything-apache  # or facebook/map-anything (CC-BY-NC)
+    device: cuda
+    runtime: virtualenv
+    max_concurrent_count: 1
+    action:
+      image: ${input.image as image[]}
+      return_points: ${input.return_points as boolean | true}
+      return_cameras: ${input.return_cameras as boolean | true}
+      return_depth: ${input.return_depth as boolean | false}
+      return_confidence: ${input.return_confidence as boolean | false}
+      params:
+        amp_dtype: ${input.amp_dtype as string | bf16}  # bf16 | fp16 | fp32
+        memory_efficient_inference: ${input.memory_efficient_inference as boolean | true}
+        apply_confidence_mask: ${input.apply_confidence_mask as boolean | false}
+        confidence_percentile: ${input.confidence_percentile as number | 10.0}
   ```
 
 ---

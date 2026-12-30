@@ -1263,6 +1263,7 @@ Concurrency control is possible at two levels:
 
 **Component Level** (`component.max_concurrent_count`):
 - Limits concurrent calls to a specific component
+- A streaming action counts until its stream ends, or until nobody has read the stream for 30 seconds
 - Can be set independently for each component
 - Use when protecting specific resources like GPU, external API rate limits
 

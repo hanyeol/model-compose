@@ -615,6 +615,8 @@ jobs:
 
 Any exception raised by the job body is retried up to `max_attempt_count` times.
 
+When the job's output is a stream, `retry` and `on_error` cover failures up to its first chunk; after that the error reaches whoever reads the stream. A job that already read a stream from another job is not retried, because the stream can't be read again.
+
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `max_attempt_count` | `int` | `1` | Total attempts including the first, before falling through to `on_error`. Must be ≥ 1. |

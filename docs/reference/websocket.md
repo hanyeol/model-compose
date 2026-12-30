@@ -519,6 +519,7 @@ Each stream uses a **credit=1** model: the consumer must send one `stream_pull` 
 
 | Code | Reason |
 |------|--------|
+| `4403` | Browser origin not allowed by the adapter's `origins` |
 | `4409` | Session already connected (duplicate `session` parameter) |
 | `4429` | Connection limit reached (`max_connection_count` exceeded) |
 

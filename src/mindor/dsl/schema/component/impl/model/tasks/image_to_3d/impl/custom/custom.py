@@ -7,6 +7,7 @@ from .world_mirror import WorldMirrorImageTo3DModelComponentConfig
 from .hi3d import Hi3DImageTo3DModelComponentConfig
 from .triposplat import TripoSplatImageTo3DModelComponentConfig
 from .idol import IdolImageTo3DModelComponentConfig
+from .map_anything import MapAnythingImageTo3DModelComponentConfig
 
 CustomImageTo3DModelComponentConfig = Annotated[
     Union[
@@ -17,6 +18,7 @@ CustomImageTo3DModelComponentConfig = Annotated[
         Hi3DImageTo3DModelComponentConfig,
         TripoSplatImageTo3DModelComponentConfig,
         IdolImageTo3DModelComponentConfig,
+        MapAnythingImageTo3DModelComponentConfig,
     ],
     Field(discriminator="family")
 ]

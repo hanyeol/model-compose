@@ -8,3 +8,4 @@ class ImageTo3DModelFamily(str, Enum):
     HI3D        = "hi3d"
     TRIPOSPLAT  = "triposplat"
     IDOL        = "idol"
+    MAP_ANYTHING = "map-anything"

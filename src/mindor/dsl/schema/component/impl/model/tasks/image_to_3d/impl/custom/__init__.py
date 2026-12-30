@@ -6,4 +6,5 @@ from .world_mirror import *
 from .hi3d import *
 from .triposplat import *
 from .idol import *
+from .map_anything import *
 from .custom import *

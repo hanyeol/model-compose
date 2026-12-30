@@ -35,4 +35,8 @@ class CustomImageTo3DTaskDriver:
             from .idol import IdolImageTo3DTaskDriver
             return IdolImageTo3DTaskDriver(owner, daemon)
 
+        if config.family == ImageTo3DModelFamily.MAP_ANYTHING:
+            from .map_anything import MapAnythingImageTo3DTaskDriver
+            return MapAnythingImageTo3DTaskDriver(owner, daemon)
+
         raise ValueError(f"Unknown family: {config.family}")

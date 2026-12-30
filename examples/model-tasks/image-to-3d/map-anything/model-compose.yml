@@ -1,0 +1,41 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: MapAnything Metric 3D Reconstruction
+  description: Reconstruct a metric 3D scene (world-frame point cloud + per-view cameras) from a set of images using Meta's MapAnything.
+  job:
+    input: ${input}
+    output: ${output}
+
+component:
+  type: model
+  task: image-to-3d
+  driver: custom
+  family: map-anything
+  device: cuda
+  # The default repository is `facebook/map-anything-apache` (Apache 2.0). Switch to `facebook/map-anything` for the headline (CC-BY-NC) checkpoint.
+  # model: facebook/map-anything
+  max_concurrent_count: 1
+  # MapAnything installs `mapanything` from source along with pinned uniception / hydra-core / plyfile / pillow-heif deps. A dedicated venv keeps that from colliding with the controller's own stack.
+  runtime: virtualenv
+  action:
+    image: ${input.image as image[]}
+    return_points: ${input.return_points as boolean | true}
+    return_cameras: ${input.return_cameras as boolean | true}
+    return_depth: ${input.return_depth as boolean | false}
+    return_confidence: ${input.return_confidence as boolean | false}
+    params:
+      # bf16 recommended on Ampere+ GPUs; falls back to fp16 if bf16 is unsupported. Set to `fp32` for exact reproducibility.
+      amp_dtype: ${input.amp_dtype as string | bf16}
+      # Trades speed for peak VRAM in the dense prediction heads — lets large view counts fit on consumer GPUs.
+      memory_efficient_inference: ${input.memory_efficient_inference as boolean | true}
+      # Drop the lowest-confidence percentile of per-pixel predictions before fusing the world-frame point cloud.
+      apply_confidence_mask: ${input.apply_confidence_mask as boolean | false}
+      confidence_percentile: ${input.confidence_percentile as number | 10.0}

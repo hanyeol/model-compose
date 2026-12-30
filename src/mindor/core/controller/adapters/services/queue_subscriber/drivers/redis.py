@@ -57,6 +57,7 @@ class RedisCommonQueueSubscriberControllerAdapterService(CommonQueueSubscriberCo
             db=self.config.database,
             password=self.config.password,
             decode_responses=False,
+            socket_timeout=None, # redis-py 8 defaults to 5s, which aborts blocking reads (XREAD, BRPOP).
         )
 
         self._blob_ttl = int(parse_time(self.config.blob_ttl)) if self.config.blob_ttl is not None else 3600

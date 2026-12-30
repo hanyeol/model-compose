@@ -43,6 +43,7 @@ class RedisControllerQueueService(CommonControllerQueueService):
             db=self.config.database,
             password=self.config.password,
             decode_responses=False,
+            socket_timeout=None, # redis-py 8 defaults to 5s, which aborts blocking reads (XREAD, BRPOP).
         )
 
         self._timeout = self._resolve_timeout()

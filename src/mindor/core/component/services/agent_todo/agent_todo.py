@@ -3,12 +3,12 @@ from __future__ import annotations
 from typing import Any, Optional, Union, Tuple, List, Dict
 from mindor.dsl.schema.component import AgentTodoComponentConfig, AgentTodoStorageDriverType
 from mindor.dsl.schema.action import (
-from mindor.core.machine.service import MachineService
     ActionConfig,
     AgentTodoActionConfig,
     AgentTodoActionMethod,
     AgentTodoItemStatus,
 )
+from mindor.core.machine.service import MachineService
 from ...action.base import ComponentAction
 from ...base import ComponentService, ComponentType, ComponentGlobalConfigs, register_component
 from ...context import ComponentActionContext

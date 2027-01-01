@@ -23,4 +23,8 @@ class CustomSpeechToTextTaskDriver:
             from .vibevoice import VibeVoiceSpeechToTextTaskDriver
             return VibeVoiceSpeechToTextTaskDriver(owner, daemon)
 
+        if config.family == SpeechToTextModelFamily.TINY_ASR:
+            from .tiny_asr import TinyAsrSpeechToTextTaskDriver
+            return TinyAsrSpeechToTextTaskDriver(owner, daemon)
+
         raise ValueError(f"Unknown family: {config.family}")

@@ -12,6 +12,8 @@ class ImageSimilarityRegionConfig(BaseModel):
 class ImageSimilarityAnalyzerActionConfig(CommonActionConfig):
     image: Union[str, List[str]] = Field(..., description="Current image whose similarity to the reference is measured.")
     reference: Union[str, List[str]] = Field(..., description="Reference image the current image is scored against.")
+    image_depth: Optional[Union[str, List[str]]] = Field(default=None, description="Depth map of the current image (PIL L-mode); pair with reference_depth to enable depth comparison.")
+    reference_depth: Optional[Union[str, List[str]]] = Field(default=None, description="Depth map of the reference image (PIL L-mode); pair with image_depth to enable depth comparison.")
     regions: Optional[Union[List[Union[ImageSimilarityRegionConfig, str]], str]] = Field(default=None, description="Manual regions of interest; omit to auto-segment the reference.")
     align: Union[bool, str] = Field(default=False, description="Whether to globally align the image to the reference before scoring.")
     goal_score: Union[int, str] = Field(default=90, description="Region score at which a region is flagged as passing (0-100).")

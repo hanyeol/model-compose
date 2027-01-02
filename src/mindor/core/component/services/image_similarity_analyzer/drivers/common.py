@@ -15,17 +15,22 @@ class ImageSimilarityAnalyzerAction(ComponentAction):
     config: ImageSimilarityAnalyzerActionConfig
 
     async def run(self, context: ComponentActionContext) -> Any:
-        image     = await context.render_image(self.config.image)
-        reference = await context.render_image(self.config.reference)
+        image           = await context.render_image(self.config.image)
+        reference       = await context.render_image(self.config.reference)
+        image_depth     = await context.render_image(self.config.image_depth)
+        reference_depth = await context.render_image(self.config.reference_depth)
 
         params = await self._resolve_params(context)
 
         if isinstance(image, list) or isinstance(reference, list):
             raise ValueError("image-similarity-analyzer takes a single image/reference pair per action call.")
 
+        if (image_depth is None) != (reference_depth is None):
+            raise ValueError("image_depth and reference_depth must be provided together.")
+
         is_direct_output = not self.config.output or self.config.output == "${result}"
 
-        result = await self._analyze(image, reference, params, context.cancellation_token)
+        result = await self._analyze(image, reference, image_depth, reference_depth, params, context.cancellation_token)
         context.register_source("result", result)
 
         return (await context.render_variable(self.config.output)) if not is_direct_output else result
@@ -96,6 +101,8 @@ class ImageSimilarityAnalyzerAction(ComponentAction):
         self,
         image: PILImage.Image,
         reference: PILImage.Image,
+        image_depth: Optional[PILImage.Image],
+        reference_depth: Optional[PILImage.Image],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Dict[str, Any]:

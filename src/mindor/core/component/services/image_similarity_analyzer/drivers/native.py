@@ -45,6 +45,10 @@ class ImageSimilarityComparator:
     _HOTSPOT_BLUR_SHARE    = 0.004   # Gaussian sigma for hotspot detection, relative to the long edge
     _HOTSPOT_DELTA_E       = 10      # per-pixel ΔE threshold forming the hotspot mask
     _HOTSPOT_NAME_DELTA_E  = 18      # above this ΔE the hotspot is described as a color-name swap
+    _DEPTH_FOREGROUND_FAR  = 0.15    # pixels closer than this share of the depth range count as foreground
+    _DEPTH_FIT_ITERATIONS  = 12      # rounds of iteratively-reweighted least squares aligning the two depth scales
+    _DEPTH_MIN_AREA_SHARE  = 0.001   # regions covering less than this share of the canvas are skipped
+    _DEPTH_VALID_MIN_SHARE = 0.01    # at least this share of the canvas must agree on region + foreground to attempt a fit
     _HUE_STEPS             = (
         ( 48, "red"    ),
         ( 85, "orange" ),
@@ -56,9 +60,17 @@ class ImageSimilarityComparator:
         (361, "red"    ),
     )
 
-    def __init__(self, image: PILImage.Image, reference: PILImage.Image):
+    def __init__(
+        self,
+        image: PILImage.Image,
+        reference: PILImage.Image,
+        image_depth: Optional[PILImage.Image] = None,
+        reference_depth: Optional[PILImage.Image] = None,
+    ):
         self.image = image
         self.reference = reference
+        self.image_depth = image_depth
+        self.reference_depth = reference_depth
 
     def compare(self, params: Dict[str, Any]) -> Dict[str, Any]:
         import numpy as np
@@ -78,15 +90,18 @@ class ImageSimilarityComparator:
         reference_array = np.asarray(reference_rgb, dtype=np.float64) / 255.0
         image_array     = np.asarray(aligned_source, dtype=np.float64) / 255.0
 
+        reference_depth_array = self._depth_array_from_image(self.reference_depth, width, height)
+        image_depth_array     = self._depth_array_from_image(self.image_depth, width, height)
+
         region_configs = params["regions"]
 
         if region_configs is not None:
             regions, region_map, scale_factor, region_names_by_id = self._measure_manual_regions(
-                reference_array, image_array, region_configs, params,
+                reference_array, image_array, reference_depth_array, image_depth_array, region_configs, params,
             )
         else:
             regions, region_map, scale_factor, region_names_by_id = self._measure_auto_regions(
-                reference_array, image_array, params,
+                reference_array, image_array, reference_depth_array, image_depth_array, params,
             )
 
         overall_score = self._aggregate_overall_score(regions)
@@ -112,12 +127,17 @@ class ImageSimilarityComparator:
         if alignment is not None:
             result["alignment"] = self._describe_alignment(alignment)
 
+        if reference_depth_array is not None and image_depth_array is not None:
+            result["depth_mean_abs_offset"] = self._aggregate_depth_offsets(regions)
+
         return result
 
     def _measure_auto_regions(
         self,
         reference_array: np.ndarray,
         image_array: np.ndarray,
+        reference_depth_array: Optional[np.ndarray],
+        image_depth_array: Optional[np.ndarray],
         params: Dict[str, Any],
     ) -> Tuple[List[Dict[str, Any]], Optional[np.ndarray], int, Dict[int, str]]:
         import numpy as np
@@ -218,6 +238,7 @@ class ImageSimilarityComparator:
                 include_mask=params["return_mask"],
                 goal_score=params["goal_score"],
             ))
+            regions[-1]["_region_id"] = region_id
             region_names_by_id[region_id] = region_name
 
         regions.sort(key=lambda entry: entry["score"] if entry["score"] is not None else 0.0)
@@ -225,12 +246,23 @@ class ImageSimilarityComparator:
         if params["max_region_count"] is not None:
             regions = regions[:params["max_region_count"]]
 
+        if reference_depth_array is not None and image_depth_array is not None:
+            self._attach_depth_offsets_auto(
+                regions, reference_depth_array, image_depth_array,
+                reference_assignment, image_assignment, scale_factor,
+            )
+
+        for region in regions:
+            region.pop("_region_id", None)
+
         return regions, image_assignment, scale_factor, region_names_by_id
 
     def _measure_manual_regions(
         self,
         reference_array: np.ndarray,
         image_array: np.ndarray,
+        reference_depth_array: Optional[np.ndarray],
+        image_depth_array: Optional[np.ndarray],
         region_configs: List[Dict[str, Any]],
         params: Dict[str, Any],
     ) -> Tuple[List[Dict[str, Any]], Optional[np.ndarray], int, Dict[int, str]]:
@@ -245,6 +277,7 @@ class ImageSimilarityComparator:
         blur_scale = long_edge / self._MEASURE_LONG_EDGE
 
         regions: List[Dict[str, Any]] = []
+        region_mask_pairs: List[Tuple[np.ndarray, np.ndarray]] = []
 
         for index, region_config in enumerate(region_configs):
             polygon = region_config["polygon"]
@@ -325,6 +358,10 @@ class ImageSimilarityComparator:
                 include_mask=params["return_mask"],
                 goal_score=params["goal_score"],
             ))
+            region_mask_pairs.append((global_mask, global_aligned))
+
+        if reference_depth_array is not None and image_depth_array is not None:
+            self._attach_depth_offsets_manual(regions, reference_depth_array, image_depth_array, region_mask_pairs)
 
         regions.sort(key=lambda entry: entry["score"] if entry["score"] is not None else 0.0)
         return regions, None, 1, {}
@@ -655,6 +692,143 @@ class ImageSimilarityComparator:
         if min_area is None:
             return None
         return max(1, min_area // (scale_factor ** 2))
+
+    def _depth_array_from_image(
+        self,
+        depth: Optional[PILImage.Image],
+        width: int,
+        height: int,
+    ) -> Optional[np.ndarray]:
+        import numpy as np
+        from PIL import Image as PILImage
+
+        if depth is None:
+            return None
+
+        if depth.size != (width, height):
+            depth = depth.resize((width, height), PILImage.BILINEAR)
+
+        return np.asarray(depth.convert("L"), dtype=np.float64)
+
+    def _attach_depth_offsets_auto(
+        self,
+        regions: List[Dict[str, Any]],
+        reference_depth: np.ndarray,
+        image_depth: np.ndarray,
+        reference_assignment: np.ndarray,
+        image_assignment: np.ndarray,
+        scale_factor: int,
+    ) -> None:
+        import numpy as np
+
+        height, width = reference_depth.shape
+        reference_map = reference_assignment.repeat(scale_factor, axis=0).repeat(scale_factor, axis=1)[:height, :width]
+        image_map     = image_assignment.repeat(scale_factor, axis=0).repeat(scale_factor, axis=1)[:height, :width]
+
+        plain_region_ids = [ region["_region_id"] for region in regions if region["is_plain_background"] ]
+        in_foreground = self._is_near_foreground(reference_depth) & self._is_near_foreground(image_depth)
+        valid = in_foreground & (reference_map == image_map) & ~np.isin(reference_map, plain_region_ids)
+
+        total_pixels = height * width
+
+        if valid.sum() < total_pixels * self._DEPTH_VALID_MIN_SHARE:
+            return
+
+        fit = self._fit_depth_maps(reference_depth[valid], image_depth[valid])
+
+        for region in regions:
+            region_valid = valid & (reference_map == region["_region_id"])
+
+            if region_valid.sum() < total_pixels * self._DEPTH_MIN_AREA_SHARE:
+                continue
+
+            region["depth_offset"] = self._depth_offset_in(region_valid, reference_depth, image_depth, fit)
+
+    def _attach_depth_offsets_manual(
+        self,
+        regions: List[Dict[str, Any]],
+        reference_depth: np.ndarray,
+        image_depth: np.ndarray,
+        region_mask_pairs: List[Tuple[np.ndarray, np.ndarray]],
+    ) -> None:
+        import numpy as np
+
+        height, width = reference_depth.shape
+        in_foreground = self._is_near_foreground(reference_depth) & self._is_near_foreground(image_depth)
+        per_region_valid = [
+            in_foreground & reference_mask & image_mask
+            for reference_mask, image_mask in region_mask_pairs
+        ]
+        valid = np.zeros_like(in_foreground)
+        for region_valid in per_region_valid:
+            valid |= region_valid
+
+        total_pixels = height * width
+
+        if valid.sum() < total_pixels * self._DEPTH_VALID_MIN_SHARE:
+            return
+
+        fit = self._fit_depth_maps(reference_depth[valid], image_depth[valid])
+
+        for region, region_valid in zip(regions, per_region_valid):
+            if region_valid.sum() < total_pixels * self._DEPTH_MIN_AREA_SHARE:
+                continue
+
+            region["depth_offset"] = self._depth_offset_in(region_valid, reference_depth, image_depth, fit)
+
+    def _depth_offset_in(
+        self,
+        region_valid: np.ndarray,
+        reference_depth: np.ndarray,
+        image_depth: np.ndarray,
+        fit: Tuple[float, float, float, float],
+    ) -> float:
+        import numpy as np
+
+        scale, image_center, reference_center, span = fit
+        residual = (scale * (image_depth[region_valid] - image_center) + reference_center - reference_depth[region_valid]) / max(span, 1e-9) * 100.0
+
+        return round(float(residual.mean()), 1)
+
+    def _fit_depth_maps(
+        self,
+        reference_values: np.ndarray,
+        image_values: np.ndarray,
+    ) -> Tuple[float, float, float, float]:
+        import numpy as np
+
+        weights = np.ones(len(image_values))
+        scale: float = 1.0
+        image_center: float = 0.0
+        reference_center: float = 0.0
+
+        for _ in range(self._DEPTH_FIT_ITERATIONS):
+            image_center     = float(np.average(image_values, weights=weights))
+            reference_center = float(np.average(reference_values, weights=weights))
+            covariance = float(np.average((image_values - image_center) * (reference_values - reference_center), weights=weights))
+            variance   = float(max(np.average((image_values - image_center) ** 2, weights=weights), 1e-12))
+            scale = covariance / variance
+            residual = np.abs(scale * (image_values - image_center) + reference_center - reference_values)
+            weights  = 1.0 / np.maximum(residual / max(1.5 * float(np.median(residual)), 1e-9), 1.0)
+
+        low, high = np.percentile(reference_values, (2, 98))
+        span = float(high - low)
+
+        return scale, image_center, reference_center, span
+
+    def _is_near_foreground(self, depth: np.ndarray) -> np.ndarray:
+        import numpy as np
+
+        low, high = np.percentile(depth, (1, 99))
+        return (depth - low) / max(float(high - low), 1e-9) > self._DEPTH_FOREGROUND_FAR
+
+    def _aggregate_depth_offsets(self, regions: List[Dict[str, Any]]) -> Optional[float]:
+        offsets = [ abs(region["depth_offset"]) for region in regions if "depth_offset" in region ]
+
+        if not offsets:
+            return None
+
+        return round(sum(offsets) / len(offsets), 2)
 
     def _segment_reference(self, lab: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         import numpy as np
@@ -1105,11 +1279,13 @@ class NativeImageSimilarityAnalyzerAction(ImageSimilarityAnalyzerAction):
         self,
         image: PILImage.Image,
         reference: PILImage.Image,
+        image_depth: Optional[PILImage.Image],
+        reference_depth: Optional[PILImage.Image],
         params: Dict[str, Any],
         cancellation_token: Optional[CancellationToken] = None,
     ) -> Dict[str, Any]:
         def _compare() -> Dict[str, Any]:
-            return ImageSimilarityComparator(image, reference).compare(params)
+            return ImageSimilarityComparator(image, reference, image_depth, reference_depth).compare(params)
 
         return await self._run_in_executor(_compare)
 

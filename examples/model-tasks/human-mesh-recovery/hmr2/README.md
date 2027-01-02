@@ -29,7 +29,7 @@ HMR2 regresses parameters into the SMPL body model, which is gated under the SMP
 
 1. Register at [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de/) and accept the license.
 2. Download the SMPL v1.0.0 `basicmodel_neutral_lbs_10_207_0_v1.0.0.pkl` (or the v1.1.0 equivalent) from the "SMPL for Python users" page.
-3. Point the component's `smpl_model` at that file. The example YAML expects it at `models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl`.
+3. Point the component's `smpl` at that file. The example YAML expects it at `models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl`.
 
 Without the SMPL file HMR2 fails to initialize at model-load time.
 
@@ -90,7 +90,7 @@ cd examples/model-tasks/human-mesh-recovery/hmr2
 | `driver`      | Must be `custom`.                                                                     | —       |
 | `family`      | Must be `hmr2`.                                                                       | —       |
 | `model`       | HMR2 bundle source. Defaults to the upstream 4D-Humans tarball cached at `~/.cache/mindor/models/hmr2`; override to point at a mirror or pre-downloaded directory. | auto    |
-| `smpl_model`  | Path to the gated SMPL neutral `.pkl` file.                                           | —       |
+| `smpl`  | Path to the gated SMPL neutral `.pkl` file.                                           | —       |
 | `device`      | Compute device. Must resolve to `cuda` — HMR2 does not support CPU or MPS.            | `auto`  |
 
 ### Action Fields

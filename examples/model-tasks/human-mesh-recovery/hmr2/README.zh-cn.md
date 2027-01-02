@@ -29,7 +29,7 @@ HMR2 将参数回归到 SMPL 人体模型，该模型受 SMPL 许可协议限制
 
 1. 在 [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de/) 注册并接受许可协议。
 2. 从 "SMPL for Python users" 页面下载 SMPL v1.0.0 `basicmodel_neutral_lbs_10_207_0_v1.0.0.pkl`（或 v1.1.0 对应文件）。
-3. 让组件的 `smpl_model` 指向该文件。示例 YAML 期望路径为 `models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl`。
+3. 让组件的 `smpl` 指向该文件。示例 YAML 期望路径为 `models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl`。
 
 缺少 SMPL 文件时，HMR2 在模型加载阶段就会初始化失败。
 
@@ -90,7 +90,7 @@ cd examples/model-tasks/human-mesh-recovery/hmr2
 | `driver`     | 必须为 `custom`。                                                                        | —        |
 | `family`     | 必须为 `hmr2`。                                                                          | —        |
 | `model`      | HMR2 打包资源来源。默认使用上游 4D-Humans 压缩包并缓存到 `~/.cache/mindor/models/hmr2`，可覆盖指向镜像或预先下载的目录。 | auto     |
-| `smpl_model` | 受许可限制的 SMPL neutral `.pkl` 文件路径。                                              | —        |
+| `smpl` | 受许可限制的 SMPL neutral `.pkl` 文件路径。                                              | —        |
 | `device`     | 计算设备。必须解析为 `cuda` — HMR2 不支持 CPU 或 MPS。                                   | `auto`   |
 
 ### 动作字段

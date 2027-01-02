@@ -103,7 +103,7 @@ components:
     # ryanrudes/gvhmr, your own mirror, or a pre-downloaded directory.
     # SMPL-X is gated — accept the license at https://smpl-x.is.tue.mpg.de
     # and point this at the directory containing SMPLX_NEUTRAL.npz.
-    smplx_model: models/smplx
+    smplx: models/smplx
     max_concurrent_count: 1
     # ryanrudes/gvhmr vendors pytorch3d + HMR2 ViT; isolate the model worker
     # so those don't collide with the controller's stack.

@@ -1,0 +1,49 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflow:
+  title: GEM-X Single-Image SOMA Body Recovery
+  description: Recover SOMA body parameters and a 3D mesh from a single image using NVIDIA's GEM-X body pose model.
+  job:
+    input: ${input}
+    output:
+      mesh: ${output.people[0].mesh as model-3d}
+      metadata: ${output.people[0].metadata as json}
+      joints_3d: ${output.people[0].joints_3d as json}
+      joints_2d: ${output.people[0].joints_2d as json}
+      camera: ${output.people[0].camera as json}
+      bounding_box: ${output.people[0].bounding_box as json}
+      score: ${output.people[0].score}
+      width: ${output.width}
+      height: ${output.height}
+
+component:
+  type: model
+  task: human-mesh-recovery
+  driver: custom
+  family: gem-x
+  device: cuda
+  # Auxiliary assets default to public sources — uncomment to pin, air-gap, or swap:
+  #   soma: models/gem-x/soma        # override to a local assets/soma directory
+  #   person_detector: models/gem-x/yolox_humanart.onnx  # override to a local YOLOX ONNX
+  max_concurrent_count: 1
+  # GEM-X pins torch>=2.10 and transformers==5.3.0; isolate the worker from the controller's own stack.
+  runtime: virtualenv
+  action:
+    image: ${input.image as image}
+    max_person_count: ${input.max_person_count as integer | 1}
+    return_joints_3d: ${input.return_joints_3d as boolean | true}
+    return_joints_2d: ${input.return_joints_2d as boolean | false}
+    return_vertices: ${input.return_vertices as boolean | false}
+    return_mesh: ${input.return_mesh as boolean | true}
+    return_camera: ${input.return_camera as boolean | false}
+    return_metadata: ${input.return_metadata as boolean | true}
+    params:
+      min_confidence: ${input.min_confidence as number | 0.5}
+      rescale_factor: ${input.rescale_factor as number | 1.2}

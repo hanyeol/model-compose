@@ -1,0 +1,38 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+# Transcribe audio with TinyASR — a tiny (30–40 MB), CPU-only, INT4-quantized
+# ASR released by Telegram. Language packs are fetched by the `tinyasr` package
+# on first load and cached locally; `offline: true` with a local `.tzf.gz` path
+# skips any network fetch entirely.
+#
+# TinyASR is a separate PyPI dependency licensed under GPL-3.0-or-later; it is
+# not installed by default. Add it explicitly when you want to use this driver:
+#   pip install tinyasr
+
+workflow:
+  title: Speech to Text (TinyASR)
+  description: Transcribe audio into text with a CPU-only TinyASR language pack.
+  job:
+    input: ${input}
+    output:
+      transcription: ${output as text}
+
+component:
+  type: model
+  task: speech-to-text
+  driver: custom
+  family: tiny-asr
+  pack: ko
+  threads: 2
+  max_concurrent_count: 1
+  action:
+    audio: ${input.audio as audio}
+    language: ${input.language | ko}
+    return_timestamps: false

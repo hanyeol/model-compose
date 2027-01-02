@@ -29,7 +29,7 @@ HMR2는 SMPL 라이선스로 게이팅된 SMPL 바디 모델로 파라미터를 
 
 1. [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de/) 에서 가입하고 라이선스에 동의하세요.
 2. "SMPL for Python users" 페이지에서 SMPL v1.0.0 `basicmodel_neutral_lbs_10_207_0_v1.0.0.pkl` (또는 v1.1.0 상당 파일)을 다운로드하세요.
-3. 컴포넌트의 `smpl_model`이 그 파일을 가리키게 설정합니다. 예제 YAML은 `models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl` 경로를 가정합니다.
+3. 컴포넌트의 `smpl`이 그 파일을 가리키게 설정합니다. 예제 YAML은 `models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl` 경로를 가정합니다.
 
 SMPL 파일이 없으면 HMR2는 모델 로드 시점에 초기화에 실패합니다.
 
@@ -90,7 +90,7 @@ cd examples/model-tasks/human-mesh-recovery/hmr2
 | `driver`      | `custom` 고정.                                                                            | —        |
 | `family`      | `hmr2` 고정.                                                                              | —        |
 | `model`       | HMR2 번들 소스. 기본값은 upstream 4D-Humans 타르볼이며 `~/.cache/mindor/models/hmr2` 에 캐시됩니다. 미러나 미리 받은 디렉토리를 가리키도록 덮어쓸 수 있습니다. | auto     |
-| `smpl_model`  | 게이팅된 SMPL neutral `.pkl` 파일 경로.                                                   | —        |
+| `smpl`  | 게이팅된 SMPL neutral `.pkl` 파일 경로.                                                   | —        |
 | `device`      | 연산 장치. `cuda`로 해석되어야 합니다 — HMR2는 CPU/MPS를 지원하지 않습니다.               | `auto`   |
 
 ### 액션 필드

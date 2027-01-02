@@ -8,6 +8,7 @@ from mindor.core.foundation.cancellation import CancellationToken
 from ..base import ImageSimilarityAnalyzerDriver, ImageSimilarityAnalyzerDriverType, register_image_similarity_analyzer_driver
 from ..base import ComponentActionContext
 from .common import ImageSimilarityAnalyzerAction
+from PIL import Image as PILImage
 import math
 
 if TYPE_CHECKING:
@@ -61,7 +62,6 @@ class ImageSimilarityComparator:
 
     def compare(self, params: Dict[str, Any]) -> Dict[str, Any]:
         import numpy as np
-        from PIL import Image as PILImage
 
         reference_rgb = self.reference.convert("RGB")
         width, height = reference_rgb.size
@@ -518,7 +518,6 @@ class ImageSimilarityComparator:
         height: int,
     ) -> Dict[str, Any]:
         import numpy as np
-        from PIL import Image as PILImage
 
         long_edge = max(reference.size)
         scale_exponent, offset_x, offset_y = 0, 0.0, 0.0
@@ -603,7 +602,6 @@ class ImageSimilarityComparator:
         room: int,
     ) -> PILImage.Image:
         import numpy as np
-        from PIL import Image as PILImage
 
         target_width, target_height = target_size
         source_per_ref = min(image.width / target_width, image.height / target_height) * scale
@@ -990,7 +988,6 @@ class ImageSimilarityComparator:
 
     def _mask_to_pil_image(self, mask: np.ndarray, scale: int) -> PILImage.Image:
         import numpy as np
-        from PIL import Image as PILImage
 
         if scale > 1:
             mask = mask.repeat(scale, axis=0).repeat(scale, axis=1)

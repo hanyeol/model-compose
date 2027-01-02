@@ -1218,7 +1218,7 @@ Built-in voices: `M1`-`M5` (male) and `F1`-`F5` (female). Any `voice` value cont
 
 ### 10.3.16 speech-to-text
 
-Transcribes audio into text, optionally with per-segment or per-word timestamps. Supports the HuggingFace transformers backend (Whisper family) and several `custom` families (faster-whisper, crisper-whisper, fun-asr, vibevoice).
+Transcribes audio into text, optionally with per-segment or per-word timestamps. Supports the HuggingFace transformers backend (Whisper family) and several `custom` families (faster-whisper, crisper-whisper, fun-asr, vibevoice, tiny-asr).
 
 ```yaml
 component:
@@ -1251,7 +1251,7 @@ component:
 | `batch_size` | int | `1` | Number of audios processed per batch |
 | `streaming` | bool | `false` | Emit transcribed chunks incrementally |
 
-Family-specific action fields include Whisper-style decoding params (`num_beams`, `temperature`, `no_speech_threshold`, ...) for `faster-whisper` and the HuggingFace `whisper` driver, style/hotword controls (`mode`, `hotwords`, `longform_strategy`, ...) for `crisper-whisper`, and sampling / beam / context knobs (`temperature`, `top_p`, `num_beams`, `context_info`) for `vibevoice`. Fun-ASR configures VAD and punctuation on the component (`voice_activity_detection`, `punctuation`).
+Family-specific action fields include Whisper-style decoding params (`num_beams`, `temperature`, `no_speech_threshold`, ...) for `faster-whisper` and the HuggingFace `whisper` driver, style/hotword controls (`mode`, `hotwords`, `longform_strategy`, ...) for `crisper-whisper`, and sampling / beam / context knobs (`temperature`, `top_p`, `num_beams`, `context_info`) for `vibevoice`. Fun-ASR configures VAD and punctuation on the component (`voice_activity_detection`, `punctuation`). TinyASR exposes no per-call decoding knobs — the language pack (`pack`) and CPU thread count (`threads`) are fixed on the component and `span` is not supported.
 
 Plain-text mode (default) returns a string per input; timestamped mode returns a list of `{ text, start_time, end_time }` segments, with an added `words` array when `timestamp_level: word`.
 
@@ -1279,6 +1279,7 @@ With `streaming: true`, Whisper-family backends stream token-level chunks as dec
 | `crisper-whisper` | [nyralabs/crisperwhisper](https://pypi.org/project/crisperwhisper/) | Word-precise Whisper variant. Picks `ct2` fork when available, else `transformers`. Size shorthands (`large`, `turbo`, `medium`, `small`, and `*_pro`) resolve to `nyralabs/CrisperWhisper2.0_<size>` |
 | `fun-asr` | [FunAudioLLM/FunASR](https://github.com/modelscope/FunASR) | Chinese-first multi-language ASR with optional VAD and punctuation stages. Default model: `FunAudioLLM/Fun-ASR-MLT-Nano-2512` |
 | `vibevoice` | [microsoft/VibeVoice](https://github.com/microsoft/VibeVoice) | Streaming and offline ASR checkpoints. Default: `microsoft/VibeVoice-ASR-Streaming-1.5B`. Language is auto-detected across 10 languages |
+| `tiny-asr` | [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) | INT4 Zipformer ASR; CPU-only, 30–38 MiB per pack, 74+ languages. `pack` selects the language pack (e.g. `ko`, `en-ru-uk`) or a local `.tzf.gz`. Built-in VAD, language ID, punctuation, and word timestamps |
 
 The HuggingFace `whisper` driver runs stock Whisper checkpoints via `transformers`; use it when you need the transformers ecosystem (LoRA adapters, quantization) rather than the CT2-backed `faster-whisper` fast path.
 

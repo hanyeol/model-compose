@@ -8,7 +8,7 @@ Custom families: `gvhmr` (video -> SMPL-X mesh sequence with gravity-aligned wor
 
 ZJU3DV's SIGGRAPH Asia 2024 model that regresses world-grounded 4D human motion from monocular video using a Gravity-View coordinate system. Outputs per-frame SMPL-X parameters plus a gravity-aligned camera trajectory; the driver skips its internal YOLO/VitPose when you supply tracker output from an upstream `pose-tracking` component.
 
-- **Checkpoints**: `zju3dv/GVHMR` upstream (mirrored at `camenduru/GVHMR` or `ryanrudes/gvhmr`). SMPL-X neutral `.npz` from `https://smpl-x.is.tue.mpg.de` must be supplied via `smplx_model`
+- **Checkpoints**: `zju3dv/GVHMR` upstream (mirrored at `camenduru/GVHMR` or `ryanrudes/gvhmr`). SMPL-X neutral `.npz` from `https://smpl-x.is.tue.mpg.de` must be supplied via `smplx`
 - **Format / Driver**: `pt` / `custom` (`gvhmr`)
 - **Devices**: CUDA (RTX 4090)
 - **Runtime**: `virtualenv`
@@ -22,7 +22,7 @@ ZJU3DV's SIGGRAPH Asia 2024 model that regresses world-grounded 4D human motion 
     driver: custom
     family: gvhmr
     device: cuda
-    smplx_model: models/smplx  # directory containing SMPLX_NEUTRAL.npz
+    smplx: models/smplx  # directory containing SMPLX_NEUTRAL.npz
     runtime: virtualenv
     max_concurrent_count: 1
     action:
@@ -45,7 +45,7 @@ ZJU3DV's SIGGRAPH Asia 2024 model that regresses world-grounded 4D human motion 
 
 The fully-transformerized HMR 2.0 backbone from `shubham-goel/4D-Humans` (ICCV 2023). Recovers SMPL parameters from a single image via a ViT encoder + transformer decoder with a learnable SMPL query token; also the per-frame backbone behind the 4D-Humans tracking system. Detectron2 provides the person detector for multi-person recovery.
 
-- **Checkpoints**: `shubham-goel/4D-Humans` -> `hmr2` weights. SMPL neutral `.pkl` from `https://smpl.is.tue.mpg.de` must be supplied via `smpl_model`
+- **Checkpoints**: `shubham-goel/4D-Humans` -> `hmr2` weights. SMPL neutral `.pkl` from `https://smpl.is.tue.mpg.de` must be supplied via `smpl`
 - **Format / Driver**: `pt` / `custom` (`hmr2`)
 - **Devices**: CUDA (RTX 4090)
 - **Runtime**: `virtualenv`
@@ -60,7 +60,7 @@ The fully-transformerized HMR 2.0 backbone from `shubham-goel/4D-Humans` (ICCV 2
     family: hmr2
     model: shubham-goel/4D-Humans
     device: cuda
-    smpl_model: models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl
+    smpl: models/smpl/basicmodel_neutral_lbs_10_207_0_v1.1.0.pkl
     runtime: virtualenv
     max_concurrent_count: 1
     action:

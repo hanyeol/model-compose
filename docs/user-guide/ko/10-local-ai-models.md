@@ -1175,7 +1175,7 @@ component:
 
 ### 10.3.16 speech-to-text
 
-오디오를 텍스트로 전사하며, 선택적으로 세그먼트별 또는 단어별 타임스탬프를 함께 반환합니다. HuggingFace transformers 백엔드 (Whisper 계열)와 여러 `custom` 패밀리 (faster-whisper, crisper-whisper, fun-asr, vibevoice)를 지원합니다.
+오디오를 텍스트로 전사하며, 선택적으로 세그먼트별 또는 단어별 타임스탬프를 함께 반환합니다. HuggingFace transformers 백엔드 (Whisper 계열)와 여러 `custom` 패밀리 (faster-whisper, crisper-whisper, fun-asr, vibevoice, tiny-asr)를 지원합니다.
 
 ```yaml
 component:
@@ -1208,7 +1208,7 @@ component:
 | `batch_size` | int | `1` | 배치당 처리할 오디오 수 |
 | `streaming` | bool | `false` | 전사된 청크를 점진적으로 방출 |
 
-패밀리별 액션 필드로는 `faster-whisper`와 HuggingFace `whisper` 드라이버의 Whisper 스타일 디코딩 파라미터 (`num_beams`, `temperature`, `no_speech_threshold`, ...), `crisper-whisper`의 스타일/핫워드 제어 (`mode`, `hotwords`, `longform_strategy`, ...), `vibevoice`의 샘플링/빔/컨텍스트 노브 (`temperature`, `top_p`, `num_beams`, `context_info`) 등이 있습니다. Fun-ASR은 컴포넌트에서 VAD와 문장부호를 구성합니다 (`voice_activity_detection`, `punctuation`).
+패밀리별 액션 필드로는 `faster-whisper`와 HuggingFace `whisper` 드라이버의 Whisper 스타일 디코딩 파라미터 (`num_beams`, `temperature`, `no_speech_threshold`, ...), `crisper-whisper`의 스타일/핫워드 제어 (`mode`, `hotwords`, `longform_strategy`, ...), `vibevoice`의 샘플링/빔/컨텍스트 노브 (`temperature`, `top_p`, `num_beams`, `context_info`) 등이 있습니다. Fun-ASR은 컴포넌트에서 VAD와 문장부호를 구성합니다 (`voice_activity_detection`, `punctuation`). TinyASR은 호출별 디코딩 노브가 없으며, 언어 팩 (`pack`)과 CPU 스레드 수 (`threads`)를 컴포넌트에 고정하고 `span`은 지원하지 않습니다.
 
 플레인 텍스트 모드(기본값)는 입력당 문자열을 반환하고, 타임스탬프 모드는 `{ text, start_time, end_time }` 세그먼트 리스트를 반환합니다. `timestamp_level: word`이면 `words` 배열이 추가됩니다.
 
@@ -1236,6 +1236,7 @@ component:
 | `crisper-whisper` | [nyralabs/crisperwhisper](https://pypi.org/project/crisperwhisper/) | 단어 정밀 Whisper 변형. `ct2` 포크가 있으면 사용하고 없으면 `transformers`. 사이즈 축약어 (`large`, `turbo`, `medium`, `small`, `*_pro`)는 `nyralabs/CrisperWhisper2.0_<size>`로 해석됨 |
 | `fun-asr` | [FunAudioLLM/FunASR](https://github.com/modelscope/FunASR) | 중국어 중심의 다국어 ASR. VAD와 문장부호 단계를 선택적으로 사용. 기본 모델: `FunAudioLLM/Fun-ASR-MLT-Nano-2512` |
 | `vibevoice` | [microsoft/VibeVoice](https://github.com/microsoft/VibeVoice) | 스트리밍 및 오프라인 ASR 체크포인트. 기본값: `microsoft/VibeVoice-ASR-Streaming-1.5B`. 언어는 10개 언어에서 자동 감지 |
+| `tiny-asr` | [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) | INT4 Zipformer ASR. CPU 전용, 팩당 30–38 MiB, 74개 이상 언어. `pack`으로 언어 팩 (예: `ko`, `en-ru-uk`)이나 로컬 `.tzf.gz` 경로를 지정. VAD, 언어 감지, 문장부호, 단어 타임스탬프가 내장됨 |
 
 HuggingFace `whisper` 드라이버는 stock Whisper 체크포인트를 `transformers`로 실행합니다. transformers 생태계(LoRA 어댑터, 양자화)가 필요할 때 CT2 기반 `faster-whisper` 고속 경로 대신 사용하세요.
 

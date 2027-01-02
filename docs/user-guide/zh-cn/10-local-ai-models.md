@@ -1175,7 +1175,7 @@ component:
 
 ### 10.3.16 speech-to-text
 
-将音频转录为文本，可选带逐段或逐词时间戳。支持 HuggingFace transformers 后端（Whisper 系列）以及若干 `custom` 系列（faster-whisper、crisper-whisper、fun-asr、vibevoice）。
+将音频转录为文本，可选带逐段或逐词时间戳。支持 HuggingFace transformers 后端（Whisper 系列）以及若干 `custom` 系列（faster-whisper、crisper-whisper、fun-asr、vibevoice、tiny-asr）。
 
 ```yaml
 component:
@@ -1208,7 +1208,7 @@ component:
 | `batch_size` | int | `1` | 每批处理的音频数量 |
 | `streaming` | bool | `false` | 增量发出转录 chunk |
 
-各系列的专属 action 字段包括：`faster-whisper` 与 HuggingFace `whisper` 驱动的 Whisper 风格解码参数（`num_beams`、`temperature`、`no_speech_threshold`, ...）；`crisper-whisper` 的风格/热词控制（`mode`、`hotwords`、`longform_strategy`, ...）；`vibevoice` 的采样 / beam / 上下文旋钮（`temperature`、`top_p`、`num_beams`、`context_info`）。Fun-ASR 在组件上配置 VAD 与标点（`voice_activity_detection`、`punctuation`）。
+各系列的专属 action 字段包括：`faster-whisper` 与 HuggingFace `whisper` 驱动的 Whisper 风格解码参数（`num_beams`、`temperature`、`no_speech_threshold`, ...）；`crisper-whisper` 的风格/热词控制（`mode`、`hotwords`、`longform_strategy`, ...）；`vibevoice` 的采样 / beam / 上下文旋钮（`temperature`、`top_p`、`num_beams`、`context_info`）。Fun-ASR 在组件上配置 VAD 与标点（`voice_activity_detection`、`punctuation`）。TinyASR 不暴露任何逐调用解码旋钮，语言包（`pack`）与 CPU 线程数（`threads`）在组件上固定，且不支持 `span`。
 
 纯文本模式（默认）为每个输入返回一个字符串；带时间戳模式返回 `{ text, start_time, end_time }` 分段列表，当 `timestamp_level: word` 时还会附加 `words` 数组。
 
@@ -1236,6 +1236,7 @@ component:
 | `crisper-whisper` | [nyralabs/crisperwhisper](https://pypi.org/project/crisperwhisper/) | 逐词精准的 Whisper 变体。优先选择 `ct2` fork，否则回退到 `transformers`。尺寸简称（`large`、`turbo`、`medium`、`small` 及 `*_pro`）会解析到 `nyralabs/CrisperWhisper2.0_<size>` |
 | `fun-asr` | [FunAudioLLM/FunASR](https://github.com/modelscope/FunASR) | 以中文为主的多语言 ASR，可选 VAD 与标点阶段。默认模型：`FunAudioLLM/Fun-ASR-MLT-Nano-2512` |
 | `vibevoice` | [microsoft/VibeVoice](https://github.com/microsoft/VibeVoice) | 流式和离线 ASR 检查点。默认：`microsoft/VibeVoice-ASR-Streaming-1.5B`。在 10 种语言中自动检测语言 |
+| `tiny-asr` | [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) | INT4 Zipformer ASR；仅 CPU，每个语言包 30–38 MiB，覆盖 74+ 语言。`pack` 指定语言包（如 `ko`、`en-ru-uk`）或本地 `.tzf.gz` 路径。内置 VAD、语种识别、标点与逐词时间戳 |
 
 HuggingFace 的 `whisper` 驱动通过 `transformers` 运行原版 Whisper 检查点；当你需要 transformers 生态（LoRA 适配器、量化）而非 CT2 加速的 `faster-whisper` 时选它。
 

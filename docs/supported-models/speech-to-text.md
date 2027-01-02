@@ -171,3 +171,29 @@ FunAudioLLM's multilingual, multi-task ASR with built-in VAD and punctuation; th
       language: ${input.language}
       return_timestamps: ${input.return_timestamps as boolean | false}
   ```
+
+### TinyASR
+
+Telegram's INT4-quantized Zipformer ASR — the lightest CPU option at 30–38 MiB per language pack across 74+ languages; ships built-in VAD, language ID, punctuation, and word-level timestamps.
+
+- **Checkpoints**: `TelegramMessenger/TinyASR` (driver default); `pack` selects the language pack (e.g. `ko`, `en-ru-uk`, or a path to a local `.tzf.gz`)
+- **Format / Driver**: `tzf` (INT4) / `custom` (`tiny-asr`)
+- **Devices**: CPU only (GPU hints are ignored)
+- **Runtime**: `native`
+- **Demands (estimated)**: ~100 MiB RAM per pack; no VRAM
+- **License**: Apache-2.0
+- **YAML snippet**:
+  ```yaml
+  component:
+    type: model
+    task: speech-to-text
+    driver: custom
+    family: tiny-asr
+    pack: ko
+    threads: 2
+    max_concurrent_count: 1
+    action:
+      audio: ${input.audio as audio}
+      language: ${input.language}
+      return_timestamps: false
+  ```

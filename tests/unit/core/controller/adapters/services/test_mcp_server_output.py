@@ -64,7 +64,7 @@ class TestConvertOutputValueImage:
             variable=_variable("image", WorkflowVariableType.IMAGE, subtype="png"),
         ))
         assert isinstance(block, ImageContent)
-        assert block.mimeType == "image/png"
+        assert block.mime_type == "image/png"
         assert block.data == base64.b64encode(raw).decode("ascii")
 
     def test_base64_string_passes_through(self, adapter):
@@ -74,7 +74,7 @@ class TestConvertOutputValueImage:
             variable=_variable("image", WorkflowVariableType.IMAGE, subtype="jpeg", format=WorkflowVariableFormat.BASE64),
         ))
         assert isinstance(block, ImageContent)
-        assert block.mimeType == "image/jpeg"
+        assert block.mime_type == "image/jpeg"
         assert block.data == b64
 
     def test_default_subtype_when_omitted(self, adapter):
@@ -83,7 +83,7 @@ class TestConvertOutputValueImage:
             variable=_variable("image", WorkflowVariableType.IMAGE),
         ))
         assert isinstance(block, ImageContent)
-        assert block.mimeType == "image/png"
+        assert block.mime_type == "image/png"
 
     def test_data_uri_decoded_and_encoded(self, adapter):
         raw = b"\x89PNG-payload"
@@ -93,7 +93,7 @@ class TestConvertOutputValueImage:
             variable=_variable("image", WorkflowVariableType.IMAGE, subtype="png", format=WorkflowVariableFormat.DATA_URI),
         ))
         assert isinstance(block, ImageContent)
-        assert block.mimeType == "image/png"
+        assert block.mime_type == "image/png"
         assert block.data == base64.b64encode(raw).decode("ascii")
 
 
@@ -105,7 +105,7 @@ class TestConvertOutputValueAudio:
             variable=_variable("audio", WorkflowVariableType.AUDIO, subtype="wav"),
         ))
         assert isinstance(block, AudioContent)
-        assert block.mimeType == "audio/wav"
+        assert block.mime_type == "audio/wav"
         assert block.data == base64.b64encode(raw).decode("ascii")
 
     def test_stream_resource_encoded_via_stream(self, adapter, tmp_path):
@@ -119,7 +119,7 @@ class TestConvertOutputValueAudio:
             variable=_variable("audio", WorkflowVariableType.AUDIO, subtype="mpeg"),
         ))
         assert isinstance(block, AudioContent)
-        assert block.mimeType == "audio/mpeg"
+        assert block.mime_type == "audio/mpeg"
         assert block.data == base64.b64encode(raw).decode("ascii")
 
     def test_path_string_read_and_encoded(self, adapter, tmp_path: Path):
@@ -132,7 +132,7 @@ class TestConvertOutputValueAudio:
             variable=_variable("audio", WorkflowVariableType.AUDIO, subtype="wav", format=WorkflowVariableFormat.PATH),
         ))
         assert isinstance(block, AudioContent)
-        assert block.mimeType == "audio/wav"
+        assert block.mime_type == "audio/wav"
         assert block.data == base64.b64encode(raw).decode("ascii")
 
     def test_default_subtype_when_omitted(self, adapter):
@@ -141,7 +141,7 @@ class TestConvertOutputValueAudio:
             variable=_variable("audio", WorkflowVariableType.AUDIO),
         ))
         assert isinstance(block, AudioContent)
-        assert block.mimeType == "audio/wav"
+        assert block.mime_type == "audio/wav"
 
 
 class TestConvertOutputValueVideoAndFile:
@@ -152,7 +152,7 @@ class TestConvertOutputValueVideoAndFile:
             variable=_variable("clip", WorkflowVariableType.VIDEO, subtype="mp4"),
         ))
         assert isinstance(block, EmbeddedResource)
-        assert block.resource.mimeType == "video/mp4"
+        assert block.resource.mime_type == "video/mp4"
         assert str(block.resource.uri) == "resource://task-42/clip"
         assert block.resource.blob == base64.b64encode(raw).decode("ascii")
 
@@ -163,7 +163,7 @@ class TestConvertOutputValueVideoAndFile:
             variable=_variable(None, WorkflowVariableType.FILE),
         ))
         assert isinstance(block, EmbeddedResource)
-        assert block.resource.mimeType == "application/octet-stream"
+        assert block.resource.mime_type == "application/octet-stream"
         assert str(block.resource.uri) == "resource://task-9/output"
         assert block.resource.blob == base64.b64encode(raw).decode("ascii")
 
@@ -206,7 +206,7 @@ class TestConvertOutputValueNonMedia:
             variable=_variable("payload", WorkflowVariableType.ANY),
         ))
         assert isinstance(block, EmbeddedResource)
-        assert block.resource.mimeType == "application/octet-stream"
+        assert block.resource.mime_type == "application/octet-stream"
         assert str(block.resource.uri) == "resource://task-x/payload"
         assert block.resource.blob == base64.b64encode(raw).decode("ascii")
 
@@ -224,7 +224,7 @@ class TestConvertOutputValueNonMedia:
             variable=_variable("stream", WorkflowVariableType.ANY),
         ))
         assert isinstance(block, EmbeddedResource)
-        assert block.resource.mimeType == "application/octet-stream"
+        assert block.resource.mime_type == "application/octet-stream"
         assert str(block.resource.uri) == "resource://task-y/stream"
         assert block.resource.blob == base64.b64encode(b"chunk-1;chunk-2").decode("ascii")
 

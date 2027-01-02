@@ -45,7 +45,6 @@ class TestDrawSkeleton:
             background=(0, 0, 0),
         )
 
-        pixels = list(image.getdata())
         # Only the single visible joint should contribute non-black pixels
         # (a small disk around (10, 10)). No pixel near (20, 20) should be lit.
         assert image.getpixel((20, 20)) == (0, 0, 0)
@@ -72,4 +71,4 @@ class TestDrawSkeleton:
             background=(0, 0, 0),
         )
         # At least some pixel must be the exact red we passed in.
-        assert red in image.getdata()
+        assert red in image.get_flattened_data()

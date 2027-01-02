@@ -1,6 +1,6 @@
 """Unit tests for `McpServerControllerAdapterService._build_tool_description`.
 
-This is the free-text `description` string FastMCP passes to the LLM alongside
+This is the free-text `description` string MCPServer passes to the LLM alongside
 the machine-readable `inputSchema`. It follows a Google-style docstring layout:
 
     <tool description>
@@ -12,7 +12,7 @@ the machine-readable `inputSchema`. It follows a Google-style docstring layout:
         <name> (<type>): <description>
 
 List parameters are rendered as `list[<type>]` — the Python/PEP 585 form, which
-is the most common convention among FastMCP-based servers.
+is the most common convention among MCPServer-based servers.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class TestListNotation:
     def test_is_list_wraps_type_in_list_bracket(
         self, adapter: McpServerControllerAdapterService
     ) -> None:
-        # Python/PEP 585 style — the convention for FastMCP-based tools.
+        # Python/PEP 585 style — the convention for MCPServer-based tools.
         tool = _tool([_var("tags", WorkflowVariableType.STRING, is_list=True, description="tag filter")])
         text = adapter._build_tool_description(tool)
 

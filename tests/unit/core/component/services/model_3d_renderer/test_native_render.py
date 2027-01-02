@@ -102,6 +102,6 @@ def test_explicit_distance_is_respected(cube_glb_path):
     def _opaque_pixel_count(data):
         image = PILImage.open(io.BytesIO(data))
         image.load()
-        return sum(1 for a in image.getchannel("A").getdata() if a > 0)
+        return sum(1 for a in image.getchannel("A").get_flattened_data() if a > 0)
 
     assert _opaque_pixel_count(near) > _opaque_pixel_count(far)

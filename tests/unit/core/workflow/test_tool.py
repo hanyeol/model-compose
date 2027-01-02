@@ -168,7 +168,7 @@ class TestWorkflowToolGenerator:
 
     def test_generated_function_handles_empty_input(self) -> None:
         # A workflow with no inputs produces a callable with only `context`; a leading
-        # underscore placeholder would be rejected by FastMCP's parameter validator.
+        # underscore placeholder would be rejected by MCPServer's parameter validator.
         schema = _schema([])
         tool = WorkflowToolGenerator().generate(schema.workflow_id, schema, _noop_runner)
 

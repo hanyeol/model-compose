@@ -123,7 +123,7 @@ async def _run_scenario(port: int) -> None:
 
             greet = next(t for t in tools if t.name == "greet")
             assert greet.description and "greeting" in greet.description.lower()
-            name_schema = greet.inputSchema.get("properties", {}).get("name", {})
+            name_schema = greet.input_schema.get("properties", {}).get("name", {})
             assert name_schema.get("type") == "string" or any(
                 variant.get("type") == "string" for variant in name_schema.get("anyOf", [])
             )

@@ -37,6 +37,6 @@ class TestRenderSkeleton:
 
         # OpenPose standard joint colors include pure red at BODY_18 index 0 (nose)
         # and pure yellow at index 3. Both should appear in the rendered canvas.
-        pixels = set(image.getdata())
+        pixels = set(image.get_flattened_data())
         assert (255, 0, 0) in pixels
         assert (255, 255, 0) in pixels

@@ -125,7 +125,7 @@ class MusicPitchCorrectorAction(ComponentAction):
             pitch         = await context.render_array(self.config.pitch, item_is_list=True, single_as_array=True)
             audio         = await context.render_audio(self.config.audio)
             key           = await context.render_array(self.config.key, item_is_list=False, single_as_array=True)
-            scale         = self._resolve_scale(await context.render_variable(self.config.scale))
+            scale         = await self._resolve_scale(context)
             melody        = await context.render_array(self.config.melody, item_is_list=True, single_as_array=True)
             melody_offset = await context.render_scalar(self.config.melody_offset, "time", 0.0)
 
@@ -137,7 +137,7 @@ class MusicPitchCorrectorAction(ComponentAction):
         if method == MusicPitchCorrectorActionMethod.PLAN:
             pitch         = await context.render_array(self.config.pitch, item_is_list=True, single_as_array=True)
             key           = await context.render_array(self.config.key, item_is_list=False, single_as_array=True)
-            scale         = self._resolve_scale(await context.render_variable(self.config.scale))
+            scale         = await self._resolve_scale(context)
             melody        = await context.render_array(self.config.melody, item_is_list=True, single_as_array=True)
             melody_offset = await context.render_scalar(self.config.melody_offset, "time", 0.0)
 
@@ -438,13 +438,15 @@ class MusicPitchCorrectorAction(ComponentAction):
                 except FileNotFoundError:
                     pass
 
-    def _resolve_scale(self, scale: Any) -> Any:
+    async def _resolve_scale(self, context: ComponentActionContext) -> Any:
         """``render_array`` can't disambiguate scale on its own: the single
         form may itself be a ``List[int]`` (pitch-class list) and a batch may
         contain non-list scale names (``['major', 'minor']``). Dispatch here —
         list of lists/strs is a batch; everything else is a broadcast
         ``ArrayValue``.
         """
+        scale = await context.render_variable(self.config.scale)
+
         if scale is None or isinstance(scale, (StreamIterator, AsyncIterator)):
             return scale
 

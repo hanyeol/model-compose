@@ -4,6 +4,7 @@ from packaging.requirements import Requirement, SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import Version, InvalidVersion
 from importlib.metadata import version, metadata, PackageNotFoundError
+from mindor.core.foundation.platform_dirs import app_cache_dir
 from mindor.core.utils.github import download_github_tarball
 from mindor.core.utils.locks import AsyncFileLock
 from mindor.core.utils.shell import run_command
@@ -63,6 +64,11 @@ async def install_packages(
     if process.returncode != 0:
         raise subprocess.CalledProcessError(process.returncode, command)
 
+def _git_source_cache_dir(module_name: str, revision: Optional[str]) -> Path:
+    """Return the current account's cache path for one GitHub source revision."""
+    return Path(app_cache_dir("git-sources")) / module_name / (revision or "HEAD")
+
+
 async def install_package_from_github(
     module_name: str,
     repo_url: str,
@@ -75,13 +81,53 @@ async def install_package_from_github(
 ) -> None:
     """Fetch a GitHub repository and install selected pieces of it locally.
 
-    Clones the repo (preferring git, falling back to a tarball) and processes
-    the inputs in order: `submodules` populates missing submodules in the
-    clone, `source_path` points pip at a build root, `subdirs` drops
-    pure-Python subdirectories next to `mindor`, and `bundle` groups loose
-    modules into a single new package.
+    Downloads once into ``<app cache>/git-sources/<module_name>/<revision>``
+    (or ``.../<module_name>/HEAD`` when ``revision`` is not pinned), optionally
+    patches the cached tree via ``submodules``, then processes ``source_path``,
+    ``subdirs``, and ``bundle`` against it. Keying the cache by revision and
+    account keeps two callers that request different revisions or accounts of
+    the same module from clobbering each other — the earlier caller's clone
+    stays intact under its own cache directory.
+
+    ``submodules`` patches missing submodules onto vendor forks — upstream
+    repos that vendored a subtree but dropped its ``.gitmodules`` entries
+    (e.g. HY-World-2.0 vendoring gsplat without the glm submodule). Each entry
+    ``(path, repo_url, revision)`` mirrors a ``.gitmodules`` record and is
+    fetched into ``<clone_dir>/<path>`` right after the main clone, so any
+    downstream ``source_path`` / ``subdirs`` / ``bundle`` step sees the tree
+    with the vendored dependency in place. Already-populated targets are
+    skipped.
+
+    ``source_path`` names a directory whose ``setup.py`` / ``pyproject.toml``
+    should be built by pip (single build root). Use for upstream packages
+    with C/CUDA extensions; ``pip_options`` is forwarded verbatim (typically
+    ``["--no-build-isolation"]`` when the upstream ``setup.py`` imports torch
+    at build time — pip's isolated build env has none).
+
+    ``subdirs`` lists pure-Python source folders to drop next to ``mindor``
+    without invoking pip. Each entry is either a package name (used as both
+    source and target) or a ``(package_name, source_path)`` tuple that
+    renames the copied subdirectory; renamed entries also get their internal
+    ``import``/``from`` references to the original top rewritten to the new
+    name.
+
+    ``bundle`` groups several loose repo-root modules under a single new
+    package. Pass ``(package_name, [source, ...])`` where each ``source`` is
+    either a directory or a bare ``.py`` file at the repo root (relative to
+    the clone). The sources are copied under ``_MINDOR_INSTALL_ROOT/
+    <package_name>/`` with a generated ``__init__.py``, and every top-level
+    reference to one of the bundled names is rewritten to
+    ``<package_name>.<name>`` so cross-module imports inside the bundle
+    resolve. Use for upstream repos that ship scripts/modules at the root
+    without packaging metadata (e.g. TripoSplat, FLOAT) — this avoids both
+    polluting the top-level import namespace and the need for pip.
+
+    Downloads via ``git clone --recursive`` when the ``git`` binary is on
+    PATH (needed for repos with submodules or LFS assets); falls back to a
+    tarball otherwise. The tarball fallback silently drops submodules — repos
+    that require them will surface as import/build failures further down.
     """
-    clone_dir = Path(tempfile.gettempdir()) / "mindor-git-sources" / module_name / (revision or "HEAD")
+    clone_dir = _git_source_cache_dir(module_name, revision)
     use_git = shutil.which("git") is not None
 
     if not clone_dir.exists():

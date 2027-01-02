@@ -3,14 +3,53 @@
 ``install_package`` is a subprocess wrapper and is not unit-tested here.
 """
 
+import asyncio
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from packaging.requirements import Requirement
 
+from mindor.core.foundation.package import installer
 from mindor.core.foundation.package.installer import (
     is_requirement_satisfied,
     parse_requirement,
 )
+
+
+class TestInstallPackageFromGitHub:
+    def test_cache_is_per_account_and_ignores_unwritable_shared_tmp(self, tmp_path, monkeypatch):
+        shared = tmp_path / "shared-tmp"
+        shared_sources = shared / "mindor-git-sources"
+        shared_sources.mkdir(parents=True)
+        shared_sources.chmod(0o500)
+        cache_home = tmp_path / "account-cache"
+        monkeypatch.setenv("MINDOR_CACHE_HOME", str(cache_home))
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: str(shared))
+        monkeypatch.setattr(installer.shutil, "which", lambda name: None)
+
+        downloaded = []
+
+        async def fake_download(repo_url, revision, target):
+            downloaded.append(Path(target))
+            Path(target).mkdir(parents=True)
+            (Path(target) / "marker").write_text("ok", encoding="utf-8")
+
+        monkeypatch.setattr(installer, "download_github_tarball", fake_download)
+        try:
+            asyncio.run(
+                installer.install_package_from_github(
+                    "demo-module",
+                    "https://github.com/example/demo",
+                    revision="abc123",
+                )
+            )
+        finally:
+            shared_sources.chmod(0o755)
+
+        expected = cache_home / "git-sources" / "demo-module" / "abc123"
+        assert downloaded == [expected]
+        assert (expected / "marker").read_text(encoding="utf-8") == "ok"
 
 
 class TestParseRequirement:

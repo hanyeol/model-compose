@@ -1,0 +1,156 @@
+controller:
+  adapter:
+    type: http-server
+    port: 8080
+    base_path: /api
+  webui:
+    driver: gradio
+    port: 8081
+
+workflows:
+  - id: auto-compare
+    default: true
+    title: Compare Images (Auto Regions)
+    description: Segment the reference by color, then score the image per region for both shape (IoU) and color (ΔE).
+    job:
+      component: comparator
+      action: auto-compare
+      output: ${output as json}
+
+  - id: compare-with-hotspots
+    title: Compare + Color-Difference Hotspots
+    description: Same as auto-compare, plus a ranked list of the largest per-pixel color-difference clusters regardless of region boundaries.
+    job:
+      component: comparator
+      action: auto-compare-hotspots
+      output: ${output as json}
+
+  - id: compare-with-alignment
+    title: Compare After Global Alignment
+    description: Detect any global scale/shift between the two images, warp the current image to match, then score. Useful when cameras or canvases drift between renders.
+    job:
+      component: comparator
+      action: auto-compare-aligned
+      output: ${output as json}
+
+  - id: compare-manual-region
+    title: Compare a Manually Drawn Region
+    description: Score only within a user-defined polygon, optionally discriminating a "part" color from its surroundings.
+    job:
+      component: comparator
+      action: manual-compare
+      output: ${output as json}
+
+  - id: compare-with-depth
+    title: Compare + Per-Region Depth Offsets
+    description: Estimate depth on both images with Depth Anything V2, then report how much each region sits forward or back relative to the reference.
+    jobs:
+      - id: image-depth
+        component: depth
+        input:
+          image: ${input.image as image}
+
+      - id: reference-depth
+        component: depth
+        input:
+          image: ${input.reference as image}
+
+      - id: score
+        component: comparator
+        action: auto-compare-with-depth
+        input:
+          image: ${input.image as image}
+          reference: ${input.reference as image}
+          image_depth: ${image-depth.depth}
+          reference_depth: ${reference-depth.depth}
+        output: ${output as json}
+
+  - id: compare-to-charts
+    title: Compare + Chart Overlays
+    description: Run the full comparison and attach three PIL chart images (score map, hotspot heatmap, depth heatmap) alongside the structured report.
+    jobs:
+      - id: image-depth
+        component: depth
+        input:
+          image: ${input.image as image}
+
+      - id: reference-depth
+        component: depth
+        input:
+          image: ${input.reference as image}
+
+      - id: score
+        component: comparator
+        action: auto-compare-to-charts
+        input:
+          image: ${input.image as image}
+          reference: ${input.reference as image}
+          image_depth: ${image-depth.depth}
+          reference_depth: ${reference-depth.depth}
+        output: ${output as json}
+
+components:
+  - id: comparator
+    type: image-similarity-analyzer
+    driver: native
+    actions:
+      - id: auto-compare
+        image: ${input.image as image}
+        reference: ${input.reference as image}
+        goal_score: ${input.goal_score as integer | 90}
+        return_mask: false
+
+      - id: auto-compare-hotspots
+        image: ${input.image as image}
+        reference: ${input.reference as image}
+        goal_score: ${input.goal_score as integer | 90}
+        return_hotspots: true
+        max_hotspot_count: ${input.max_hotspot_count as integer | 10}
+
+      - id: auto-compare-aligned
+        image: ${input.image as image}
+        reference: ${input.reference as image}
+        align: true
+        goal_score: ${input.goal_score as integer | 90}
+
+      - id: auto-compare-with-depth
+        image: ${input.image as image}
+        reference: ${input.reference as image}
+        image_depth: ${input.image_depth as image}
+        reference_depth: ${input.reference_depth as image}
+        goal_score: ${input.goal_score as integer | 90}
+
+      - id: auto-compare-to-charts
+        image: ${input.image as image}
+        reference: ${input.reference as image}
+        image_depth: ${input.image_depth as image}
+        reference_depth: ${input.reference_depth as image}
+        return_hotspots: true
+        return_chart: true
+        goal_score: ${input.goal_score as integer | 90}
+
+      - id: manual-compare
+        image: ${input.image as image}
+        reference: ${input.reference as image}
+        goal_score: ${input.goal_score as integer | 90}
+        return_mask: ${input.return_mask as boolean | false}
+        # Polygons are given in reference-image pixel coordinates.
+        # part_colors/other_colors are optional — when present, the region is
+        # first reduced to pixels whose Lab color is closer to any part color
+        # than to any other color, and shape (IoU) is then scored on that
+        # intersection. When omitted, the whole polygon is scored for color only.
+        regions:
+          - name: left hair
+            polygon: [[105, 340], [262, 340], [262, 665], [105, 665]]
+            part_colors:  ["#765e3d", "#b3966c"]
+            other_colors: ["#e4bda8", "#cfcfcf"]
+            blur: 6.0
+
+  - id: depth
+    type: model
+    task: depth-estimation
+    driver: huggingface
+    model: depth-anything/Depth-Anything-V2-Small-hf
+    max_concurrent_count: 1
+    action:
+      image: ${input.image as image}

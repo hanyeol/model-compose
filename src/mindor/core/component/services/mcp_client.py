@@ -81,7 +81,7 @@ class McpClientComponent(ComponentService):
         self.client: Optional[McpClient] = None
 
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
-        return [ "mcp>=1.10.1,<2.0" ]
+        return [ "mcp>=2.0" ]
 
     async def _start(self) -> None:
         self.client = McpClient(self.config.url, self.config.headers)

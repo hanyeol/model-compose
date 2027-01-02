@@ -22,7 +22,7 @@ import asyncio, json
 
 if TYPE_CHECKING:
     from mindor.core.controller.base import ControllerService
-    from mcp.server.fastmcp.server import FastMCP
+    from mcp.server.mcpserver import MCPServer
     from mcp.server.transport_security import TransportSecuritySettings
     from mcp.types import CallToolResult, ContentBlock
     import uvicorn
@@ -58,42 +58,17 @@ class McpServerControllerAdapterService(ControllerAdapterService):
 
         self.http_server: Optional[uvicorn.Server] = None
         self.stdio_task: Optional[asyncio.Task] = None
-        self.app: Optional[FastMCP] = None
+        self.app: Optional[MCPServer] = None
 
     def _get_setup_requirements(self) -> List[Union[str, Tuple[str, List[str]]]]:
-        return [ "mcp>=1.10.1,<2.0", "uvicorn" ]
+        return [ "mcp>=2.0", "uvicorn" ]
 
     async def _setup(self) -> None:
-        from mcp.server.fastmcp.server import FastMCP
+        from mcp.server.mcpserver import MCPServer
 
-        app_params = {}
-
-        if self.config.transport == McpServerTransport.HTTP:
-            app_params["streamable_http_path"] = self.config.base_path or "/"
-
-        transport_security = self._build_transport_security()
-
-        if transport_security is not None:
-            app_params["transport_security"] = transport_security
-
-        self.app = FastMCP(self.controller.config.name, **app_params)
+        self.app = MCPServer(self.controller.config.name)
 
         self._configure_workflow_tools()
-
-    def _build_transport_security(self) -> Optional[TransportSecuritySettings]:
-        from mcp.server.transport_security import TransportSecuritySettings
-
-        if self.config.disable_dns_rebinding_protection:
-            return TransportSecuritySettings(enable_dns_rebinding_protection=False)
-
-        if self.config.allowed_hosts is not None or self.config.allowed_origins is not None:
-            return TransportSecuritySettings(
-                enable_dns_rebinding_protection=True,
-                allowed_hosts=self.config.allowed_hosts or [],
-                allowed_origins=self.config.allowed_origins or [],
-            )
-
-        return None
 
     def _configure_workflow_tools(self) -> None:
         interruptable_workflow_ids = self._find_interruptable_workflow_ids()
@@ -105,6 +80,7 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                 self._run_workflow_as_tool,
                 interruptable=workflow_id in interruptable_workflow_ids,
             )
+
             self._annotate_tool_function(tool)
             self.app.add_tool(
                 fn=tool.function,
@@ -124,6 +100,27 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                 description=self._build_tool_description(tool),
                 annotations=None
             )
+
+    def _find_interruptable_workflow_ids(self) -> Set[str]:
+        workflow_ids: Set[str] = set()
+
+        for workflow in self.controller.workflows:
+            if any(self._job_has_interrupt(job) for job in workflow.jobs):
+                workflow_ids.add(workflow.id)
+
+        return workflow_ids
+
+    def _job_has_interrupt(self, job: CommonJobConfig) -> bool:
+        if job.interrupt and (job.interrupt.before or job.interrupt.after):
+            return True
+
+        if isinstance(job, PipelineJobConfig):
+            return any(self._job_has_interrupt(step) for step in job.steps)
+
+        if isinstance(job, (ForEachJobConfig, AccumulateJobConfig, LoopJobConfig)):
+            return self._job_has_interrupt(job.do)
+
+        return False
 
     def _annotate_tool_function(self, tool: WorkflowTool) -> None:
         annotations: Dict[str, Any] = {}
@@ -171,27 +168,6 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                     lines.append(f"    {variable.name or 'output'} ({type_label}): {description}")
 
         return "\n".join(lines)
-
-    def _find_interruptable_workflow_ids(self) -> Set[str]:
-        workflow_ids: Set[str] = set()
-
-        for workflow in self.controller.workflows:
-            if any(self._job_has_interrupt(job) for job in workflow.jobs):
-                workflow_ids.add(workflow.id)
-
-        return workflow_ids
-
-    def _job_has_interrupt(self, job: CommonJobConfig) -> bool:
-        if job.interrupt and (job.interrupt.before or job.interrupt.after):
-            return True
-
-        if isinstance(job, PipelineJobConfig):
-            return any(self._job_has_interrupt(step) for step in job.steps)
-
-        if isinstance(job, (ForEachJobConfig, AccumulateJobConfig, LoopJobConfig)):
-            return self._job_has_interrupt(job.do)
-
-        return False
 
     async def _run_workflow_as_tool(self, workflow_id: Optional[str], input: Any, context: Any = None) -> CallToolResult:
         state = await self.controller.run_workflow(
@@ -241,7 +217,7 @@ class McpServerControllerAdapterService(ControllerAdapterService):
         if state.status == TaskStatus.FAILED:
             return CallToolResult(
                 content=[ TextContent(type="text", text=json.dumps({"status": "failed", "error": state.error})) ],
-                isError=True,
+                is_error=True,
             )
 
         workflow = self.controller.workflow_schemas.get(state.workflow_id) if state.workflow_id else None
@@ -279,7 +255,7 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                         if not self._is_media_variable(variable) and not isinstance(value, (StreamIterator, StreamResource)):
                             results[variable.name] = self._to_json_safe(value)
 
-        return CallToolResult(content=content, structuredContent=results or None)
+        return CallToolResult(content=content, structured_content=results or None)
 
     async def _convert_output_value(self, task_id: str, value: Any, variable: WorkflowVariableConfig) -> ContentBlock:
         from mcp.types import TextContent, ImageContent, AudioContent, EmbeddedResource, BlobResourceContents
@@ -289,17 +265,17 @@ class McpServerControllerAdapterService(ControllerAdapterService):
             data = await self._encode_media_value_to_base64(value, variable.format)
 
             if variable.type == WorkflowVariableType.IMAGE:
-                return ImageContent(type="image", data=data, mimeType=f"image/{variable.subtype or 'png'}")
+                return ImageContent(type="image", data=data, mime_type=f"image/{variable.subtype or 'png'}")
 
             if variable.type == WorkflowVariableType.AUDIO:
-                return AudioContent(type="audio", data=data, mimeType=f"audio/{variable.subtype or 'wav'}")
+                return AudioContent(type="audio", data=data, mime_type=f"audio/{variable.subtype or 'wav'}")
 
             if variable.type == WorkflowVariableType.VIDEO:
                 return EmbeddedResource(
                     type="resource",
                     resource=BlobResourceContents(
                         uri=f"resource://{task_id}/{variable.name or 'output'}",
-                        mimeType=f"video/{variable.subtype or 'mp4'}",
+                        mime_type=f"video/{variable.subtype or 'mp4'}",
                         blob=data
                     )
                 )
@@ -309,7 +285,7 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                     type="resource",
                     resource=BlobResourceContents(
                         uri=f"resource://{task_id}/{variable.name or 'output'}",
-                        mimeType=resolve_model_3d_content_type(variable.subtype or "glb"),
+                        mime_type=resolve_model_3d_content_type(variable.subtype or "glb"),
                         blob=data
                     )
                 )
@@ -318,7 +294,7 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                 type="resource",
                 resource=BlobResourceContents(
                     uri=f"resource://{task_id}/{variable.name or 'output'}",
-                    mimeType="application/octet-stream",
+                    mime_type="application/octet-stream",
                     blob=data
                 )
             )
@@ -328,16 +304,21 @@ class McpServerControllerAdapterService(ControllerAdapterService):
 
         if isinstance(value, StreamIterator):
             encoding_format = getattr(value, "format", None)
+
             if encoding_format == StreamEncodingFormat.TEXT:
                 texts: List[str] = []
+
                 async for chunk in value:
                     texts.append(chunk)
+
                 return TextContent(type="text", text="".join(texts))
 
             if encoding_format == StreamEncodingFormat.JSON:
                 texts: List[str] = []
+
                 async for chunk in value:
                     texts.append(chunk)
+
                 return TextContent(type="text", text="[" + ",".join(texts) + "]")
 
         if isinstance(value, (StreamResource, StreamIterator)):
@@ -345,7 +326,7 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                 type="resource",
                 resource=BlobResourceContents(
                     uri=f"resource://{task_id}/{variable.name or 'output'}",
-                    mimeType="application/octet-stream",
+                    mime_type="application/octet-stream",
                     blob= await encode_value_to_base64(value),
                 ),
             )
@@ -393,8 +374,17 @@ class McpServerControllerAdapterService(ControllerAdapterService):
             await self._serve_http()
 
     async def _serve_http(self) -> None:
+        app_params: Dict[str, Any] = {
+            "streamable_http_path": self.config.base_path or "/",
+        }
+
+        transport_security = self._build_transport_security()
+
+        if transport_security is not None:
+            app_params["transport_security"] = transport_security
+
         self.http_server = create_uvicorn_server(
-            self.app.streamable_http_app(),
+            self.app.streamable_http_app(**app_params),
             host=self.config.host,
             port=self.config.port,
             log_level="info",
@@ -411,10 +401,10 @@ class McpServerControllerAdapterService(ControllerAdapterService):
 
         with StdoutRelay() as stdout_stream:
             async with stdio_server(stdout=stdout_stream) as (read_stream, write_stream):
-                self.stdio_task = asyncio.create_task(self.app._mcp_server.run(
+                self.stdio_task = asyncio.create_task(self.app._lowlevel_server.run(
                     read_stream,
                     write_stream,
-                    self.app._mcp_server.create_initialization_options(),
+                    self.app._lowlevel_server.create_initialization_options(),
                 ))
 
                 try:
@@ -423,6 +413,21 @@ class McpServerControllerAdapterService(ControllerAdapterService):
                     pass
                 finally:
                     self.stdio_task = None
+
+    def _build_transport_security(self) -> Optional[TransportSecuritySettings]:
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        if self.config.disable_dns_rebinding_protection:
+            return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+
+        if self.config.allowed_hosts is not None or self.config.allowed_origins is not None:
+            return TransportSecuritySettings(
+                enable_dns_rebinding_protection=True,
+                allowed_hosts=self.config.allowed_hosts or [],
+                allowed_origins=self.config.allowed_origins or [],
+            )
+
+        return None
 
     async def _shutdown(self) -> None:
         if self.http_server:

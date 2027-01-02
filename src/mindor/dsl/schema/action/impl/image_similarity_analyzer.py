@@ -22,3 +22,4 @@ class ImageSimilarityAnalyzerActionConfig(CommonActionConfig):
     return_mask: Union[bool, str] = Field(default=False, description="Whether to include per-region masks in the output.")
     return_hotspots: Union[bool, str] = Field(default=False, description="Whether to include the region-independent color-difference ranking.")
     max_hotspot_count: Union[int, str] = Field(default=10, description="Maximum number of hotspots returned when return_hotspots is true.")
+    return_chart: Union[bool, str] = Field(default=False, description="Whether to attach chart images (score overlay, hotspot heatmap, depth heatmap) for visual inspection.")

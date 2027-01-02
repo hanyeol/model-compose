@@ -49,6 +49,15 @@ class ImageSimilarityComparator:
     _DEPTH_FIT_ITERATIONS  = 12      # rounds of iteratively-reweighted least squares aligning the two depth scales
     _DEPTH_MIN_AREA_SHARE  = 0.001   # regions covering less than this share of the canvas are skipped
     _DEPTH_VALID_MIN_SHARE = 0.01    # at least this share of the canvas must agree on region + foreground to attempt a fit
+    _CHART_MAX_WIDTH       = 1500    # chart output is downscaled to at most this width
+    _CHART_FONT_SIZE       = 17      # on-chart label size in pixels
+    _CHART_LABEL_MIN_GAP_X = 27      # minimum horizontal gap (in chart pixels) between two region-score labels
+    _CHART_LABEL_MIN_GAP_Y = 19      # minimum vertical gap between two region-score labels
+    _CHART_HOTSPOT_RAMP    = 40.0    # ΔE value that saturates the hotspot heatmap overlay
+    _CHART_DEPTH_RAMP      = 25.0    # |depth_offset| (in percent) that saturates the depth heatmap overlay
+    _CHART_COLOR_PASSED    = (63, 157, 74)    # green overlay for regions that reach the goal
+    _CHART_COLOR_FAILED    = (220, 59, 52)    # red overlay — darkens with lower score
+    _CHART_COLOR_IMAGE     = (36, 117, 216)   # blue overlay (image-side only on masks, depth back-sinker)
     _HUE_STEPS             = (
         ( 48, "red"    ),
         ( 85, "orange" ),
@@ -96,19 +105,22 @@ class ImageSimilarityComparator:
         region_configs = params["regions"]
 
         if region_configs is not None:
-            regions, region_map, scale_factor, region_names_by_id = self._measure_manual_regions(
+            regions, region_map, scale_factor, region_names_by_id, depth_delta_map = self._measure_manual_regions(
                 reference_array, image_array, reference_depth_array, image_depth_array, region_configs, params,
             )
         else:
-            regions, region_map, scale_factor, region_names_by_id = self._measure_auto_regions(
+            regions, region_map, scale_factor, region_names_by_id, depth_delta_map = self._measure_auto_regions(
                 reference_array, image_array, reference_depth_array, image_depth_array, params,
             )
 
         overall_score = self._aggregate_overall_score(regions)
 
         hotspots: Optional[List[Dict[str, Any]]] = None
+        hotspots_delta_e: Optional[np.ndarray] = None
+        hotspot_scale: int = 1
+
         if params["return_hotspots"]:
-            hotspots = self._find_hotspots(
+            hotspots, hotspots_delta_e, hotspot_scale = self._find_hotspots(
                 reference_array, image_array, region_map, region_names_by_id, scale_factor,
                 max_count=params["max_hotspot_count"],
             )
@@ -130,6 +142,18 @@ class ImageSimilarityComparator:
         if reference_depth_array is not None and image_depth_array is not None:
             result["depth_mean_abs_offset"] = self._aggregate_depth_offsets(regions)
 
+        if params["return_chart"]:
+            result["chart"] = self._draw_score_chart(reference_array, image_array, region_map, regions, scale_factor, params["goal_score"])
+
+            if hotspots is not None:
+                result["hotspot_chart"] = self._draw_hotspot_chart(reference_array, image_array, hotspots_delta_e, hotspots, hotspot_scale)
+
+            if depth_delta_map is not None:
+                result["depth_chart"] = self._draw_depth_chart(reference_array, image_array, depth_delta_map, regions)
+
+        for region in regions:
+            region.pop("_region_id", None)
+
         return result
 
     def _measure_auto_regions(
@@ -139,7 +163,7 @@ class ImageSimilarityComparator:
         reference_depth_array: Optional[np.ndarray],
         image_depth_array: Optional[np.ndarray],
         params: Dict[str, Any],
-    ) -> Tuple[List[Dict[str, Any]], Optional[np.ndarray], int, Dict[int, str]]:
+    ) -> Tuple[List[Dict[str, Any]], Optional[np.ndarray], int, Dict[int, str], Optional[np.ndarray]]:
         import numpy as np
 
         shrunken_reference, scale_factor = self._shrink_to_long_edge(reference_array, self._AUTO_LONG_EDGE)
@@ -246,16 +270,14 @@ class ImageSimilarityComparator:
         if params["max_region_count"] is not None:
             regions = regions[:params["max_region_count"]]
 
+        depth_delta_map: Optional[np.ndarray] = None
         if reference_depth_array is not None and image_depth_array is not None:
-            self._attach_depth_offsets_auto(
+            depth_delta_map = self._attach_auto_depth_offsets(
                 regions, reference_depth_array, image_depth_array,
                 reference_assignment, image_assignment, scale_factor,
             )
 
-        for region in regions:
-            region.pop("_region_id", None)
-
-        return regions, image_assignment, scale_factor, region_names_by_id
+        return regions, image_assignment, scale_factor, region_names_by_id, depth_delta_map
 
     def _measure_manual_regions(
         self,
@@ -265,7 +287,7 @@ class ImageSimilarityComparator:
         image_depth_array: Optional[np.ndarray],
         region_configs: List[Dict[str, Any]],
         params: Dict[str, Any],
-    ) -> Tuple[List[Dict[str, Any]], Optional[np.ndarray], int, Dict[int, str]]:
+    ) -> Tuple[List[Dict[str, Any]], Optional[np.ndarray], int, Dict[int, str], Optional[np.ndarray]]:
         import numpy as np
 
         if image_array.shape != reference_array.shape:
@@ -360,11 +382,12 @@ class ImageSimilarityComparator:
             ))
             region_mask_pairs.append((global_mask, global_aligned))
 
+        depth_delta_map: Optional[np.ndarray] = None
         if reference_depth_array is not None and image_depth_array is not None:
-            self._attach_depth_offsets_manual(regions, reference_depth_array, image_depth_array, region_mask_pairs)
+            depth_delta_map = self._attach_manual_depth_offsets(regions, reference_depth_array, image_depth_array, region_mask_pairs)
 
         regions.sort(key=lambda entry: entry["score"] if entry["score"] is not None else 0.0)
-        return regions, None, 1, {}
+        return regions, None, 1, {}, depth_delta_map
 
     def _aggregate_overall_score(self, regions: List[Dict[str, Any]]) -> Optional[float]:
         scored = [ region for region in regions if region["score"] is not None ]
@@ -484,7 +507,7 @@ class ImageSimilarityComparator:
         region_names_by_id: Dict[int, str],
         scale_factor: int,
         max_count: int,
-    ) -> List[Dict[str, Any]]:
+    ) -> Tuple[List[Dict[str, Any]], np.ndarray, int]:
         import numpy as np
 
         shrunken_reference, hotspot_scale = self._shrink_to_long_edge(reference_array, self._AUTO_LONG_EDGE)
@@ -545,7 +568,7 @@ class ImageSimilarityComparator:
                 "near_region":          near_region,
             })
 
-        return hotspots
+        return hotspots, delta_e, hotspot_scale
 
     def _align_to_reference(
         self,
@@ -629,6 +652,239 @@ class ImageSimilarityComparator:
             "off_limit": gain_is_significant and (shift_is_significant or scale_is_significant),
         }
 
+    def _draw_score_chart(
+        self,
+        reference_array: np.ndarray,
+        image_array: np.ndarray,
+        region_map: Optional[np.ndarray],
+        regions: List[Dict[str, Any]],
+        scale_factor: int,
+        goal_score: int,
+    ) -> PILImage.Image:
+        import numpy as np
+        from PIL import Image as PILImage, ImageDraw
+
+        height, width = reference_array.shape[:2]
+        overlay = self._fade_background(image_array, height, width)
+
+        if region_map is not None:
+            upsampled_map = region_map.repeat(scale_factor, axis=0).repeat(scale_factor, axis=1)[:height, :width]
+
+            for region in regions:
+                region_id = region.get("_region_id")
+
+                if region_id is None:
+                    continue
+
+                inside_region = upsampled_map == region_id
+                self._blend_region_overlay(overlay, inside_region, region["score"], goal_score)
+
+            self._draw_region_boundaries(overlay, upsampled_map)
+        else:
+            for region, polygon_mask in zip(regions, self._region_polygons(regions, height, width)):
+                self._blend_region_overlay(overlay, polygon_mask, region["score"], goal_score)
+
+        chart, panel_stride, panel_scale = self._hstack_panels(reference_array, image_array, overlay)
+
+        draw = ImageDraw.Draw(chart)
+        font = self._chart_font()
+        placed: List[Tuple[float, float]] = []
+
+        for region in sorted(regions, key=lambda entry: entry["score"] if entry["score"] is not None else 0.0):
+            if region["score"] is None:
+                continue
+
+            anchor_x = (region["point"]["x"] + panel_stride * 2) * panel_scale
+            anchor_y = region["point"]["y"] * panel_scale
+
+            if any(abs(anchor_x - prev_x) <= self._CHART_LABEL_MIN_GAP_X and abs(anchor_y - prev_y) <= self._CHART_LABEL_MIN_GAP_Y for prev_x, prev_y in placed):
+                continue
+
+            placed.append((anchor_x, anchor_y))
+            draw.text(
+                (anchor_x, anchor_y),
+                f"{region['score']:.0f}",
+                font=font, fill="white", stroke_width=3, stroke_fill=(20, 20, 20), anchor="mm",
+            )
+
+        return chart
+
+    def _draw_hotspot_chart(
+        self,
+        reference_array: np.ndarray,
+        image_array: np.ndarray,
+        delta_e: np.ndarray,
+        hotspots: List[Dict[str, Any]],
+        hotspot_scale: int,
+    ) -> PILImage.Image:
+        import numpy as np
+        from PIL import Image as PILImage, ImageDraw
+
+        height, width = reference_array.shape[:2]
+        overlay = self._fade_background(image_array, height, width)
+
+        heat = np.clip(delta_e / self._CHART_HOTSPOT_RAMP, 0.0, 1.0) ** 0.7
+        heat = heat.repeat(hotspot_scale, axis=0).repeat(hotspot_scale, axis=1)[:height, :width, None]
+        overlay[:] = overlay * (1.0 - heat) + np.array(self._CHART_COLOR_FAILED) * heat
+
+        chart, panel_stride, panel_scale = self._hstack_panels(reference_array, image_array, overlay)
+
+        draw = ImageDraw.Draw(chart)
+        font = self._chart_font()
+
+        for hotspot in reversed(hotspots):
+            box = hotspot["bounding_box"]
+            for panel_index in range(3):
+                panel_offset = panel_index * panel_stride
+                draw.rectangle([
+                    (box["x"] + panel_offset) * panel_scale,
+                    box["y"] * panel_scale,
+                    (box["x"] + box["width"] + panel_offset) * panel_scale,
+                    (box["y"] + box["height"]) * panel_scale,
+                ], outline=self._CHART_COLOR_IMAGE, width=2)
+
+            rank_x = (box["x"] + panel_stride * 2) * panel_scale + 3
+            rank_y = max(box["y"] * panel_scale - 9, 9)
+            draw.text(
+                (rank_x, rank_y),
+                str(hotspot["rank"]),
+                font=font, fill="white", stroke_width=3, stroke_fill=self._CHART_COLOR_IMAGE, anchor="lm",
+            )
+
+        return chart
+
+    def _draw_depth_chart(
+        self,
+        reference_array: np.ndarray,
+        image_array: np.ndarray,
+        depth_delta_map: np.ndarray,
+        regions: List[Dict[str, Any]],
+    ) -> PILImage.Image:
+        import numpy as np
+        from PIL import Image as PILImage, ImageDraw
+
+        height, width = reference_array.shape[:2]
+        overlay = self._fade_background(image_array, height, width)
+
+        heat = (np.clip(np.abs(depth_delta_map) / self._CHART_DEPTH_RAMP, 0.0, 1.0) ** 0.7)[..., None]
+        tinted = np.where(
+            depth_delta_map[..., None] > 0,
+            np.array(self._CHART_COLOR_FAILED),
+            np.array(self._CHART_COLOR_IMAGE),
+        )
+        overlay[:] = overlay * (1.0 - heat) + tinted * heat
+
+        chart, panel_stride, panel_scale = self._hstack_panels(reference_array, image_array, overlay)
+
+        draw = ImageDraw.Draw(chart)
+        font = self._chart_font()
+
+        for region in regions:
+            offset = region.get("depth_offset")
+            if offset is None or region.get("bounding_box") is None:
+                continue
+
+            box = region["bounding_box"]
+            label_x = (box["x"] + box["width"] / 2 + panel_stride * 2) * panel_scale
+            label_y = (box["y"] + box["height"] / 2) * panel_scale
+            draw.text(
+                (label_x, label_y),
+                f"{offset:+.0f}%",
+                font=font, fill="white", stroke_width=3, stroke_fill=(20, 20, 20), anchor="mm",
+            )
+
+        return chart
+
+    def _fade_background(self, image_array: np.ndarray, height: int, width: int) -> np.ndarray:
+        import numpy as np
+
+        luma = image_array.mean(axis=2, keepdims=True).repeat(3, axis=2)
+        return (luma * 110.0 + 135.0)[:height, :width]
+
+    def _blend_region_overlay(
+        self,
+        overlay: np.ndarray,
+        inside_region: np.ndarray,
+        score: Optional[float],
+        goal_score: int,
+    ) -> None:
+        import numpy as np
+
+        if not inside_region.any():
+            return
+
+        if score is None:
+            tint = self._CHART_COLOR_FAILED
+            strength = 0.12
+        elif round(score) >= goal_score:
+            tint = self._CHART_COLOR_PASSED
+            strength = 0.35
+        else:
+            tint = self._CHART_COLOR_FAILED
+            strength = 0.12 + 0.78 * ((goal_score - score) / goal_score) ** 0.6
+
+        overlay[inside_region] = overlay[inside_region] * (1.0 - strength) + np.array(tint) * strength
+
+    def _draw_region_boundaries(self, overlay: np.ndarray, region_map: np.ndarray) -> None:
+        import numpy as np
+
+        boundary = np.zeros(region_map.shape, dtype=bool)
+        boundary[:, 1:] |= region_map[:, 1:] != region_map[:, :-1]
+        boundary[1:]    |= region_map[1:]    != region_map[:-1]
+        overlay[boundary] = 255.0
+
+    def _region_polygons(
+        self,
+        regions: List[Dict[str, Any]],
+        height: int,
+        width: int,
+    ) -> List[np.ndarray]:
+        import numpy as np
+
+        polygons: List[np.ndarray] = []
+
+        for region in regions:
+            box = region.get("bounding_box")
+            if box is None:
+                polygons.append(np.zeros((height, width), dtype=bool))
+                continue
+
+            mask = np.zeros((height, width), dtype=bool)
+            x_end = min(box["x"] + box["width"], width)
+            y_end = min(box["y"] + box["height"], height)
+            mask[max(box["y"], 0):y_end, max(box["x"], 0):x_end] = True
+            polygons.append(mask)
+
+        return polygons
+
+    def _hstack_panels(
+        self,
+        reference_array: np.ndarray,
+        image_array: np.ndarray,
+        overlay: np.ndarray,
+    ) -> Tuple[PILImage.Image, int, float]:
+        import numpy as np
+        from PIL import Image as PILImage
+
+        height, width = overlay.shape[:2]
+        separator_width = max(width // 80, 4)
+        separator = np.full((height, separator_width, 3), 230, dtype=np.uint8)
+
+        reference_u8 = (reference_array * 255.0).round().astype(np.uint8)
+        image_u8     = (image_array * 255.0).round().astype(np.uint8)
+        overlay_u8   = overlay.clip(0, 255).astype(np.uint8)
+
+        stacked = np.hstack([reference_u8, separator, image_u8, separator, overlay_u8])
+        chart = PILImage.fromarray(stacked)
+        panel_scale = min(self._CHART_MAX_WIDTH / chart.width, 3.0)
+        target_size = (round(chart.width * panel_scale), round(chart.height * panel_scale))
+
+        return chart.resize(target_size, PILImage.LANCZOS), width + separator_width, panel_scale
+
+    def _chart_font(self):
+        from PIL import ImageFont
+        return ImageFont.load_default(self._CHART_FONT_SIZE)
+
     def _warp_by_scale_and_shift(
         self,
         image: PILImage.Image,
@@ -710,7 +966,7 @@ class ImageSimilarityComparator:
 
         return np.asarray(depth.convert("L"), dtype=np.float64)
 
-    def _attach_depth_offsets_auto(
+    def _attach_auto_depth_offsets(
         self,
         regions: List[Dict[str, Any]],
         reference_depth: np.ndarray,
@@ -718,7 +974,7 @@ class ImageSimilarityComparator:
         reference_assignment: np.ndarray,
         image_assignment: np.ndarray,
         scale_factor: int,
-    ) -> None:
+    ) -> Optional[np.ndarray]:
         import numpy as np
 
         height, width = reference_depth.shape
@@ -732,9 +988,10 @@ class ImageSimilarityComparator:
         total_pixels = height * width
 
         if valid.sum() < total_pixels * self._DEPTH_VALID_MIN_SHARE:
-            return
+            return None
 
         fit = self._fit_depth_maps(reference_depth[valid], image_depth[valid])
+        delta_map = self._depth_delta_map(reference_depth, image_depth, valid, fit)
 
         for region in regions:
             region_valid = valid & (reference_map == region["_region_id"])
@@ -742,15 +999,17 @@ class ImageSimilarityComparator:
             if region_valid.sum() < total_pixels * self._DEPTH_MIN_AREA_SHARE:
                 continue
 
-            region["depth_offset"] = self._depth_offset_in(region_valid, reference_depth, image_depth, fit)
+            region["depth_offset"] = round(float(delta_map[region_valid].mean()), 1)
 
-    def _attach_depth_offsets_manual(
+        return delta_map
+
+    def _attach_manual_depth_offsets(
         self,
         regions: List[Dict[str, Any]],
         reference_depth: np.ndarray,
         image_depth: np.ndarray,
         region_mask_pairs: List[Tuple[np.ndarray, np.ndarray]],
-    ) -> None:
+    ) -> Optional[np.ndarray]:
         import numpy as np
 
         height, width = reference_depth.shape
@@ -760,35 +1019,42 @@ class ImageSimilarityComparator:
             for reference_mask, image_mask in region_mask_pairs
         ]
         valid = np.zeros_like(in_foreground)
+
         for region_valid in per_region_valid:
             valid |= region_valid
 
         total_pixels = height * width
 
         if valid.sum() < total_pixels * self._DEPTH_VALID_MIN_SHARE:
-            return
+            return None
 
         fit = self._fit_depth_maps(reference_depth[valid], image_depth[valid])
+        delta_map = self._depth_delta_map(reference_depth, image_depth, valid, fit)
 
         for region, region_valid in zip(regions, per_region_valid):
             if region_valid.sum() < total_pixels * self._DEPTH_MIN_AREA_SHARE:
                 continue
 
-            region["depth_offset"] = self._depth_offset_in(region_valid, reference_depth, image_depth, fit)
+            region["depth_offset"] = round(float(delta_map[region_valid].mean()), 1)
 
-    def _depth_offset_in(
+        return delta_map
+
+    def _depth_delta_map(
         self,
-        region_valid: np.ndarray,
         reference_depth: np.ndarray,
         image_depth: np.ndarray,
+        valid: np.ndarray,
         fit: Tuple[float, float, float, float],
-    ) -> float:
+    ) -> np.ndarray:
         import numpy as np
 
         scale, image_center, reference_center, span = fit
-        residual = (scale * (image_depth[region_valid] - image_center) + reference_center - reference_depth[region_valid]) / max(span, 1e-9) * 100.0
+        predicted_reference = scale * (image_depth[valid] - image_center) + reference_center
 
-        return round(float(residual.mean()), 1)
+        delta_map = np.zeros_like(reference_depth)
+        delta_map[valid] = (predicted_reference - reference_depth[valid]) / max(span, 1e-9) * 100.0
+
+        return delta_map
 
     def _fit_depth_maps(
         self,

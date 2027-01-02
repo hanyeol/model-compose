@@ -44,6 +44,7 @@ class ImageSimilarityAnalyzerAction(ComponentAction):
         return_mask       = await context.render_scalar(self.config.return_mask, bool, False)
         return_hotspots   = await context.render_scalar(self.config.return_hotspots, bool, False)
         max_hotspot_count = await context.render_scalar(self.config.max_hotspot_count, int)
+        return_chart      = await context.render_scalar(self.config.return_chart, bool, False)
 
         if not 0 <= goal_score <= 100:
             raise ValueError(f"goal_score must be between 0 and 100, got {goal_score}.")
@@ -66,6 +67,7 @@ class ImageSimilarityAnalyzerAction(ComponentAction):
             "return_mask":       return_mask,
             "return_hotspots":   return_hotspots,
             "max_hotspot_count": max_hotspot_count,
+            "return_chart":      return_chart,
         }
 
     async def _resolve_regions(self, context: ComponentActionContext) -> Optional[List[Dict[str, Any]]]:

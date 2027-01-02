@@ -102,15 +102,22 @@ class ImageSimilarityComparator:
         reference_depth_array = self._depth_array_from_image(self.reference_depth, width, height)
         image_depth_array     = self._depth_array_from_image(self.image_depth, width, height)
 
-        region_configs = params["regions"]
-
-        if region_configs is not None:
+        if params["regions"] is not None:
             regions, region_map, scale_factor, region_names_by_id, depth_delta_map = self._measure_manual_regions(
-                reference_array, image_array, reference_depth_array, image_depth_array, region_configs, params,
+                reference_array,
+                image_array,
+                reference_depth_array,
+                image_depth_array,
+                params["regions"],
+                params,
             )
         else:
             regions, region_map, scale_factor, region_names_by_id, depth_delta_map = self._measure_auto_regions(
-                reference_array, image_array, reference_depth_array, image_depth_array, params,
+                reference_array,
+                image_array,
+                reference_depth_array,
+                image_depth_array,
+                params,
             )
 
         overall_score = self._aggregate_overall_score(regions)

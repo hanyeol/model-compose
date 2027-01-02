@@ -15,4 +15,8 @@ class CustomHumanMeshRecoveryTaskDriver:
             from .gvhmr import GVHMRHumanMeshRecoveryTaskDriver
             return GVHMRHumanMeshRecoveryTaskDriver(owner, daemon)
 
+        if config.family == HumanMeshRecoveryModelFamily.GEM_X:
+            from .gem_x import GemXHumanMeshRecoveryTaskDriver
+            return GemXHumanMeshRecoveryTaskDriver(owner, daemon)
+
         raise ValueError(f"Unknown family: {config.family}")

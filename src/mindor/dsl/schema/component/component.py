@@ -32,6 +32,7 @@ ComponentConfig = Annotated[
         ImageDrawingComponentConfig,
         ImageCompressorComponentConfig,
         ImageAnalyzerComponentConfig,
+        ImageSimilarityAnalyzerComponentConfig,
         VectorProcessorComponentConfig,
         WebScraperComponentConfig,
         AgentComponentConfig,

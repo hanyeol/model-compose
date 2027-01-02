@@ -1,7 +1,7 @@
 from typing import Literal, Union, List, Annotated, Dict, Any
 from pydantic import Field, model_validator
 from mindor.dsl.schema.action import GVHMRHumanMeshRecoveryModelActionConfig
-from ....common import ModelDriverType, ModelProvider, HuggingfaceModelConfig, LocalModelConfig
+from ....common import ModelDriverType, ModelProvider, ModelSubmoduleConfig, HuggingfaceModelConfig, LocalModelConfig
 from ..common import CommonHumanMeshRecoveryModelComponentConfig
 from .common import HumanMeshRecoveryModelFamily
 
@@ -25,7 +25,7 @@ class GVHMRHumanMeshRecoveryModelComponentConfig(CommonHumanMeshRecoveryModelCom
     driver: Literal[ModelDriverType.CUSTOM] = Field(default=ModelDriverType.CUSTOM)
     family: Literal[HumanMeshRecoveryModelFamily.GVHMR]
     model: GVHMRHumanMeshRecoveryModelConfig = Field(..., description="GVHMR checkpoint bundle — defaults to the camenduru/GVHMR HuggingFace mirror when omitted.")
-    smplx_model: LocalModelConfig = Field(..., description="Local directory containing the gated SMPLX_NEUTRAL.npz (fetch from https://smpl-x.is.tue.mpg.de after accepting the license).")
+    smplx: ModelSubmoduleConfig = Field(..., description="SMPLX_NEUTRAL.npz source — point at the local directory you downloaded from https://smpl-x.is.tue.mpg.de after accepting the gated license.")
     actions: List[GVHMRHumanMeshRecoveryModelActionConfig] = Field(default_factory=list, description="Actions this human-mesh-recovery component exposes to workflows.")
 
     @model_validator(mode="before")
@@ -35,11 +35,4 @@ class GVHMRHumanMeshRecoveryModelComponentConfig(CommonHumanMeshRecoveryModelCom
                 "provider": ModelProvider.HUGGINGFACE,
                 "repository": _DEFAULT_MODEL_REPOSITORY,
             }
-        return values
-
-    @model_validator(mode="before")
-    def inflate_smplx_model(cls, values: Dict[str, Any]):
-        smplx_model = values.get("smplx_model")
-        if isinstance(smplx_model, str):
-            values["smplx_model"] = { "provider": ModelProvider.LOCAL, "path": smplx_model }
         return values

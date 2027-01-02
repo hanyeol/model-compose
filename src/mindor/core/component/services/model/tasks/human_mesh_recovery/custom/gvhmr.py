@@ -443,7 +443,7 @@ class GVHMRHumanMeshRecoveryTaskDriver(ModelTaskDriver):
             )
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
-        smplx_model_path = await self._provision_model(self.config.smplx_model, prefetch=True)
+        smplx_model_path = await self._provision_model(self.config.smplx.model, prefetch=True)
 
         if os.path.isfile(smplx_model_path):
             smplx_model_path = os.path.dirname(smplx_model_path)

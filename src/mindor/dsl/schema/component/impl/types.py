@@ -30,6 +30,7 @@ class ComponentType(str, Enum):
     IMAGE_DRAWING                     = "image-drawing"
     IMAGE_COMPRESSOR                  = "image-compressor"
     IMAGE_ANALYZER                    = "image-analyzer"
+    IMAGE_SIMILARITY_ANALYZER         = "image-similarity-analyzer"
     VECTOR_PROCESSOR                  = "vector-processor"
     WEB_SCRAPER                       = "web-scraper"
     WEB_BROWSER                       = "web-browser"

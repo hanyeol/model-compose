@@ -289,11 +289,11 @@ class HMR2HumanMeshRecoveryTaskDriver(ModelTaskDriver):
             )
 
         model_path = await self._provision_model(self.config.model, prefetch=True)
-        smpl_path = await self._provision_model(self.config.smpl_model, prefetch=True)
+        smpl_path = await self._provision_model(self.config.smpl.model, prefetch=True)
 
         def _load_hmr2(checkpoint_path: str) -> Tuple[Any, Any]:
             """Drop-in replacement for ``hmr2.models.load_hmr2`` that honors
-            the user-provided ``smpl_model`` path and the local extraction
+            the user-provided ``smpl`` path and the local extraction
             root for `data/*` assets.
 
             Upstream's ``load_hmr2`` calls ``check_smpl_exists`` against a

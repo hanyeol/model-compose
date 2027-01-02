@@ -26,6 +26,7 @@ ActionConfig = Union[
     ImageLoaderActionConfig,
     ImageProcessorActionConfig,
     ImageDrawingActionConfig,
+    ImageSimilarityAnalyzerActionConfig,
     VectorProcessorActionConfig,
     AgentActionConfig,
     WebBrowserActionConfig,
